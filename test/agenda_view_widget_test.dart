@@ -41,6 +41,9 @@ void main() {
     // Cabeçalho e botões de ação direta
     expect(find.text('Agenda'), findsOneWidget);
     expect(find.text('Hoje'), findsOneWidget);
+    final curMonthLabel = fmtMonth(todayISO().substring(0, 7));
+    expect(find.text(curMonthLabel), findsOneWidget);
+    expect(find.textContaining('de 2026 de 2026'), findsNothing);
     expect(find.text('Nova Despesa'), findsOneWidget);
     expect(find.text('Nova Receita'), findsOneWidget);
     expect(find.text('Transferência'), findsOneWidget);

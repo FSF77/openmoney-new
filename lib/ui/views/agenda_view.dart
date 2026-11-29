@@ -210,8 +210,6 @@ class _AgendaViewState extends State<AgendaView> {
 
   // MARK: - 1. Top Header
   Widget _buildTopHeader(OpenMoneyColors colors, bool isMobile) {
-    final monthParts = _currentMonth.split('-');
-    final y = monthParts[0];
     final mLabel = fmtMonth(_currentMonth);
 
     final actionButtons = Row(
@@ -293,7 +291,7 @@ class _AgendaViewState extends State<AgendaView> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Text(
-                          '$mLabel de $y',
+                          mLabel,
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -380,7 +378,7 @@ class _AgendaViewState extends State<AgendaView> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: Text(
-                      '$mLabel de $y',
+                      mLabel,
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,

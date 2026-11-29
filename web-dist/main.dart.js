@@ -40116,7 +40116,7 @@ s=7
 return A.p(A.aER(),$async$a_E)
 case 7:n=b
 if(n.c.length!==0){m=A.b7(n.d,null)
-if(A.c_x(n.c,m,"2026.11.28",195)||n.c==="2026.11.28"){$.jL=n.c
+if(A.c_x(n.c,m,"2026.11.28",196)||n.c==="2026.11.28"){$.jL=n.c
 if(m!=null)$.aED=m}}p=2
 s=6
 break
@@ -148704,43 +148704,42 @@ if(a5)c.push(a2.asZ(a4,j))
 else c.push(a2.asp(a4,j))
 c.push(B.N1)
 return A.mt(a3,s,A.cZ(A.O(c,B.u,B.d,B.i),a3,B.C,new A.a_(i,h,i,h),a3,B.ae),a3,a3)},
-atm(a,b){var s,r,q,p,o,n,m,l,k,j,i,h=this,g=null,f="M\xeas anterior",e="Pr\xf3ximo m\xeas",d=h.d
-d===$&&A.b()
-s=d.split("-")[0]
-r=A.dD(h.d)
-d=b?g:"Nova Despesa"
-d=h.Ov(B.cl.G(0.16),B.cl,B.hg,d,new A.aTt(h),"Registrar Nova Despesa")
-q=b?g:"Nova Receita"
-q=h.Ov(B.fD.G(0.16),B.fD,B.jA,q,new A.aTu(h),"Registrar Nova Receita")
-p=b?g:"Transfer\xeancia"
-o=a.gu()
-n=t.p
-m=A.t(A.a([d,B.a1,q,B.a1,h.Ov(a.gu().G(0.16),o,B.fw,p,new A.aTv(h),"Registrar Nova Transfer\xeancia")],n),B.j,B.d,B.x,0)
-if(b){d=a.a
-q=A.t(A.a([A.c("Agenda",g,g,g,g,A.e(g,g,d?B.o:B.n,g,g,g,g,g,g,g,g,22,g,g,B.da,g,g,!0,g,-0.5,g,g,g,g,g,g),g,g,g),m],n),B.j,B.b_,B.i,0)
-p=d?B.a3:B.r
-o=A.y(10)
-l=A.as(a.gR(),1)
-k=d?B.o:B.n
-k=A.am(k,B.ca,g,B.lE,g,g,h.ga78(),B.L,g,g,f,g)
-j=A.c(r+" de "+s,1,B.E,g,g,A.e(g,g,d?B.o:B.n,g,g,g,g,g,g,g,g,12.5,g,g,B.v,g,g,!0,g,g,g,g,g,g,g,g),g,g,g)
-i=d?B.o:B.n
-o=A.R(g,A.t(A.a([k,new A.cf(1,B.as,new A.a8(B.bF,j,g),g),A.am(i,B.ca,g,B.lK,g,g,h.ga6i(),B.L,g,g,e,g)],n),B.j,B.d,B.x,0),B.l,g,g,new A.U(p,g,l,o,g,g,B.q),g,g,g,g,B.jk,g,g,g)
-l=a.gR()
-l=A.ch(g,g,g,g,g,g,g,g,g,g,g,g,B.aS,g,new A.bp(A.y(8),B.t),new A.aa(l,1,B.w,-1),g,g,g,B.D)
-return A.O(A.a([q,B.ab,A.aZ(B.a0,A.a([o,A.du(A.c("Hoje",g,g,g,g,A.e(g,g,d?B.o:B.n,g,g,g,g,g,g,g,g,13,g,g,B.M,g,g,!0,g,g,g,g,g,g,g,g),g,g,g),h.ga5V(),l)],n),B.ap,8,8)],n),B.u,B.d,B.i)}d=a.a
-q=A.c("Agenda",g,g,g,g,A.e(g,g,d?B.o:B.n,g,g,g,g,g,g,g,g,28,g,g,B.da,g,g,!0,g,-0.5,g,g,g,g,g,g),g,g,g)
-p=d?B.a3:B.r
-o=A.y(10)
-l=A.as(a.gR(),1)
-k=d?B.o:B.n
-k=A.am(k,B.ca,g,B.lE,g,g,h.ga78(),B.L,g,g,f,g)
-j=A.c(r+" de "+s,g,g,g,g,A.e(g,g,d?B.o:B.n,g,g,g,g,g,g,g,g,15,g,g,B.v,g,g,!0,g,g,g,g,g,g,g,g),g,g,g)
-i=d?B.o:B.n
-o=A.R(g,A.t(A.a([k,new A.a8(B.h7,j,g),A.am(i,B.ca,g,B.lK,g,g,h.ga6i(),B.L,g,g,e,g)],n),B.j,B.d,B.x,0),B.l,g,g,new A.U(p,g,l,o,g,g,B.q),g,g,g,g,B.jk,g,g,g)
-l=a.gR()
-l=A.ch(g,g,g,g,g,g,g,g,g,g,g,g,B.jj,g,new A.bp(A.y(8),B.t),new A.aa(l,1,B.w,-1),g,g,g,B.D)
-return A.aZ(B.cf,A.a([A.t(A.a([q,B.f2,o,B.I,A.du(A.c("Hoje",g,g,g,g,A.e(g,g,d?B.o:B.n,g,g,g,g,g,g,g,g,13,g,g,B.M,g,g,!0,g,g,g,g,g,g,g,g),g,g,g),h.ga5V(),l)],n),B.j,B.d,B.x,0),m],n),B.ap,10,12)},
+atm(a,b){var s,r,q,p,o,n,m,l,k,j,i=this,h=null,g="M\xeas anterior",f="Pr\xf3ximo m\xeas",e=i.d
+e===$&&A.b()
+s=A.dD(e)
+e=b?h:"Nova Despesa"
+e=i.Ov(B.cl.G(0.16),B.cl,B.hg,e,new A.aTt(i),"Registrar Nova Despesa")
+r=b?h:"Nova Receita"
+r=i.Ov(B.fD.G(0.16),B.fD,B.jA,r,new A.aTu(i),"Registrar Nova Receita")
+q=b?h:"Transfer\xeancia"
+p=a.gu()
+o=t.p
+n=A.t(A.a([e,B.a1,r,B.a1,i.Ov(a.gu().G(0.16),p,B.fw,q,new A.aTv(i),"Registrar Nova Transfer\xeancia")],o),B.j,B.d,B.x,0)
+if(b){e=a.a
+r=A.t(A.a([A.c("Agenda",h,h,h,h,A.e(h,h,e?B.o:B.n,h,h,h,h,h,h,h,h,22,h,h,B.da,h,h,!0,h,-0.5,h,h,h,h,h,h),h,h,h),n],o),B.j,B.b_,B.i,0)
+q=e?B.a3:B.r
+p=A.y(10)
+m=A.as(a.gR(),1)
+l=e?B.o:B.n
+l=A.am(l,B.ca,h,B.lE,h,h,i.ga78(),B.L,h,h,g,h)
+k=A.c(s,1,B.E,h,h,A.e(h,h,e?B.o:B.n,h,h,h,h,h,h,h,h,12.5,h,h,B.v,h,h,!0,h,h,h,h,h,h,h,h),h,h,h)
+j=e?B.o:B.n
+p=A.R(h,A.t(A.a([l,new A.cf(1,B.as,new A.a8(B.bF,k,h),h),A.am(j,B.ca,h,B.lK,h,h,i.ga6i(),B.L,h,h,f,h)],o),B.j,B.d,B.x,0),B.l,h,h,new A.U(q,h,m,p,h,h,B.q),h,h,h,h,B.jk,h,h,h)
+m=a.gR()
+m=A.ch(h,h,h,h,h,h,h,h,h,h,h,h,B.aS,h,new A.bp(A.y(8),B.t),new A.aa(m,1,B.w,-1),h,h,h,B.D)
+return A.O(A.a([r,B.ab,A.aZ(B.a0,A.a([p,A.du(A.c("Hoje",h,h,h,h,A.e(h,h,e?B.o:B.n,h,h,h,h,h,h,h,h,13,h,h,B.M,h,h,!0,h,h,h,h,h,h,h,h),h,h,h),i.ga5V(),m)],o),B.ap,8,8)],o),B.u,B.d,B.i)}e=a.a
+r=A.c("Agenda",h,h,h,h,A.e(h,h,e?B.o:B.n,h,h,h,h,h,h,h,h,28,h,h,B.da,h,h,!0,h,-0.5,h,h,h,h,h,h),h,h,h)
+q=e?B.a3:B.r
+p=A.y(10)
+m=A.as(a.gR(),1)
+l=e?B.o:B.n
+l=A.am(l,B.ca,h,B.lE,h,h,i.ga78(),B.L,h,h,g,h)
+k=A.c(s,h,h,h,h,A.e(h,h,e?B.o:B.n,h,h,h,h,h,h,h,h,15,h,h,B.v,h,h,!0,h,h,h,h,h,h,h,h),h,h,h)
+j=e?B.o:B.n
+p=A.R(h,A.t(A.a([l,new A.a8(B.h7,k,h),A.am(j,B.ca,h,B.lK,h,h,i.ga6i(),B.L,h,h,f,h)],o),B.j,B.d,B.x,0),B.l,h,h,new A.U(q,h,m,p,h,h,B.q),h,h,h,h,B.jk,h,h,h)
+m=a.gR()
+m=A.ch(h,h,h,h,h,h,h,h,h,h,h,h,B.jj,h,new A.bp(A.y(8),B.t),new A.aa(m,1,B.w,-1),h,h,h,B.D)
+return A.aZ(B.cf,A.a([A.t(A.a([r,B.f2,p,B.I,A.du(A.c("Hoje",h,h,h,h,A.e(h,h,e?B.o:B.n,h,h,h,h,h,h,h,h,13,h,h,B.M,h,h,!0,h,h,h,h,h,h,h,h),h,h,h),i.ga5V(),m)],o),B.j,B.d,B.x,0),n],o),B.ap,10,12)},
 Ov(a,b,c,d,e,f){var s,r,q,p,o=null
 if(d==null){s=A.y(20)
 r=A.as(b.G(0.3),1)
@@ -168726,7 +168725,7 @@ $.bx2=A.o(t.N,t.CG)
 $.bMl=null
 $.bNl=!1
 $.jL="2026.11.28"
-$.aED=195
+$.aED=196
 $.bJg=!1
 $.aEF=""
 $.aEG=""
