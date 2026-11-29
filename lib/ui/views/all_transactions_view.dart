@@ -314,7 +314,10 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 'Lançamentos',
@@ -324,7 +327,6 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                                   color: colors.textPrimary,
                                 ),
                               ),
-                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 7,
@@ -539,8 +541,11 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
 
                     // Controles específicos de acordo com o modo
                     if (_periodFilter == ConsolidatedPeriodFilter.day) ...[
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
                             visualDensity: VisualDensity.compact,
@@ -587,7 +592,8 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                           ),
                         ],
                       ),
-                      OutlinedButton(
+                    ),
+                    OutlinedButton(
                         style: OutlinedButton.styleFrom(
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1179,62 +1185,77 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                   ),
                 ),
               ),
-              child: ListTile(
-                dense: true,
-                contentPadding: isMobile
-                    ? const EdgeInsets.symmetric(horizontal: 8, vertical: 2)
-                    : null,
-                horizontalTitleGap: isMobile ? 6 : null,
+              child: InkWell(
                 onTap: () {
                   final origTx = widget.store.db.txs
                       .firstWhere((t) => t.id == tx.id, orElse: () => tx);
                   showTransactionEditModal(context, widget.store, origTx);
                 },
-                leading: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_selectionMode)
-                      Checkbox(
-                        value: tx.auto == true
-                            ? false
-                            : _selectedTxIds.contains(tx.id),
-                        onChanged: tx.auto == true
-                            ? null
-                            : (_) => _toggleTxSelection(tx.id),
-                        activeColor: colors.accent,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
+                child: Padding(
+                  padding: isMobile
+                      ? const EdgeInsets.symmetric(horizontal: 8, vertical: 6)
+                      : const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_selectionMode)
+                            Checkbox(
+                              value: tx.auto == true
+                                  ? false
+                                  : _selectedTxIds.contains(tx.id),
+                              onChanged: tx.auto == true
+                                  ? null
+                                  : (_) => _toggleTxSelection(tx.id),
+                              activeColor: colors.accent,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          IconButton(
+                            visualDensity:
+                                isMobile ? VisualDensity.compact : null,
+                            padding: isMobile ? const EdgeInsets.all(4) : null,
+                            constraints: isMobile ? const BoxConstraints() : null,
+                            tooltip: tx.rec
+                                ? 'Conciliado (Clique para desmarcar)'
+                                : 'Pendente (Clique para conciliar)',
+                            icon: Icon(
+                              tx.rec
+                                  ? Icons.check_circle
+                                  : Icons.radio_button_unchecked,
+                              color: tx.rec ? colors.income : colors.textMuted,
+                              size: isMobile ? 18 : 20,
+                            ),
+                            onPressed: () =>
+                                widget.store.toggleReconciled(tx.id),
+                          ),
+                          Container(
+                            width: isMobile ? 22 : 26,
+                            alignment: Alignment.center,
+                            child: Text(
+                              tx.date.split('-').last,
+                              style: TextStyle(
+                                fontSize: isMobile ? 11.5 : 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: colors.textSecondary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    IconButton(
-                      visualDensity: isMobile ? VisualDensity.compact : null,
-                      padding: isMobile ? const EdgeInsets.all(4) : null,
-                      constraints: isMobile ? const BoxConstraints() : null,
-                      tooltip: tx.rec
-                          ? 'Conciliado (Clique para desmarcar)'
-                          : 'Pendente (Clique para conciliar)',
-                      icon: Icon(
-                        tx.rec ? Icons.check_circle : Icons.radio_button_unchecked,
-                        color: tx.rec ? colors.income : colors.textMuted,
-                        size: isMobile ? 18 : 20,
-                      ),
-                      onPressed: () => widget.store.toggleReconciled(tx.id),
-                    ),
-                    Container(
-                      width: isMobile ? 22 : 26,
-                      alignment: Alignment.center,
-                      child: Text(
-                        tx.date.split('-').last,
-                        style: TextStyle(
-                          fontSize: isMobile ? 11.5 : 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: colors.textSecondary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                title: isMobile
+                      SizedBox(width: isMobile ? 6 : 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            isMobile
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
@@ -1391,8 +1412,8 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                           ],
                         ],
                       ),
-                subtitle: isMobile
-                    ? Padding(
+                if (isMobile)
+                  Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Wrap(
                           spacing: 4,
@@ -1414,19 +1435,25 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                                   ),
                                   const SizedBox(width: 4),
                                 ],
-                                Text(
-                                  tx.cat.isEmpty ? 'Sem categoria' : tx.cat,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: tx.cat.isEmpty
-                                        ? colors.textMuted
-                                        : colors.textSecondary,
+                                Flexible(
+                                  child: Text(
+                                    tx.cat.isEmpty ? 'Sem categoria' : tx.cat,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: tx.cat.isEmpty
+                                          ? colors.textMuted
+                                          : colors.textSecondary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ],
                             ),
                             if (tx.memo.trim().isNotEmpty)
                               Text('• ${tx.memo.trim()}',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                       fontSize: 10.5,
                                       color: colors.textSecondary)),
@@ -1455,74 +1482,144 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                           ],
                         ),
                       )
-                    : (tx.memo.trim().isNotEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              tx.memo.trim(),
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          )
-                        : null),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      formatCurrency(
-                          tx.amt, acc?.effectiveCurrency ?? widget.store.baseCurrency),
+                else if (tx.memo.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      tx.memo.trim(),
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: isMobile ? 12.5 : 13.5,
-                        color: tx.amt >= 0 ? colors.income : colors.expense,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                        fontSize: 11.5,
+                        color: colors.textSecondary,
                       ),
                     ),
-                    SizedBox(width: isMobile ? 2 : 4),
-                    if (tx.auto != true) ...[
-                      IconButton(
-                        visualDensity: isMobile ? VisualDensity.compact : null,
-                        padding: isMobile ? const EdgeInsets.all(3) : null,
-                        constraints: isMobile ? const BoxConstraints() : null,
-                        tooltip: 'Copiar Lançamento',
-                        icon: Icon(
-                          Icons.copy_rounded,
-                          size: isMobile ? 15 : 16,
-                          color: colors.textMuted,
-                        ),
-                        onPressed: () {
-                          final origTx = widget.store.db.txs
-                              .firstWhere((t) => t.id == tx.id, orElse: () => tx);
-                          showTransactionCopyModal(
-                            context,
-                            widget.store,
-                            origTx,
-                          );
-                        },
-                      ),
-                      if (!isMobile) const SizedBox(width: 2),
-                    ],
-                    IconButton(
-                      visualDensity: isMobile ? VisualDensity.compact : null,
-                      padding: isMobile ? const EdgeInsets.all(3) : null,
-                      constraints: isMobile ? const BoxConstraints() : null,
-                      tooltip: 'Excluir Lançamento',
-                      icon: Icon(
-                        Icons.delete_outline,
-                        size: isMobile ? 16 : 17,
-                        color: colors.textMuted,
-                      ),
-                      onPressed: tx.auto == true
-                          ? null
-                          : () => showDeleteTransactionDialog(
-                                context,
-                                widget.store,
-                                tx,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          isMobile
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            formatCurrency(
+                                tx.amt,
+                                acc?.effectiveCurrency ??
+                                    widget.store.baseCurrency),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                              color: tx.amt >= 0 ? colors.income : colors.expense,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (tx.auto != true) ...[
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.all(2),
+                                  constraints: const BoxConstraints(),
+                                  tooltip: 'Copiar Lançamento',
+                                  icon: Icon(
+                                    Icons.copy_rounded,
+                                    size: 15,
+                                    color: colors.textMuted,
+                                  ),
+                                  onPressed: () {
+                                    final origTx = widget.store.db.txs
+                                        .firstWhere((t) => t.id == tx.id,
+                                            orElse: () => tx);
+                                    showTransactionCopyModal(
+                                      context,
+                                      widget.store,
+                                      origTx,
+                                    );
+                                  },
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.all(2),
+                                constraints: const BoxConstraints(),
+                                tooltip: 'Excluir Lançamento',
+                                icon: Icon(
+                                  Icons.delete_outline,
+                                  size: 16,
+                                  color: colors.textMuted,
+                                ),
+                                onPressed: tx.auto == true
+                                    ? null
+                                    : () => showDeleteTransactionDialog(
+                                          context,
+                                          widget.store,
+                                          tx,
+                                        ),
                               ),
-                    ),
-                  ],
+                            ],
+                          ),
+                        ],
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            formatCurrency(
+                                tx.amt,
+                                acc?.effectiveCurrency ??
+                                    widget.store.baseCurrency),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                              color: tx.amt >= 0 ? colors.income : colors.expense,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          if (tx.auto != true) ...[
+                            IconButton(
+                              tooltip: 'Copiar Lançamento',
+                              icon: Icon(
+                                Icons.copy_rounded,
+                                size: 16,
+                                color: colors.textMuted,
+                              ),
+                              onPressed: () {
+                                final origTx = widget.store.db.txs.firstWhere(
+                                    (t) => t.id == tx.id,
+                                    orElse: () => tx);
+                                showTransactionCopyModal(
+                                  context,
+                                  widget.store,
+                                  origTx,
+                                );
+                              },
+                            ),
+                            const SizedBox(width: 2),
+                          ],
+                          IconButton(
+                            tooltip: 'Excluir Lançamento',
+                            icon: Icon(
+                              Icons.delete_outline,
+                              size: 17,
+                              color: colors.textMuted,
+                            ),
+                            onPressed: tx.auto == true
+                                ? null
+                                : () => showDeleteTransactionDialog(
+                                      context,
+                                      widget.store,
+                                      tx,
+                                    ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );

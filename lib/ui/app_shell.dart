@@ -2796,49 +2796,77 @@ class _SidebarAccountTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    formatCurrency(
-                      balanceCents,
-                      account.effectiveCurrency,
-                      showSymbol:
-                          account.effectiveCurrency != store.baseCurrency,
-                    ),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: balanceCents >= 0 ? colors.income : colors.expense,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  if (account.effectiveCurrency != store.baseCurrency) ...[
-                    const SizedBox(height: 1),
-                    Text(
-                      '≈ ${formatCurrency(store.convertToBase(balanceCents, account.effectiveCurrency), store.baseCurrency)}',
-                      style: TextStyle(
-                        fontSize: 9.0,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textMuted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+              Builder(
+                builder: (_) {
+                  final cardOverlap = account.type == kCardType
+                      ? store.cardOverlapInvoices(account)
+                      : null;
+                  final displayBalanceCents = cardOverlap != null
+                      ? -cardOverlap.closedSummary.remainingCents
+                      : balanceCents;
+                  final nextCleared =
+                      cardOverlap?.nextSummary.clearedCents ?? 0;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        formatCurrency(
+                          displayBalanceCents,
+                          account.effectiveCurrency,
+                          showSymbol:
+                              account.effectiveCurrency != store.baseCurrency,
+                        ),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: displayBalanceCents >= 0
+                              ? colors.income
+                              : colors.expense,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
-                    ),
-                  ],
-                  if (predCents != balanceCents && predCents != 0) ...[
-                    const SizedBox(height: 1),
-                    Text(
-                      'Prev: ${formatCurrency(predCents, account.effectiveCurrency, showSymbol: account.effectiveCurrency != store.baseCurrency)}',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textMuted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ],
+                      if (account.effectiveCurrency != store.baseCurrency) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          '≈ ${formatCurrency(store.convertToBase(displayBalanceCents, account.effectiveCurrency), store.baseCurrency)}',
+                          style: TextStyle(
+                            fontSize: 9.0,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textMuted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                      if (cardOverlap != null && nextCleared > 0) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          'Próx: ${formatCurrency(-nextCleared, account.effectiveCurrency, showSymbol: account.effectiveCurrency != store.baseCurrency)}',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textMuted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ] else if (cardOverlap == null &&
+                          predCents != balanceCents &&
+                          predCents != 0) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          'Prev: ${formatCurrency(predCents, account.effectiveCurrency, showSymbol: account.effectiveCurrency != store.baseCurrency)}',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textMuted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
             ],
           ),

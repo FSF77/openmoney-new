@@ -11,6 +11,7 @@ import 'package:openmoney/services/cash_flow_engine.dart';
 import 'package:openmoney/services/importers_exporters.dart';
 import 'package:openmoney/store/money_store.dart';
 import 'package:openmoney/ui/views/account_ledger_view.dart';
+import 'package:openmoney/ui/views/all_transactions_view.dart';
 import 'package:openmoney/ui/views/budget_view.dart';
 import 'package:openmoney/ui/views/categories_view.dart';
 import 'package:openmoney/ui/views/cash_flow_view.dart';
@@ -2460,7 +2461,7 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
     expect(store.defaultInvoiceForAccount(card), '2027-01');
   });
 
-  test('46. New credit card transaction targeting invoice after open unpaid invoice starts unreconciled', () {
+  test('46. Credit card invoice isolates reconciled balance per invoice, exposes overlap info, and reconciles new purchases', () {
     final store = MoneyStore(autoBoot: false);
     store.saveAccount(
       name: 'Nubank Crédito',
@@ -2483,9 +2484,9 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
     );
     final txDez = store.db.txs.firstWhere((t) => t.payee == 'Supermercado Dezembro');
     expect(txDez.rec, isTrue);
-    expect(store.balance(card, predicted: false), -10000);
+    expect(store.cardInvoiceBalance(card.id, '2026-12', predicted: false), -10000);
 
-    // Compra única no dia 26/11 (ik: 2027-01), posterior à fatura fechada ainda em aberto (2026-12)
+    // Compra única no dia 26/11 (ik: 2027-01): já pode iniciar conciliada sem contaminar 2026-12
     store.addTransaction(
       accId: card.id,
       date: '2026-11-26',
@@ -2496,15 +2497,37 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
     );
     final txJan = store.db.txs.firstWhere((t) => t.payee == 'Farmácia Janeiro');
     expect(txJan.ik, '2027-01');
-    expect(txJan.rec, isFalse);
-    // Saldo real não soma a compra de janeiro enquanto dezembro estiver em aberto
-    expect(store.balance(card, predicted: false), -10000);
+    expect(txJan.rec, isTrue);
+
+    // Saldo conciliado por fatura mantém 2026-12 isolado em -10000 e 2027-01 em -5000
+    expect(store.cardInvoiceBalance(card.id, '2026-12', predicted: false), -10000);
+    expect(store.cardInvoiceBalance(card.id, '2027-01', predicted: false), -5000);
+    expect(store.cardInvoiceMonthData(card.id, '2027-01').openingReal, 0);
+    expect(store.balance(card, predicted: false), -15000);
 
     store.month = '2027-01';
     store.rebuildIndexes();
     expect(store.balance(card, predicted: true), -5000);
 
-    // Compra parcelada no dia 26/11 também inicia não conciliada na 1ª parcela
+    // Sobreposição detecta fatura fechada (2026-12) e próxima fatura (2027-01)
+    // Adiciona também um lançamento futuro não conciliado em 2027-01 para validar que clearedCents != remainingCents
+    store.addTransaction(
+      accId: card.id,
+      date: '2026-12-10',
+      payee: 'Compra Futura Não Conciliada',
+      catSelection: 'Geral',
+      memo: '',
+      signedAmt: -2000,
+    );
+    final overlap = store.cardOverlapInvoices(card, today: '2026-11-29');
+    expect(overlap, isNotNull);
+    expect(overlap!.closedIk, '2026-12');
+    expect(overlap.closedSummary.remainingCents, 10000);
+    expect(overlap.nextIk, '2027-01');
+    expect(overlap.nextSummary.clearedCents, 5000);
+    expect(overlap.nextSummary.remainingCents, 7000);
+
+    // Compra parcelada no dia 26/11 também inicia conciliada na 1ª parcela
     store.addTransaction(
       accId: card.id,
       date: '2026-11-26',
@@ -2517,25 +2540,14 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
     );
     final parc1 = store.db.txs.firstWhere((t) => t.payee == 'Parcelado Janeiro (1/2)');
     expect(parc1.ik, '2027-01');
-    expect(parc1.rec, isFalse);
+    expect(parc1.rec, isTrue);
 
-    // Após quitar/conciliar a fatura de 2026-12, defaultInvoiceForAccount avança para 2027-01
-    // e novas compras em 26/11 voltam a iniciar conciliadas normalmente
+    // Após quitar/conciliar a fatura de 2026-12, não há mais sobreposição e o padrão avança para 2027-01
     final autoTx = store.db.txs.firstWhere((t) => t.auto == true && t.ik == '2026-12' && t.card == card.id);
     autoTx.rec = true;
     store.rebuildIndexes();
-    expect(store.defaultInvoiceForAccount(card), '2027-01');
-
-    store.addTransaction(
-      accId: card.id,
-      date: '2026-11-26',
-      payee: 'Compra Pós Quitação',
-      catSelection: 'Geral',
-      memo: '',
-      signedAmt: -3000,
-    );
-    final txPos = store.db.txs.firstWhere((t) => t.payee == 'Compra Pós Quitação');
-    expect(txPos.rec, isTrue);
+    expect(store.cardOverlapInvoices(card, today: '2026-11-29'), isNull);
+    expect(store.defaultInvoiceForAccount(card, today: '2026-11-29'), '2027-01');
   });
 
   testWidgets('47. CategorySelectFormField supports real-time accent-insensitive search and selection', (tester) async {
@@ -2621,5 +2633,88 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
 
     expect(selected, 'Transporte › Combustível');
     expect(find.widgetWithText(TextField, 'Pesquisar categoria...'), findsNothing);
+  });
+
+  testWidgets('48. Mobile AccountLedgerView and AllTransactionsView render long categories without overflow or overlap', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final store = MoneyStore(autoBoot: false);
+    const longCat = 'Alimentação › Supermercado Atacadista e Hortifruti';
+    final today = todayISO();
+    store.month = today.substring(0, 7);
+    store.addTransaction(
+      accId: 'a1',
+      date: today,
+      payee: 'Atacadão Central',
+      catSelection: longCat,
+      memo: '',
+      signedAmt: -1234567,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountLedgerView(
+            store: store,
+            account: store.db.accounts.first,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final catFinderLedger = find.text(longCat);
+    expect(catFinderLedger, findsOneWidget);
+    final rowFinderLedger = find.ancestor(
+      of: catFinderLedger,
+      matching: find.byType(InkWell),
+    ).first;
+    final amtFinderLedger = find.descendant(
+      of: rowFinderLedger,
+      matching: find.textContaining('12.345,67'),
+    );
+    expect(amtFinderLedger, findsOneWidget);
+    final catRectLedger = tester.getRect(catFinderLedger);
+    final amtRectLedger = tester.getRect(amtFinderLedger);
+    expect(
+      catRectLedger.right <= amtRectLedger.left + 1.0 ||
+          catRectLedger.top >= amtRectLedger.bottom - 1.0,
+      isTrue,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AllTransactionsView(store: store),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final catFinderAll = find.text(longCat);
+    expect(catFinderAll, findsOneWidget);
+    final rowFinderAll = find.ancestor(
+      of: catFinderAll,
+      matching: find.byType(InkWell),
+    ).first;
+    final amtFinderAll = find.descendant(
+      of: rowFinderAll,
+      matching: find.textContaining('12.345,67'),
+    );
+    expect(amtFinderAll, findsOneWidget);
+    final catRectAll = tester.getRect(catFinderAll);
+    final amtRectAll = tester.getRect(amtFinderAll);
+    expect(
+      catRectAll.right <= amtRectAll.left + 1.0 ||
+          catRectAll.top >= amtRectAll.bottom - 1.0,
+      isTrue,
+    );
   });
 }

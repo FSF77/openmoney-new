@@ -3658,6 +3658,49 @@ class MoneyStore extends ChangeNotifier {
     return openIk;
   }
 
+  /// Retorna os dados de sobreposição quando o cartão possui uma fatura fechada
+  /// ainda não paga dentro do prazo até o vencimento (`closeDate <= today <= dueDate`)
+  /// coexistindo com o próximo ciclo aberto (`openIk`).
+  ({
+    String closedIk,
+    InvoiceSummary closedSummary,
+    String nextIk,
+    InvoiceSummary nextSummary,
+  })? cardOverlapInvoices(Account acc, {String? today}) {
+    final cardCfg = acc.card;
+    if (acc.type != kCardType || cardCfg == null) return null;
+    final refToday = today ?? todayISO();
+    final openIk = invKeyFor(cardCfg, refToday);
+    final prevIk = addMonthsYM(openIk, -1);
+    final prevDates = invDates(cardCfg, prevIk);
+    final invInfo = acc.invoices?[prevIk];
+    final closeDate = (invInfo != null && invInfo.close.isNotEmpty)
+        ? invInfo.close
+        : prevDates.close;
+    final dueDate = (invInfo != null && invInfo.due.isNotEmpty)
+        ? invInfo.due
+        : prevDates.due;
+
+    if (closeDate.compareTo(refToday) <= 0 &&
+        dueDate.compareTo(refToday) >= 0) {
+      final closedSummary = invoiceSummary(acc.id, prevIk);
+      if (closedSummary != null &&
+          closedSummary.chargesCents > 0 &&
+          !closedSummary.isFullyPaid) {
+        final nextSummary = invoiceSummary(acc.id, openIk);
+        if (nextSummary != null) {
+          return (
+            closedIk: prevIk,
+            closedSummary: closedSummary,
+            nextIk: openIk,
+            nextSummary: nextSummary,
+          );
+        }
+      }
+    }
+    return null;
+  }
+
   /// Retorna os lançamentos e saldo anterior acumulado da fatura `key` de um cartão de crédito.
   AccountMonthData cardInvoiceMonthData(String cardId, String key) {
     final cardAcc = accById(cardId);
@@ -3672,29 +3715,40 @@ class MoneyStore extends ChangeNotifier {
 
     int priorReal = cardAcc.opening;
     int priorPred = cardAcc.opening;
+    final priorRealByIk = <String, int>{};
+    final priorPredByIk = <String, int>{};
+    final hasPendingAutoByIk = <String>{};
     final invTxs = <Transaction>[];
     final today = todayISO();
 
     for (final t in cardTxs) {
       final ik = t.ik ?? t.inv ?? invKeyFor(cardCfg, t.date);
       if (ik.compareTo(key) < 0) {
-        if (t.rec) {
-          priorReal += t.amt;
-          priorPred += t.amt;
-        } else if (t.auto == true) {
-          final dueDate = cardAcc.invoices?[ik]?.due ??
-              invDates(cardCfg, ik).due;
-          if (today.compareTo(dueDate) <= 0) {
-            priorPred += t.amt;
-          }
+        if (t.auto == true && !t.rec) {
+          hasPendingAutoByIk.add(ik);
         } else {
-          priorPred += t.amt;
+          if (t.rec) {
+            priorRealByIk[ik] = (priorRealByIk[ik] ?? 0) + t.amt;
+          }
+          priorPredByIk[ik] = (priorPredByIk[ik] ?? 0) + t.amt;
         }
       } else if (ik == key) {
         if (t.auto != true || t.rec) {
           invTxs.add(t);
         }
       }
+    }
+
+    final priorKeys = {...priorRealByIk.keys, ...priorPredByIk.keys};
+    for (final ik in priorKeys) {
+      final dueDate =
+          cardAcc.invoices?[ik]?.due ?? invDates(cardCfg, ik).due;
+      if (hasPendingAutoByIk.contains(ik) && today.compareTo(dueDate) <= 0) {
+        // Fatura anterior dentro do prazo normal de pagamento não rola saldo para a próxima
+        continue;
+      }
+      priorReal += priorRealByIk[ik] ?? 0;
+      priorPred += priorPredByIk[ik] ?? 0;
     }
 
     invTxs.sort((a, b) {
@@ -3711,6 +3765,20 @@ class MoneyStore extends ChangeNotifier {
       openingPred: priorPred,
       transactions: invTxs,
     );
+  }
+
+  /// Retorna o saldo conciliado (`predicted: false`) ou previsto (`predicted: true`)
+  /// isolado para a fatura `key` de um cartão de crédito.
+  int cardInvoiceBalance(String cardId, String key, {bool predicted = false}) {
+    final data = cardInvoiceMonthData(cardId, key);
+    if (predicted) {
+      return data.openingPred +
+          data.transactions.fold(0, (s, t) => s + t.amt);
+    }
+    return data.openingReal +
+        data.transactions
+            .where((t) => t.rec)
+            .fold(0, (s, t) => s + t.amt);
   }
 
   /// Retorna todos os lançamentos pertencentes à fatura `key` de um cartão de crédito,
@@ -4312,20 +4380,7 @@ class MoneyStore extends ChangeNotifier {
     String? txIk,
     bool isTransfer = false,
   }) {
-    if (date.compareTo(today) > 0) return false;
-    if (!isTransfer &&
-        acc != null &&
-        acc.type == kCardType &&
-        acc.card != null) {
-      final resolvedIk = (txIk != null && txIk.isNotEmpty)
-          ? txIk
-          : invKeyFor(acc.card!, date);
-      final activeIk = defaultInvoiceForAccount(acc, today: today);
-      if (resolvedIk.compareTo(activeIk) > 0) {
-        return false;
-      }
-    }
-    return true;
+    return date.compareTo(today) <= 0;
   }
 
   void addTransaction({

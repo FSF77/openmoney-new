@@ -338,6 +338,88 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
     });
   }
 
+  ({String text, Color color, IconData icon})? _invoiceStatusInfo(
+    InvoiceSummary summary,
+    OpenMoneyColors colors,
+  ) {
+    final today = todayISO();
+    if (summary.isFullyPaid) {
+      return (text: 'LIQUIDADA', color: colors.income, icon: Icons.verified);
+    }
+    if (summary.remainingCents > 0 && today.compareTo(summary.dueDate) > 0) {
+      return (
+        text: 'VENCIDA',
+        color: colors.expense,
+        icon: Icons.warning_amber_rounded,
+      );
+    }
+    if (summary.remainingCents > 0 &&
+        today.compareTo(summary.closeDate) >= 0 &&
+        today.compareTo(summary.dueDate) <= 0) {
+      return (
+        text: 'FECHADA',
+        color: colors.warning,
+        icon: Icons.lock_clock_outlined,
+      );
+    }
+    if (summary.chargesCents > 0 || today.compareTo(summary.closeDate) < 0) {
+      return (
+        text: 'ABERTA',
+        color: colors.accent,
+        icon: Icons.credit_card_outlined,
+      );
+    }
+    return null;
+  }
+
+  Widget? _buildOverlapSwitchChip(
+    Account acc,
+    ({
+      String closedIk,
+      InvoiceSummary closedSummary,
+      String nextIk,
+      InvoiceSummary nextSummary,
+    })? overlap,
+    OpenMoneyColors colors,
+  ) {
+    if (overlap == null) return null;
+    final currentMonth = widget.store.month;
+    final String label;
+    final String targetIk;
+    if (currentMonth == overlap.closedIk) {
+      label =
+          'Próxima (${fmtMonth(overlap.nextIk)}): ${formatCurrency(overlap.nextSummary.remainingCents, acc.effectiveCurrency)} →';
+      targetIk = overlap.nextIk;
+    } else if (currentMonth == overlap.nextIk) {
+      label =
+          '← Fatura fechada (${fmtMonth(overlap.closedIk)}): ${formatCurrency(overlap.closedSummary.remainingCents, acc.effectiveCurrency)} · vence ${fmtDate(overlap.closedSummary.dueDate)}';
+      targetIk = overlap.closedIk;
+    } else {
+      return null;
+    }
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => widget.store.month = targetIk,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: colors.accent.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: colors.accent.withValues(alpha: 0.35)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: colors.accent,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -350,6 +432,14 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
         : widget.store.accountMonthData(acc.id, widget.store.month);
     final invSummary =
         isCard ? widget.store.invoiceSummary(acc.id, widget.store.month) : null;
+    final cardOverlap =
+        isCard ? widget.store.cardOverlapInvoices(acc) : null;
+    final cardDisplayReal = isCard
+        ? widget.store.cardInvoiceBalance(acc.id, widget.store.month, predicted: false)
+        : widget.store.balance(acc, predicted: false);
+    final cardDisplayPred = isCard
+        ? widget.store.cardInvoiceBalance(acc.id, widget.store.month, predicted: true)
+        : widget.store.balance(acc, predicted: true);
     final invTxs = isCard
         ? widget.store.invoiceTransactions(acc.id, widget.store.month)
         : <Transaction>[];
@@ -671,22 +761,20 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Saldo atual',
+                                isCard ? 'Conciliado (Fatura)' : 'Saldo atual',
                                 style: TextStyle(
                                     fontSize: 10.5,
                                     color: colors.textSecondary),
                               ),
                               Text(
                                 formatCurrency(
-                                  widget.store.balance(acc, predicted: false),
+                                  cardDisplayReal,
                                   acc.effectiveCurrency,
                                 ),
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
-                                  color: widget.store.balance(acc,
-                                              predicted: false) >=
-                                          0
+                                  color: cardDisplayReal >= 0
                                       ? colors.income
                                       : colors.expense,
                                   fontFeatures: const [
@@ -697,7 +785,7 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                               if (acc.effectiveCurrency !=
                                   widget.store.baseCurrency)
                                 Text(
-                                  '≈ ${formatCurrency(widget.store.convertToBase(widget.store.balance(acc, predicted: false), acc.effectiveCurrency), widget.store.baseCurrency)}',
+                                  '≈ ${formatCurrency(widget.store.convertToBase(cardDisplayReal, acc.effectiveCurrency), widget.store.baseCurrency)}',
                                   style: TextStyle(
                                     fontSize: 10,
                                     color: colors.textMuted,
@@ -729,15 +817,13 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                               ),
                               Text(
                                 formatCurrency(
-                                  widget.store.balance(acc, predicted: true),
+                                  cardDisplayPred,
                                   acc.effectiveCurrency,
                                 ),
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
-                                  color: widget.store.balance(acc,
-                                              predicted: true) >=
-                                          0
+                                  color: cardDisplayPred >= 0
                                       ? colors.income
                                       : colors.expense,
                                   fontFeatures: const [
@@ -748,7 +834,7 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                               if (acc.effectiveCurrency !=
                                   widget.store.baseCurrency)
                                 Text(
-                                  '≈ ${formatCurrency(widget.store.convertToBase(widget.store.balance(acc, predicted: true), acc.effectiveCurrency), widget.store.baseCurrency)}',
+                                  '≈ ${formatCurrency(widget.store.convertToBase(cardDisplayPred, acc.effectiveCurrency), widget.store.baseCurrency)}',
                                   style: TextStyle(
                                     fontSize: 10,
                                     color: colors.textMuted,
@@ -952,14 +1038,33 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       alignment: WrapAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Fatura ${fmtMonth(invSummary.key)} • Vence ${fmtDate(invSummary.dueDate)} • Aberto: ${formatCurrency(invSummary.remainingCents, acc.effectiveCurrency)}',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: colors.textPrimary,
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Fatura ${fmtMonth(invSummary.key)} • Vence ${fmtDate(invSummary.dueDate)} • Aberto: ${formatCurrency(invSummary.remainingCents, acc.effectiveCurrency)}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            if (_invoiceStatusInfo(invSummary, colors)
+                                case final st?) ...[
+                              const SizedBox(width: 6),
+                              StatusBadge(
+                                text: st.text,
+                                color: st.color,
+                                icon: st.icon,
+                              ),
+                            ],
+                          ],
                         ),
+                        if (_buildOverlapSwitchChip(acc, cardOverlap, colors)
+                            case final chip?)
+                          chip,
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -1186,15 +1291,15 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         _HeaderBalancePill(
-                          label: 'Saldo atual',
-                          cents: widget.store.balance(acc, predicted: false),
+                          label: isCard ? 'Conciliado (Fatura)' : 'Saldo atual',
+                          cents: cardDisplayReal,
                           colors: colors,
                           currency: acc.effectiveCurrency,
                           baseCurrency: widget.store.baseCurrency,
                           convertedBaseCents: acc.effectiveCurrency !=
                                   widget.store.baseCurrency
                               ? widget.store.convertToBase(
-                                  widget.store.balance(acc, predicted: false),
+                                  cardDisplayReal,
                                   acc.effectiveCurrency,
                                 )
                               : null,
@@ -1204,14 +1309,14 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                           label: isCard
                               ? 'Previsto (Fatura)'
                               : 'Saldo previsto',
-                          cents: widget.store.balance(acc, predicted: true),
+                          cents: cardDisplayPred,
                           colors: colors,
                           currency: acc.effectiveCurrency,
                           baseCurrency: widget.store.baseCurrency,
                           convertedBaseCents: acc.effectiveCurrency !=
                                   widget.store.baseCurrency
                               ? widget.store.convertToBase(
-                                  widget.store.balance(acc, predicted: true),
+                                  cardDisplayPred,
                                   acc.effectiveCurrency,
                                 )
                               : null,
@@ -1567,12 +1672,16 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                               : colors.textPrimary,
                         ),
                       ),
-                      if (invSummary.isFullyPaid)
+                      if (_invoiceStatusInfo(invSummary, colors)
+                          case final st?)
                         StatusBadge(
-                          text: 'LIQUIDADA',
-                          color: colors.income,
-                          icon: Icons.verified,
+                          text: st.text,
+                          color: st.color,
+                          icon: st.icon,
                         ),
+                      if (_buildOverlapSwitchChip(acc, cardOverlap, colors)
+                          case final chip?)
+                        chip,
                     ],
                   ),
                 ],
@@ -2277,63 +2386,73 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                               ),
                             ),
                           ),
-                          child: ListTile(
-                            dense: true,
-                            contentPadding: isMobile
-                                ? const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2)
-                                : null,
-                            horizontalTitleGap: isMobile ? 6 : null,
+                          child: InkWell(
                             onTap: () => showTransactionEditModal(
                               context,
                               widget.store,
                               tx,
                             ),
-                            leading: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  visualDensity:
-                                      isMobile ? VisualDensity.compact : null,
-                                  padding: isMobile
-                                      ? const EdgeInsets.all(4)
-                                      : null,
-                                  constraints: isMobile
-                                      ? const BoxConstraints()
-                                      : null,
-                                  tooltip: tx.rec
-                                      ? 'Conciliado (Clique para desmarcar)'
-                                      : 'Pendente (Clique para conciliar)',
-                                  icon: Icon(
-                                    tx.rec
-                                        ? Icons.check_circle
-                                        : Icons.radio_button_unchecked,
-                                    color: tx.rec
-                                        ? colors.income
-                                        : colors.textMuted,
-                                    size: isMobile ? 19 : 20,
+                            child: Padding(
+                              padding: isMobile
+                                  ? const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 6)
+                                  : const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 6),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        visualDensity:
+                                            isMobile ? VisualDensity.compact : null,
+                                        padding: isMobile
+                                            ? const EdgeInsets.all(4)
+                                            : null,
+                                        constraints: isMobile
+                                            ? const BoxConstraints()
+                                            : null,
+                                        tooltip: tx.rec
+                                            ? 'Conciliado (Clique para desmarcar)'
+                                            : 'Pendente (Clique para conciliar)',
+                                        icon: Icon(
+                                          tx.rec
+                                              ? Icons.check_circle
+                                              : Icons.radio_button_unchecked,
+                                          color: tx.rec
+                                              ? colors.income
+                                              : colors.textMuted,
+                                          size: isMobile ? 19 : 20,
+                                        ),
+                                        onPressed: () =>
+                                            widget.store.toggleReconciled(tx.id),
+                                      ),
+                                      Container(
+                                        width: isMobile ? 22 : 26,
+                                        alignment: Alignment.center,
+                                        child: Text(
+                                          tx.date.split('-').last,
+                                          style: TextStyle(
+                                            fontSize: isMobile ? 11.5 : 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: colors.textSecondary,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures()
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  onPressed: () =>
-                                      widget.store.toggleReconciled(tx.id),
-                                ),
-                                Container(
-                                  width: isMobile ? 22 : 26,
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    tx.date.split('-').last,
-                                    style: TextStyle(
-                                      fontSize: isMobile ? 11.5 : 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: colors.textSecondary,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures()
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            title: isMobile
+                                  SizedBox(width: isMobile ? 6 : 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        isMobile
                                 ? Text(
                                     tx.payee,
                                     style: TextStyle(
@@ -2473,8 +2592,8 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                                 ],
                               ],
                             ),
-                            subtitle: isMobile
-                                ? Padding(
+                            if (isMobile)
+                              Padding(
                                     padding: const EdgeInsets.only(top: 2),
                                     child: Wrap(
                                       spacing: 4,
@@ -2499,19 +2618,23 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                                               ),
                                               const SizedBox(width: 4),
                                             ],
-                                            Text(
-                                              tx.cat.isEmpty
-                                                  ? 'Sem categoria'
-                                                  : tx.cat,
-                                              style: TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w500,
-                                                color: tx.cat.isEmpty
-                                                    ? colors.textMuted
-                                                    : colors.textSecondary,
-                                                fontStyle: tx.cat.isEmpty
-                                                    ? FontStyle.italic
-                                                    : FontStyle.normal,
+                                            Flexible(
+                                              child: Text(
+                                                tx.cat.isEmpty
+                                                    ? 'Sem categoria'
+                                                    : tx.cat,
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: tx.cat.isEmpty
+                                                      ? colors.textMuted
+                                                      : colors.textSecondary,
+                                                  fontStyle: tx.cat.isEmpty
+                                                      ? FontStyle.italic
+                                                      : FontStyle.normal,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
                                           ],
@@ -2523,6 +2646,8 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                                               fontSize: 11,
                                               color: colors.textSecondary,
                                             ),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         if (isPred)
                                           StatusBadge(
@@ -2587,49 +2712,52 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                                       ],
                                     ),
                                   )
-                                : (tx.memo.trim().isNotEmpty
-                                    ? Padding(
-                                        padding: const EdgeInsets.only(top: 2),
-                                        child: Text(
-                                          tx.memo.trim(),
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: colors.textSecondary,
-                                          ),
-                                        ),
-                                      )
-                                    : null),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  formatCurrency(tx.amt, acc.effectiveCurrency),
+                            else if (tx.memo.trim().isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  tx.memo.trim(),
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: isMobile ? 13 : 14,
-                                    color: tx.amt >= 0
-                                        ? colors.income
-                                        : colors.expense,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures()
-                                    ],
+                                    fontSize: 12,
+                                    color: colors.textSecondary,
                                   ),
                                 ),
-                                SizedBox(width: isMobile ? 2 : 4),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (isMobile)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              formatCurrency(tx.amt, acc.effectiveCurrency),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                color: tx.amt >= 0
+                                    ? colors.income
+                                    : colors.expense,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
                                 if (tx.auto != true) ...[
                                   IconButton(
-                                    visualDensity:
-                                        isMobile ? VisualDensity.compact : null,
-                                    padding: isMobile
-                                        ? const EdgeInsets.all(3)
-                                        : null,
-                                    constraints: isMobile
-                                        ? const BoxConstraints()
-                                        : null,
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.all(2),
+                                    constraints: const BoxConstraints(),
                                     tooltip: 'Copiar Lançamento',
                                     icon: Icon(
                                       Icons.copy_rounded,
-                                      size: isMobile ? 15 : 16,
+                                      size: 15,
                                       color: colors.textMuted,
                                     ),
                                     onPressed: () => showTransactionCopyModal(
@@ -2638,20 +2766,16 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                                       tx,
                                     ),
                                   ),
-                                  if (!isMobile) const SizedBox(width: 2),
+                                  const SizedBox(width: 4),
                                 ],
                                 IconButton(
-                                  visualDensity:
-                                      isMobile ? VisualDensity.compact : null,
-                                  padding:
-                                      isMobile ? const EdgeInsets.all(3) : null,
-                                  constraints: isMobile
-                                      ? const BoxConstraints()
-                                      : null,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.all(2),
+                                  constraints: const BoxConstraints(),
                                   tooltip: 'Excluir Lançamento',
                                   icon: Icon(
                                     Icons.delete_outline,
-                                    size: isMobile ? 16 : 17,
+                                    size: 16,
                                     color: colors.textMuted,
                                   ),
                                   onPressed: tx.auto == true
@@ -2664,9 +2788,65 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                                 ),
                               ],
                             ),
-                          ),
-                        );
-                      }),
+                          ],
+                        )
+                      else
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              formatCurrency(tx.amt, acc.effectiveCurrency),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                                color: tx.amt >= 0
+                                    ? colors.income
+                                    : colors.expense,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            if (tx.auto != true) ...[
+                              IconButton(
+                                tooltip: 'Copiar Lançamento',
+                                icon: Icon(
+                                  Icons.copy_rounded,
+                                  size: 16,
+                                  color: colors.textMuted,
+                                ),
+                                onPressed: () => showTransactionCopyModal(
+                                  context,
+                                  widget.store,
+                                  tx,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                            ],
+                            IconButton(
+                              tooltip: 'Excluir Lançamento',
+                              icon: Icon(
+                                Icons.delete_outline,
+                                size: 17,
+                                color: colors.textMuted,
+                              ),
+                              onPressed: tx.auto == true
+                                  ? null
+                                  : () => showDeleteTransactionDialog(
+                                        context,
+                                        widget.store,
+                                        tx,
+                                      ),
+                            ),
+                          ],
+                        ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
                       // Day Footer with Closing Real & Predicted Balances
                       Container(
                         padding: const EdgeInsets.symmetric(

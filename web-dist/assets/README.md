@@ -15,8 +15,8 @@
 
 | Plataforma | Versão | Pacote / Instalador | Tamanho | Data |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **macOS** | **v2026.11.28** (Build 195) | [⬇️ Baixar OpenMoney-macOS-2026.11.28.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.11.28.zip) | ~13 MB | 28/11/2026 |
-| 🪟 **Windows** | **v2026.11.28** (Build 195) | [⬇️ Baixar OpenMoney-Windows-2026.11.28.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.11.28.zip) | ~14 MB | 28/11/2026 |
+| 🍏 **macOS** | **v2026.11.28** (Build 196) | [⬇️ Baixar OpenMoney-macOS-2026.11.28.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.11.28.zip) | ~13 MB | 28/11/2026 |
+| 🪟 **Windows** | **v2026.11.28** (Build 196) | [⬇️ Baixar OpenMoney-Windows-2026.11.28.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.11.28.zip) | ~14 MB | 28/11/2026 |
 | 🌐 **Web** | **v2026.11.28** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 28/11/2026 |
 ### ⚡ Instalação Rápida via Terminal / PowerShell
 
@@ -80,8 +80,9 @@ Esta seção consolida as regras fundamentais que regem o cálculo, a integridad
   - O **saldo previsto** de contas do tipo cartão de crédito (exibido na barra lateral e nos resumos da conta) considera rigorosamente a data de vencimento da fatura.
   - Ao selecionar Novembro, o valor previsto totaliza as compras da fatura que vence em Novembro, garantindo que compras já pertencentes à fatura seguinte (Dezembro) não antecipem ou onerem indevidamente a previsão financeira de Novembro.
   - **Prevenção de Rolagem Prematura**: Faturas anteriores fechadas que ainda estejam dentro do prazo de vencimento (`hoje <= dueDate`) têm seu pagamento automático programado considerado no cálculo de previsão dos períodos seguintes, evitando que o saldo da fatura fechada seja somado ao próximo ciclo. O saldo devedor só rola para o período seguinte caso ultrapasse o vencimento (`hoje > dueDate`) sem quitação.
-- **Conciliação Inicial de Compras Pós-Fechamento**:
-  - Novos lançamentos no cartão (únicos, parcelados ou recorrentes, exceto transferências) cuja fatura (`ik`) seja posterior à fatura ativa ainda em aberto iniciam automaticamente como **não conciliados** (`rec = false`), preservando o **Saldo Real** da fatura fechada até que ela seja quitada e o usuário concilie os novos itens. Assim que a fatura anterior é paga, novos lançamentos do ciclo atual voltam a iniciar conciliados (`rec = true`).
+- **Conciliação e Visualização Isolada por Fatura (`Conciliado (Fatura)` e Sobreposição)**:
+  - No extrato do cartão, os saldos **`Conciliado (Fatura)`** e **`Previsto (Fatura)`** isolam os lançamentos por competência (`ik`), evitando que compras já conciliadas da próxima fatura (ex.: **jan/27**) somem no saldo da fatura fechada em aberto (ex.: **dez/26**).
+  - Durante a janela de sobreposição (fatura fechada aguardando pagamento até o vencimento + próximo ciclo aberto), o cabeçalho exibe selos de status (**`FECHADA`**, **`ABERTA`**, **`VENCIDA`**, **`LIQUIDADA`**) com atalho em 1 clique entre as duas faturas, e a barra lateral exibe o saldo da fatura fechada acompanhado de **`Próx: ...`** com o valor já **conciliado** da fatura seguinte.
 - **Seleção Manual de Fatura (Override)**: Embora o sistema calcule a fatura padrão com base no ciclo de fechamento/vencimento, o usuário pode **escolher manualmente outra fatura** para qualquer lançamento (ex.: postergar ou antecipar uma compra de fechamento tardio). Essa opção está disponível tanto no macOS quanto no iOS/iPadOS, na barra de inserção e na edição do lançamento.
 - **Pagamento Parcial e Adiantamento de Fatura**:
   - O usuário pode registrar pagamentos totais ou parciais em qualquer data antes ou depois do vencimento (ex.: fatura de R$ 1.000 em Novembro com vencimento em 03/11; pagamento de R$ 500 no dia 15/10).
