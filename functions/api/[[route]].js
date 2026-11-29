@@ -1589,6 +1589,7 @@ function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   if (!Array.isArray(payloadObj.recs)) payloadObj.recs = [];
   if (!Array.isArray(payloadObj.investAssets)) payloadObj.investAssets = [];
   if (!Array.isArray(payloadObj.investOps)) payloadObj.investOps = [];
+  if (!Array.isArray(payloadObj.investPlans)) payloadObj.investPlans = [];
   if (!payloadObj.budgets || typeof payloadObj.budgets !== "object") {
     payloadObj.budgets = {};
   }
@@ -1602,6 +1603,7 @@ function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   let recMap = null;
   let investAssetMap = null;
   let investOpMap = null;
+  let investPlanMap = null;
   let pendingAccountOrder = null;
 
   for (const ch of changes) {
@@ -1695,6 +1697,18 @@ function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
       } else {
         investOpMap.set(id, ch.data);
       }
+    } else if (coll === "investPlans") {
+      if (!investPlanMap) {
+        investPlanMap = new Map();
+        for (const p of payloadObj.investPlans) {
+          if (p && p.id !== undefined) investPlanMap.set(String(p.id), p);
+        }
+      }
+      if (isDel) {
+        investPlanMap.delete(id);
+      } else {
+        investPlanMap.set(id, ch.data);
+      }
     } else if (coll === "meta") {
       if (id === "predMode" && !isDel) {
         payloadObj.predMode = ch.data === "invoice" ? "invoice" : "month";
@@ -1716,6 +1730,7 @@ function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   if (recMap) payloadObj.recs = Array.from(recMap.values());
   if (investAssetMap) payloadObj.investAssets = Array.from(investAssetMap.values());
   if (investOpMap) payloadObj.investOps = Array.from(investOpMap.values());
+  if (investPlanMap) payloadObj.investPlans = Array.from(investPlanMap.values());
 
   if (pendingAccountOrder && Array.isArray(payloadObj.accounts)) {
     const byId = new Map();

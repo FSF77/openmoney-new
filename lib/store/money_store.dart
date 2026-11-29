@@ -8771,6 +8771,242 @@ class MoneyStore extends ChangeNotifier {
     );
   }
 
+  // MARK: - Planos de Aporte Mensal (Investimentos & Reservas)
+
+  Transaction? findPendingProvisionedTransferForPlan(
+    InvestContributionPlan plan,
+    String ym,
+  ) {
+    final ruleId = plan.recurrenceRuleId;
+    if (ruleId == null || ruleId.isEmpty) return null;
+    for (final t in db.txs) {
+      if (t.recId == ruleId &&
+          !t.rec &&
+          t.acc == plan.sourceAccountId &&
+          t.date.startsWith(ym)) {
+        return t;
+      }
+    }
+    return null;
+  }
+
+  void _removeFuturePendingForRule(String ruleId) {
+    final xferIds = <String>{};
+    for (final t in db.txs) {
+      if (t.recId == ruleId && !t.rec && t.xfer != null) {
+        xferIds.add(t.xfer!);
+      }
+    }
+    db.txs.removeWhere((t) =>
+        (t.recId == ruleId && !t.rec) ||
+        (t.xfer != null && xferIds.contains(t.xfer) && !t.rec));
+  }
+
+  void saveInvestPlan(InvestContributionPlan plan) {
+    var updated = plan.copyWith(
+      name: plan.name.trim().isEmpty ? 'Aporte Mensal' : plan.name.trim(),
+      dayOfMonth: plan.dayOfMonth.clamp(1, 28),
+    );
+
+    final shouldProvision = updated.active &&
+        updated.provisionTransfer &&
+        updated.amountCents > 0 &&
+        updated.sourceAccountId.isNotEmpty &&
+        updated.destAccountId.isNotEmpty &&
+        updated.sourceAccountId != updated.destAccountId;
+
+    if (shouldProvision) {
+      final oldRuleId = updated.recurrenceRuleId;
+      if (oldRuleId != null && oldRuleId.isNotEmpty) {
+        _removeFuturePendingForRule(oldRuleId);
+      }
+
+      final today = todayISO();
+      final dayStr = updated.dayOfMonth.toString().padLeft(2, '0');
+      final baseYm = (updated.startMonth != null &&
+              updated.startMonth!.length >= 7)
+          ? updated.startMonth!.substring(0, 7)
+          : today.substring(0, 7);
+      var startIso = '$baseYm-$dayStr';
+
+      if (oldRuleId != null && oldRuleId.isNotEmpty) {
+        String? latestRecMonth;
+        for (final t in db.txs) {
+          if (t.recId == oldRuleId && t.rec && t.date.length >= 7) {
+            final ym = t.date.substring(0, 7);
+            if (latestRecMonth == null || ym.compareTo(latestRecMonth) > 0) {
+              latestRecMonth = ym;
+            }
+          }
+        }
+        if (latestRecMonth != null &&
+            latestRecMonth.compareTo(startIso.substring(0, 7)) >= 0) {
+          final nextMonthIso = addMonthsDate('$latestRecMonth-$dayStr', 1);
+          startIso = '${nextMonthIso.substring(0, 7)}-$dayStr';
+        }
+      }
+
+      final ruleIdx = (oldRuleId != null && oldRuleId.isNotEmpty)
+          ? db.recs.indexWhere((r) => r.id == oldRuleId)
+          : -1;
+      if (ruleIdx != -1) {
+        db.recs[ruleIdx]
+          ..acc = updated.sourceAccountId
+          ..peer = updated.destAccountId
+          ..start = startIso
+          ..freq = 'monthly'
+          ..payee = 'Aporte: ${updated.name}'
+          ..cat = 'Transferência (-)'
+          ..memo = updated.memo ?? ''
+          ..amt = -updated.amountCents.abs()
+          ..nextSeq = 1;
+      } else {
+        final newRule = RecurrenceRule(
+          id: uid(),
+          acc: updated.sourceAccountId,
+          peer: updated.destAccountId,
+          start: startIso,
+          freq: 'monthly',
+          payee: 'Aporte: ${updated.name}',
+          cat: 'Transferência (-)',
+          memo: updated.memo ?? '',
+          amt: -updated.amountCents.abs(),
+          nextSeq: 1,
+        );
+        db.recs.add(newRule);
+        updated = updated.copyWith(recurrenceRuleId: newRule.id);
+      }
+      syncRecs();
+      final curYm = today.substring(0, 7);
+      if (oldRuleId == null && !updated.isExecutedForMonth(curYm)) {
+        final rId = updated.recurrenceRuleId;
+        if (rId != null) {
+          for (final t in db.txs) {
+            if (t.recId == rId && t.date.startsWith(curYm)) {
+              t.rec = false;
+            }
+          }
+        }
+      }
+    } else if (updated.recurrenceRuleId != null &&
+        updated.recurrenceRuleId!.isNotEmpty) {
+      final oldRuleId = updated.recurrenceRuleId!;
+      _removeFuturePendingForRule(oldRuleId);
+      db.recs.removeWhere((r) => r.id == oldRuleId);
+      updated = updated.copyWith(clearRecurrenceRuleId: true);
+    }
+
+    final idx = db.investPlans.indexWhere((p) => p.id == updated.id);
+    if (idx != -1) {
+      db.investPlans[idx] = updated;
+    } else {
+      db.investPlans.add(updated);
+    }
+    markIndexesDirty();
+    save();
+  }
+
+  void deleteInvestPlan(String planId) {
+    final idx = db.investPlans.indexWhere((p) => p.id == planId);
+    if (idx == -1) return;
+    final ruleId = db.investPlans[idx].recurrenceRuleId;
+    if (ruleId != null && ruleId.isNotEmpty) {
+      _removeFuturePendingForRule(ruleId);
+      db.recs.removeWhere((r) => r.id == ruleId);
+    }
+    db.investPlans.removeAt(idx);
+    markIndexesDirty();
+    save();
+  }
+
+  void executeInvestPlan({
+    required InvestContributionPlan plan,
+    required String dateIso,
+    required bool includeTransfer,
+    required int transferAmountCents,
+    required List<({String assetId, double quantity, int unitPriceCents, int feesCents})> buys,
+  }) {
+    final ym = dateIso.length >= 7 ? dateIso.substring(0, 7) : todayISO().substring(0, 7);
+
+    if (includeTransfer && transferAmountCents > 0) {
+      final pendingOut = findPendingProvisionedTransferForPlan(plan, ym);
+      if (pendingOut != null) {
+        final srcAcc = accById(plan.sourceAccountId);
+        final dstAcc = accById(plan.destAccountId);
+        final srcCur = srcAcc?.effectiveCurrency ?? baseCurrency;
+        final dstCur = dstAcc?.effectiveCurrency ?? baseCurrency;
+        final destAmt = (srcCur == dstCur)
+            ? transferAmountCents
+            : convertCents(
+                transferAmountCents,
+                fromCurrency: srcCur,
+                toCurrency: dstCur,
+                rates: db.rates,
+              );
+        pendingOut
+          ..date = dateIso
+          ..amt = -transferAmountCents.abs()
+          ..rec = true;
+        if (pendingOut.xfer != null) {
+          for (final t in db.txs) {
+            if (t.id != pendingOut.id && t.xfer == pendingOut.xfer) {
+              t
+                ..date = dateIso
+                ..amt = destAmt.abs()
+                ..rec = true;
+            }
+          }
+        }
+      } else {
+        addTransaction(
+          accId: plan.sourceAccountId,
+          date: dateIso,
+          payee: 'Aporte: ${plan.name}',
+          catSelection: 'xfer:${plan.destAccountId}',
+          memo: plan.memo ?? '',
+          signedAmt: -transferAmountCents.abs(),
+        );
+        final lastXfer = db.txs.lastOrNull?.xfer;
+        if (lastXfer != null) {
+          for (final t in db.txs) {
+            if (t.xfer == lastXfer) t.rec = true;
+          }
+        }
+      }
+    }
+
+    for (final b in buys) {
+      if (b.quantity <= 0 || b.unitPriceCents <= 0) continue;
+      addInvestOperation(
+        InvestOperation(
+          assetId: b.assetId,
+          accountId: plan.destAccountId,
+          type: InvestOpType.buy,
+          date: dateIso,
+          quantity: b.quantity,
+          unitPriceCents: b.unitPriceCents,
+          feesCents: b.feesCents,
+          memo: 'Aporte: ${plan.name}',
+        ),
+        affectAccountCash: true,
+        forceReconciled: true,
+      );
+    }
+
+    final idx = db.investPlans.indexWhere((p) => p.id == plan.id);
+    if (idx != -1) {
+      final execs = List<String>.from(db.investPlans[idx].executedMonths);
+      if (!execs.contains(ym)) {
+        execs.add(ym);
+        execs.sort();
+      }
+      db.investPlans[idx] = db.investPlans[idx].copyWith(executedMonths: execs);
+    }
+
+    markIndexesDirty();
+    save();
+  }
+
   @override
   void dispose() {
     _debounceSaveTimer?.cancel();

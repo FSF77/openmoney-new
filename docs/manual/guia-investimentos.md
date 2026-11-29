@@ -32,10 +32,16 @@ Se você já transferia dinheiro da Conta Corrente (ex: *Nubank*) para a Conta I
 2. **Importante:** use para esse ajuste uma categoria com **"Incluir nos Relatórios" DESMARCADO** e **"Incluir no Fluxo de Caixa" DESMARCADO** (ex: `Investimentos (-) › Ajuste de Carteira`), para não distorcer despesas, gráficos nem o Fluxo de Caixa. Já categorias históricas antigas podem manter *"Incluir no Fluxo de Caixa"* marcado (padrão) para continuar compondo o saldo normalmente.
 3. Em seguida, cadastre todos os seus títulos antigos como **Posição Inicial** com **"Movimentar caixa da conta selecionada" DESMARCADO**. Ao final, `Caixa Livre + Carteira Atualizada` refletirá exatamente o seu patrimônio real sem duplicação, e o **Saldo Final Acumulado** do Fluxo de Caixa continuará batendo com o seu patrimônio em todas as visões (Diária, Mensal, Trimestral, Semestral e Anual).
 
-### Rotina do dia a dia (daqui para frente)
-1. **Antes ou no momento de aplicar:** faça uma **Transferência** da sua Conta Corrente (ex: *Nubank*) para a Conta Investimento (*Nubank Investimentos*).
-2. **Ao comprar o ativo:** lance a **Compra** na tela de **Investimentos** selecionando a conta *Nubank Investimentos* e deixando **"Movimentar caixa da conta selecionada" MARCADO**. O dinheiro sai do caixa livre da corretora e passa a compor sua carteira de ativos.
-3. **Ao resgatar ou receber proventos:** lance a **Venda** ou **Dividendo/JCP/Rendimento** com **"Movimentar caixa" MARCADO** para creditar o valor na conta da corretora; quando enviar de volta ao banco, faça uma **Transferência** da corretora para a conta corrente.
+### Rotina do dia a dia (Automática via aba **Aportes** ou manual)
+- **Forma automática (recomendada — aba `Aportes`):**
+  1. Em **Investimentos › Aportes**, clique em **+ Novo Plano** e informe **Nome**, **Valor Mensal**, **Dia do mês**, **Conta Origem** (ex.: *Nubank*) e **Conta Destino** (*Investimento*, *Caixinha*, *Cofrinhos* ou *Poupança*).
+  2. Deixe marcado **"Provisionar transferência recorrente no extrato"** para que o valor mensal já apareça pendente no extrato dia a dia e no **Saldo Previsto** (como uma transferência recorrente comum).
+  3. Em contas **Investimento**, distribua o aporte nos seus ativos por **Percentual (`%`)** ou **Valor Fixo (`R$`)**.
+  4. No dia do aporte (pela aba **Aportes** ou direto pelo lembrete na **Agenda**), clique em **Executar Aporte**: o sistema concilia a transferência já provisionada (sem duplicar), pré-calcula as compras pela última cotação para você só conferir e lança tudo com **1 clique**, atualizando sua meta mensal e constância.
+- **Forma manual:**
+  1. Faça uma **Transferência** da sua Conta Corrente para a Conta Investimento.
+  2. Ao comprar o ativo, lance a **Compra** na tela de **Investimentos** com **"Movimentar caixa da conta selecionada" MARCADO**.
+  3. Ao resgatar ou receber proventos, lance a **Venda** ou **Dividendo/JCP/Rendimento** com **"Movimentar caixa" MARCADO**.
 
 ---
 

@@ -269,4 +269,31 @@ void main() {
     }
     t.view.resetPhysicalSize();
   });
+
+  testWidgets('aba Aportes renderiza planos e meta mensal sem overflow (desktop e mobile)', (t) async {
+    final store = buildSampleStore();
+    store.db.investPlans.add(InvestContributionPlan(
+      name: 'Aporte Mensal XP',
+      sourceAccountId: 'inv1',
+      destAccountId: 'inv1',
+      dayOfMonth: 5,
+      amountCents: 200000,
+      allocations: [InvestPlanAllocation(assetId: 'a1', percent: 100)],
+    ));
+
+    await pumpInvestments(t, store, const Size(1280, 820));
+    final aportesTab = find.descendant(
+        of: find.byType(TabBar), matching: find.text('Aportes'));
+    await t.ensureVisible(aportesTab);
+    await t.tap(aportesTab);
+    await t.pumpAndSettle();
+
+    expect(t.takeException(), isNull);
+    expect(find.text('Planos de Aporte Mensal'), findsOneWidget);
+    expect(find.text('Aporte Mensal XP'), findsOneWidget);
+    expect(find.text('Executar Aporte'), findsOneWidget);
+
+    await pumpInvestments(t, store, const Size(390, 844));
+    expect(t.takeException(), isNull);
+  });
 }

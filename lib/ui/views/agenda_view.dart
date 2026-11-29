@@ -7,6 +7,7 @@ import '../../services/pdf_report_generator.dart';
 import '../../store/money_store.dart';
 import '../modals/agenda_help_modal.dart';
 import '../modals/investment_modals.dart';
+import '../modals/investment_plan_modals.dart';
 import '../modals/transaction_modal.dart';
 import '../theme/liquid_glass.dart';
 
@@ -1344,11 +1345,13 @@ class _AgendaViewState extends State<AgendaView> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
-                entry.isInvestmentMaturity
-                    ? Icons.savings_outlined
-                    : (entry.isInvoice
-                        ? Icons.credit_card
-                        : (isIncome ? Icons.trending_up : Icons.receipt_long)),
+                entry.isInvestmentPlan
+                    ? Icons.auto_graph_rounded
+                    : (entry.isInvestmentMaturity
+                        ? Icons.savings_outlined
+                        : (entry.isInvoice
+                            ? Icons.credit_card
+                            : (isIncome ? Icons.trending_up : Icons.receipt_long))),
                 color: entry.isDone
                     ? Colors.grey
                     : (isIncome ? const Color(0xFF10B981) : const Color(0xFFF59E0B)),
@@ -1438,8 +1441,28 @@ class _AgendaViewState extends State<AgendaView> {
             child: Text('Fechar', style: TextStyle(color: colors.textSecondary)),
           ),
 
-          // Se for vencimento de título de Renda Fixa / Tesouro
-          if (entry.investAsset != null) ...[
+          // Se for plano de aporte mensal
+          if (entry.investPlan != null) ...[
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.income,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.bolt_rounded, size: 16),
+              label: const Text('Executar Aporte',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              onPressed: () async {
+                Navigator.of(ctx).pop();
+                await showExecuteInvestPlanModal(
+                  context,
+                  store,
+                  plan: entry.investPlan!,
+                  targetYM: entry.date.substring(0, 7),
+                );
+                setState(() {});
+              },
+            ),
+          ] else if (entry.investAsset != null) ...[
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 backgroundColor:

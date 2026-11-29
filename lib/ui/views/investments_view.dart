@@ -6,6 +6,7 @@ import '../../services/investment_insights_engine.dart';
 import '../../services/pdf_report_generator.dart';
 import '../../store/money_store.dart';
 import '../modals/investment_modals.dart';
+import '../modals/investment_plan_modals.dart';
 import '../theme/liquid_glass.dart';
 import '../widgets/ai_assistant_drawer.dart';
 import '../widgets/csv_export.dart';
@@ -38,7 +39,7 @@ class _InvestmentsViewState extends State<InvestmentsView>
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 5, vsync: this);
+    _tabCtrl = TabController(length: 6, vsync: this);
   }
 
   @override
@@ -724,10 +725,11 @@ class _InvestmentsViewState extends State<InvestmentsView>
                 const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
             tabs: const [
               Tab(height: 34, text: 'Posição Atual'),
+              Tab(height: 34, text: 'Análise & Alocação'),
+              Tab(height: 34, text: 'Aportes'),
               Tab(height: 34, text: 'Operações'),
               Tab(height: 34, text: 'Renda Fixa'),
               Tab(height: 34, text: 'Tesouro Direto'),
-              Tab(height: 34, text: 'Análise & Alocação'),
             ],
           ),
         ),
@@ -738,6 +740,8 @@ class _InvestmentsViewState extends State<InvestmentsView>
             children: [
               _buildPositionsTab(
                   colors, availWidth, isMobile, filteredPositions, investAccounts),
+              _buildAnalyticsTab(colors, summary, baseCur),
+              _buildPlansTab(colors, isMobile, baseCur),
               _buildOperationsTab(colors, isMobile),
               _buildFixedIncomeListTab(
                 colors,
@@ -753,13 +757,325 @@ class _InvestmentsViewState extends State<InvestmentsView>
                 assetClass: InvestAssetClass.tesouro,
                 emptyMessage: 'Nenhum título do Tesouro Direto ativo.',
               ),
-              _buildAnalyticsTab(colors, summary, baseCur),
             ],
           ),
         ),
       ],
     );
       },
+    );
+  }
+
+  Widget _buildPlansTab(
+    OpenMoneyColors colors,
+    bool isMobile,
+    String baseCur,
+  ) {
+    final plans = widget.store.db.investPlans;
+    final currentYM = todayISO().substring(0, 7);
+    final currentYearPrefix = '${currentYM.substring(0, 4)}-';
+    final activePlans = plans.where((p) => p.active).toList();
+    int metaMensal = 0;
+    int aportadoMes = 0;
+    final monthsWithAporte = <String>{};
+
+    for (final p in activePlans) {
+      final srcAcc = widget.store.accById(p.sourceAccountId);
+      final cur = srcAcc?.effectiveCurrency ?? baseCur;
+      final valBase = widget.store.convertToBase(p.amountCents, cur);
+      metaMensal += valBase;
+      if (p.isExecutedForMonth(currentYM)) {
+        aportadoMes += valBase;
+      }
+      for (final m in p.executedMonths) {
+        if (m.startsWith(currentYearPrefix)) monthsWithAporte.add(m);
+      }
+    }
+    final pct = metaMensal > 0 ? (aportadoMes / metaMensal).clamp(0.0, 1.0) : 0.0;
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        isMobile ? 10 : 16,
+        8,
+        isMobile ? 10 : 16,
+        18,
+      ),
+      children: [
+        GlassCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Planos de Aporte Mensal',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Meta ${fmtMonth(currentYM)}: ${formatCurrency(aportadoMes, baseCur)} / ${formatCurrency(metaMensal, baseCur)} · ${monthsWithAporte.length} mês(es) cumpridos no ano',
+                          style: TextStyle(
+                              fontSize: 11.5, color: colors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.add, size: 16),
+                    label: Text(isMobile ? 'Novo' : 'Novo Plano'),
+                    onPressed: () =>
+                        showInvestPlanFormModal(context, widget.store),
+                  ),
+                ],
+              ),
+              if (metaMensal > 0) ...[
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: pct,
+                    minHeight: 7,
+                    backgroundColor: colors.borderGlass.withValues(alpha: 0.3),
+                    valueColor: AlwaysStoppedAnimation(
+                      pct >= 1.0 ? colors.income : colors.accent,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (plans.isEmpty)
+          GlassCard(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Icon(Icons.auto_graph_rounded, size: 36, color: colors.accent),
+                const SizedBox(height: 8),
+                Text(
+                  'Automatize seus aportes mensais',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Configure origem, destino (Corretora ou Caixinha/Poupança), dia do mês e divisão nos ativos. O sistema provisiona no extrato e executa as compras em 1 clique.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final p in plans)
+            _buildPlanCard(colors, p, currentYM, isMobile, baseCur),
+      ],
+    );
+  }
+
+  Widget _buildPlanCard(
+    OpenMoneyColors colors,
+    InvestContributionPlan plan,
+    String currentYM,
+    bool isMobile,
+    String baseCur,
+  ) {
+    final srcName =
+        widget.store.accById(plan.sourceAccountId)?.name ?? 'Origem';
+    final dstAcc = widget.store.accById(plan.destAccountId);
+    final dstName = dstAcc?.name ?? 'Destino';
+    final cur = dstAcc?.effectiveCurrency ?? baseCur;
+    final doneThisMonth = plan.isExecutedForMonth(currentYM);
+
+    return GlassCard(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          plan.name,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: plan.active
+                                ? colors.textPrimary
+                                : colors.textMuted,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: (doneThisMonth
+                                    ? colors.income
+                                    : (plan.active
+                                        ? colors.warning
+                                        : colors.textMuted))
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            !plan.active
+                                ? 'PAUSADO'
+                                : (doneThisMonth
+                                    ? '✓ Aportado (${fmtMonth(currentYM)})'
+                                    : 'Pendente · Dia ${plan.dayOfMonth}'),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: !plan.active
+                                  ? colors.textMuted
+                                  : (doneThisMonth
+                                      ? colors.income
+                                      : colors.warning),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$srcName → $dstName · ${formatCurrency(plan.amountCents, cur)}/mês${plan.provisionTransfer ? " · Provisionado no extrato" : ""}',
+                      style: TextStyle(
+                          fontSize: 11.5, color: colors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Editar Plano',
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => showInvestPlanFormModal(
+                  context,
+                  widget.store,
+                  existing: plan,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Excluir Plano',
+                icon: Icon(Icons.delete_outline,
+                    size: 17, color: colors.expense),
+                visualDensity: VisualDensity.compact,
+                onPressed: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      backgroundColor: colors.surfaceCard,
+                      title: const Text('Excluir plano de aporte?'),
+                      content: Text(
+                        'Deseja excluir "${plan.name}"?\n\n'
+                        'Isso removerá o plano e as transferências futuras ainda não conciliadas. Lançamentos e compras já conciliados serão preservados.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancelar'),
+                        ),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: colors.expense,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Excluir'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (ok == true) {
+                    widget.store.deleteInvestPlan(plan.id);
+                  }
+                },
+              ),
+            ],
+          ),
+          if (plan.allocations.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final a in plan.allocations)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: colors.accent.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                          color: colors.borderGlass.withValues(alpha: 0.6)),
+                    ),
+                    child: Text(
+                      '${widget.store.investAssetById(a.assetId)?.displayCode ?? a.assetId}: ${plan.allocationMode == InvestPlanAllocationMode.percent ? "${a.percent.toStringAsFixed(a.percent % 1 == 0 ? 0 : 1)}%" : formatCurrency(a.fixedAmountCents, cur)}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (plan.active) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor:
+                      doneThisMonth ? colors.surfaceCard : colors.income,
+                  foregroundColor:
+                      doneThisMonth ? colors.textPrimary : Colors.white,
+                ),
+                icon: Icon(
+                  doneThisMonth ? Icons.replay : Icons.bolt_rounded,
+                  size: 15,
+                ),
+                label: Text(
+                  doneThisMonth ? 'Aportar Novamente' : 'Executar Aporte',
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                onPressed: () => showExecuteInvestPlanModal(
+                  context,
+                  widget.store,
+                  plan: plan,
+                  targetYM: currentYM,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

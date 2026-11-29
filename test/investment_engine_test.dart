@@ -1254,5 +1254,97 @@ void main() {
       expect(todayInsight.severity, InvestmentInsightSeverity.warning);
       expect(todayInsight.title, contains('vence hoje'));
     });
+
+    test('InvestContributionPlan provisiona transferência, executa sem duplicar e sincroniza no SyncEngine', () {
+      final store = MoneyStore(autoBoot: false);
+      store.db = Database(
+        accounts: [
+          Account(id: 'cc', name: 'Nubank', type: 'Corrente', opening: 500000),
+          Account(id: 'inv', name: 'Nubank Invest', type: 'Investimento', opening: 0),
+          Account(id: 'cx', name: 'Caixinha', type: 'Caixinha', opening: 0),
+        ],
+        investAssets: [
+          InvestAsset(
+            id: 'a1',
+            accountId: 'inv',
+            ticker: 'IVVB11',
+            name: 'iShares S&P 500',
+            assetClass: InvestAssetClass.etf,
+            currentPriceCents: 30000,
+          ),
+        ],
+      );
+
+      final plan = InvestContributionPlan(
+        name: 'Aporte Mensal',
+        sourceAccountId: 'cc',
+        destAccountId: 'inv',
+        dayOfMonth: 5,
+        amountCents: 100000,
+        allocationMode: InvestPlanAllocationMode.percent,
+        provisionTransfer: true,
+        allocations: [InvestPlanAllocation(assetId: 'a1', percent: 100)],
+      );
+      store.saveInvestPlan(plan);
+
+      final saved = store.db.investPlans.single;
+      expect(saved.recurrenceRuleId, isNotNull);
+      expect(store.db.recs.length, 1);
+
+      final ym = todayISO().substring(0, 7);
+      final pending = store.findPendingProvisionedTransferForPlan(saved, ym);
+      expect(pending, isNotNull);
+      expect(pending!.rec, isFalse);
+
+      // Executa o aporte no mês: concilia a transferência provisionada sem duplicar e lança compra
+      final recCountBefore =
+          store.db.txs.where((t) => t.recId == saved.recurrenceRuleId && t.date.startsWith(ym)).length;
+      store.executeInvestPlan(
+        plan: saved,
+        dateIso: '$ym-05',
+        includeTransfer: true,
+        transferAmountCents: 100000,
+        buys: [(assetId: 'a1', quantity: 3, unitPriceCents: 30000, feesCents: 0)],
+      );
+      final recCountAfter =
+          store.db.txs.where((t) => t.recId == saved.recurrenceRuleId && t.date.startsWith(ym)).length;
+      expect(recCountAfter, recCountBefore); // Não duplicou a transferência do mês
+      expect(store.findPendingProvisionedTransferForPlan(saved, ym), isNull);
+      expect(store.db.investPlans.single.isExecutedForMonth(ym), isTrue);
+      expect(store.db.investOps.length, 1);
+
+      // Plano para conta de reserva (Caixinha) em modo valor fixo
+      final reservePlan = InvestContributionPlan(
+        name: 'Reserva Mensal',
+        sourceAccountId: 'cc',
+        destAccountId: 'cx',
+        dayOfMonth: 10,
+        amountCents: 50000,
+        allocationMode: InvestPlanAllocationMode.fixed,
+      );
+      store.saveInvestPlan(reservePlan);
+      expect(store.db.investPlans.length, 2);
+
+      // Roundtrip JSON
+      final roundtrip = Database.fromJson(store.db.toJson());
+      expect(roundtrip.investPlans.length, 2);
+      expect(roundtrip.investPlans.first.isExecutedForMonth(ym), isTrue);
+
+      // Plano com startMonth futuro inicia recorrência no mês/ano escolhido
+      final futurePlan = InvestContributionPlan(
+        name: 'Aporte Futuro',
+        sourceAccountId: 'cc',
+        destAccountId: 'inv',
+        dayOfMonth: 15,
+        amountCents: 80000,
+        startMonth: '2027-03',
+      );
+      store.saveInvestPlan(futurePlan);
+      final savedFuture = store.db.investPlans.last;
+      expect(savedFuture.startMonth, '2027-03');
+      final futureRule =
+          store.db.recs.firstWhere((r) => r.id == savedFuture.recurrenceRuleId);
+      expect(futureRule.start, '2027-03-15');
+    });
   });
 }

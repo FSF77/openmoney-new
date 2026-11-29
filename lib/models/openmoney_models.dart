@@ -865,6 +865,7 @@ class Database {
   /// Carteira de Investimentos
   List<InvestAsset> investAssets;
   List<InvestOperation> investOps;
+  List<InvestContributionPlan> investPlans;
   MarketIndicators? investIndicators;
 
   String get effectiveBaseCurrency =>
@@ -885,14 +886,16 @@ class Database {
     List<String>? tags,
     List<InvestAsset>? investAssets,
     List<InvestOperation>? investOps,
+    List<InvestContributionPlan>? investPlans,
     this.investIndicators,
-  }) : baseCurrency = (baseCurrency != null && baseCurrency.trim().isNotEmpty)
+  })  : baseCurrency = (baseCurrency != null && baseCurrency.trim().isNotEmpty)
             ? baseCurrency.trim().toUpperCase()
             : 'BRL',
         rates = rates ?? {},
         tags = tags ?? [],
         investAssets = investAssets ?? [],
         investOps = investOps ?? [],
+        investPlans = investPlans ?? [],
         accounts = accounts ??
             [
               Account(
@@ -1001,6 +1004,15 @@ class Database {
           Map<String, dynamic>.from(json['investIndicators'] as Map));
     }
 
+    List<InvestContributionPlan> parsedInvestPlans = [];
+    if (json['investPlans'] is List) {
+      parsedInvestPlans = (json['investPlans'] as List)
+          .whereType<Map>()
+          .map((m) =>
+              InvestContributionPlan.fromJson(Map<String, dynamic>.from(m)))
+          .toList();
+    }
+
     return Database(
       accounts: (parsedAccounts != null && parsedAccounts.isNotEmpty)
           ? parsedAccounts
@@ -1027,6 +1039,7 @@ class Database {
       tags: parsedTags,
       investAssets: parsedInvestAssets,
       investOps: parsedInvestOps,
+      investPlans: parsedInvestPlans,
       investIndicators: parsedIndicators,
     );
   }
@@ -1049,6 +1062,8 @@ class Database {
           'investAssets': investAssets.map((a) => a.toJson()).toList(),
         if (investOps.isNotEmpty)
           'investOps': investOps.map((o) => o.toJson()).toList(),
+        if (investPlans.isNotEmpty)
+          'investPlans': investPlans.map((p) => p.toJson()).toList(),
         if (investIndicators != null)
           'investIndicators': investIndicators!.toJson(),
       };

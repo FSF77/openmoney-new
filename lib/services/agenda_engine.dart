@@ -228,6 +228,48 @@ class AgendaEngine {
       );
     }
 
+    // 4. Planos de Aporte Mensal
+    for (final plan in store.db.investPlans) {
+      if (!plan.active) continue;
+      if (plan.startMonth != null && month.compareTo(plan.startMonth!) < 0) {
+        continue;
+      }
+      if (accountIds != null &&
+          accountIds.isNotEmpty &&
+          !accountIds.contains(plan.sourceAccountId) &&
+          !accountIds.contains(plan.destAccountId)) {
+        continue;
+      }
+      final done = plan.isExecutedForMonth(month);
+      if (done && !includeDone) continue;
+      final parts = month.split('-');
+      final y = int.tryParse(parts[0]) ?? DateTime.now().year;
+      final m = int.tryParse(parts[1]) ?? DateTime.now().month;
+      final maxDay = DateTime(y, m + 1, 0).day;
+      final d = plan.dayOfMonth.clamp(1, maxDay);
+      final planDate = '$month-${d.toString().padLeft(2, '0')}';
+      if (planDate.compareTo(range.startDate) < 0 ||
+          planDate.compareTo(range.endDate) > 0) {
+        continue;
+      }
+      final dstAcc = store.accById(plan.destAccountId);
+      entries.add(
+        AgendaEntry(
+          id: 'invplan_${plan.id}_$month',
+          kind: AgendaEntryKind.income,
+          date: planDate,
+          title: 'Aporte: ${plan.name}',
+          category: 'Investimentos · Aporte Mensal',
+          accountName: dstAcc?.name ?? 'Investimentos',
+          amountCents: plan.amountCents,
+          currency: dstAcc?.effectiveCurrency ?? store.baseCurrency,
+          isDone: done,
+          isOverdue: !done && planDate.compareTo(today) < 0,
+          investPlan: plan,
+        ),
+      );
+    }
+
     // Ordenar entradas: primeiro por data, depois pendentes antes de concluídos, faturas/contas antes de receitas
     entries.sort((a, b) {
       final dateComp = a.date.compareTo(b.date);

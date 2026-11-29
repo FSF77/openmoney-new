@@ -24,6 +24,9 @@ class AgendaEntry {
   // Referência para vencimento de título de Renda Fixa / Tesouro Direto
   final InvestAsset? investAsset;
 
+  // Referência para plano de aporte mensal
+  final InvestContributionPlan? investPlan;
+
   // Referências para fatura de cartão de crédito
   final String? cardId;
   final String? invoiceKey;
@@ -46,6 +49,7 @@ class AgendaEntry {
     required this.isOverdue,
     this.tx,
     this.investAsset,
+    this.investPlan,
     this.cardId,
     this.invoiceKey,
     this.invoiceCloseDate,
@@ -60,6 +64,7 @@ class AgendaEntry {
   bool get isIncome => kind == AgendaEntryKind.income;
   bool get isPayable => isBill || isInvoice;
   bool get isInvestmentMaturity => investAsset != null;
+  bool get isInvestmentPlan => investPlan != null;
 }
 
 class AgendaMonthSummary {

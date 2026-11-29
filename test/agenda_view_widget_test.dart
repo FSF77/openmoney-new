@@ -61,6 +61,7 @@ void main() {
     // Clicar no número do dia abre o diálogo de lançamentos daquele dia
     final dayNum = DateTime.now().day.toString();
     final dayTarget = find.text(dayNum).first;
+    await t.ensureVisible(dayTarget);
     await t.tap(dayTarget);
     await t.pumpAndSettle();
 
@@ -126,5 +127,36 @@ void main() {
 
     await pumpAgenda(t, store, const Size(1280, 900));
     expect(find.textContaining('Vencimento CDB-XP-2026'), findsWidgets);
+  });
+
+  testWidgets('plano de aporte mensal ativo aparece na Agenda no dia configurado', (t) async {
+    final store = MoneyStore(autoBoot: false);
+    final today = DateTime.now();
+    final ym = '${today.year}-${today.month.toString().padLeft(2, '0')}';
+
+    store.db = Database(
+      accounts: [
+        Account(id: 'cc', name: 'Nubank', type: 'Corrente', opening: 500000),
+        Account(id: 'inv1', name: 'Nubank Invest', type: 'Investimento', opening: 0),
+      ],
+      investPlans: [
+        InvestContributionPlan(
+          name: 'Aporte Mensal Automático',
+          sourceAccountId: 'cc',
+          destAccountId: 'inv1',
+          dayOfMonth: 10,
+          amountCents: 150000,
+        ),
+      ],
+    );
+
+    final entries = AgendaEngine.generateMonthEntries(store: store, month: ym);
+    final planEntries = entries.where((e) => e.isInvestmentPlan).toList();
+    expect(planEntries.length, 1);
+    expect(planEntries.first.title, 'Aporte: Aporte Mensal Automático');
+    expect(planEntries.first.date, '$ym-10');
+
+    await pumpAgenda(t, store, const Size(1280, 900));
+    expect(find.textContaining('Aporte: Aporte Mensal Automático'), findsWidgets);
   });
 }

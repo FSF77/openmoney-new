@@ -203,6 +203,16 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       );
     }
 
+    for (final plan in db.investPlans) {
+      final d = plan.toJson();
+      map['investPlans/${plan.id}'] = (
+        coll: 'investPlans',
+        id: plan.id,
+        data: d,
+        jsonStr: jsonEncode(d),
+      );
+    }
+
     if (prefs.isNotEmpty) {
       map['prefs/userPrefs'] = (
         coll: 'prefs',
@@ -280,6 +290,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     Map<String, RecurrenceRule>? recMap;
     Map<String, InvestAsset>? investAssetMap;
     Map<String, InvestOperation>? investOpMap;
+    Map<String, InvestContributionPlan>? investPlanMap;
     List<String>? pendingAccountOrder;
 
     for (final ch in changes) {
@@ -397,6 +408,18 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
           baseline[key] = jsonEncode(parsed.toJson());
           modified = true;
         }
+      } else if (coll == 'investPlans') {
+        investPlanMap ??= {for (final p in db.investPlans) p.id: p};
+        if (isDel) {
+          if (investPlanMap.remove(id) != null) modified = true;
+          baseline.remove(key);
+        } else if (ch.data is Map) {
+          final parsed = InvestContributionPlan.fromJson(
+              Map<String, dynamic>.from(ch.data as Map));
+          investPlanMap[id] = parsed;
+          baseline[key] = jsonEncode(parsed.toJson());
+          modified = true;
+        }
       } else if (coll == 'meta') {
         if (id == 'predMode' && !isDel) {
           final mode = ch.data == 'invoice' ? 'invoice' : 'month';
@@ -437,6 +460,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     if (recMap != null) db.recs = recMap.values.toList();
     if (investAssetMap != null) db.investAssets = investAssetMap.values.toList();
     if (investOpMap != null) db.investOps = investOpMap.values.toList();
+    if (investPlanMap != null) db.investPlans = investPlanMap.values.toList();
 
     if (pendingAccountOrder != null && db.accounts.length > 1) {
       final byId = {for (final a in db.accounts) a.id: a};

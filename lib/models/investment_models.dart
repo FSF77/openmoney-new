@@ -586,3 +586,199 @@ class MarketIndicators {
     );
   }
 }
+
+enum InvestPlanAllocationMode {
+  percent,
+  fixed;
+
+  String get label =>
+      this == InvestPlanAllocationMode.percent ? 'Percentual (%)' : 'Valor Fixo (R\$)';
+
+  static InvestPlanAllocationMode fromStr(String? raw) {
+    if (raw == 'fixed') return InvestPlanAllocationMode.fixed;
+    return InvestPlanAllocationMode.percent;
+  }
+}
+
+class InvestPlanAllocation {
+  String assetId;
+  double percent;
+  int fixedAmountCents;
+
+  InvestPlanAllocation({
+    required this.assetId,
+    this.percent = 0,
+    this.fixedAmountCents = 0,
+  });
+
+  factory InvestPlanAllocation.fromJson(Map<String, dynamic> json) =>
+      InvestPlanAllocation(
+        assetId: json['assetId'] as String? ?? '',
+        percent: (json['percent'] as num?)?.toDouble() ?? 0.0,
+        fixedAmountCents: (json['fixedAmountCents'] as num?)?.toInt() ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'assetId': assetId,
+        if (percent != 0) 'percent': percent,
+        if (fixedAmountCents != 0) 'fixedAmountCents': fixedAmountCents,
+      };
+
+  InvestPlanAllocation copyWith({
+    String? assetId,
+    double? percent,
+    int? fixedAmountCents,
+  }) =>
+      InvestPlanAllocation(
+        assetId: assetId ?? this.assetId,
+        percent: percent ?? this.percent,
+        fixedAmountCents: fixedAmountCents ?? this.fixedAmountCents,
+      );
+}
+
+class InvestContributionPlan {
+  String id;
+  String name;
+  String sourceAccountId;
+  String destAccountId;
+  int dayOfMonth; // 1..28
+  int amountCents;
+  InvestPlanAllocationMode allocationMode;
+  bool provisionTransfer;
+  String? recurrenceRuleId;
+  bool active;
+  List<InvestPlanAllocation> allocations;
+  List<String> executedMonths; // YYYY-MM
+  String? startMonth; // YYYY-MM
+  String? memo;
+
+  InvestContributionPlan({
+    String? id,
+    required this.name,
+    required this.sourceAccountId,
+    required this.destAccountId,
+    int dayOfMonth = 5,
+    required this.amountCents,
+    this.allocationMode = InvestPlanAllocationMode.percent,
+    this.provisionTransfer = true,
+    this.recurrenceRuleId,
+    this.active = true,
+    List<InvestPlanAllocation>? allocations,
+    List<String>? executedMonths,
+    String? startMonth,
+    this.memo,
+  })  : id = (id != null && id.trim().isNotEmpty) ? id.trim() : _genInvestUid(),
+        dayOfMonth = dayOfMonth.clamp(1, 28),
+        allocations = allocations ?? [],
+        executedMonths = executedMonths ?? [],
+        startMonth = (startMonth != null && startMonth.trim().length >= 7)
+            ? startMonth.trim().substring(0, 7)
+            : null;
+
+  bool isExecutedForMonth(String ym) => executedMonths.contains(ym);
+
+  int allocatedCentsFor(InvestPlanAllocation item) {
+    if (allocationMode == InvestPlanAllocationMode.fixed) {
+      return item.fixedAmountCents;
+    }
+    return (amountCents * (item.percent / 100.0)).round();
+  }
+
+  factory InvestContributionPlan.fromJson(Map<String, dynamic> json) {
+    final rawAllocs = json['allocations'];
+    final parsedAllocs = <InvestPlanAllocation>[];
+    if (rawAllocs is List) {
+      for (final a in rawAllocs) {
+        if (a is Map) {
+          parsedAllocs.add(
+              InvestPlanAllocation.fromJson(Map<String, dynamic>.from(a)));
+        }
+      }
+    }
+    final rawExec = json['executedMonths'];
+    final parsedExec = <String>[];
+    if (rawExec is List) {
+      for (final e in rawExec) {
+        final s = e?.toString().trim() ?? '';
+        if (s.isNotEmpty && !parsedExec.contains(s)) parsedExec.add(s);
+      }
+    }
+    return InvestContributionPlan(
+      id: json['id'] as String?,
+      name: json['name'] as String? ?? 'Aporte Mensal',
+      sourceAccountId: json['sourceAccountId'] as String? ?? '',
+      destAccountId: json['destAccountId'] as String? ?? '',
+      dayOfMonth: (json['dayOfMonth'] as num?)?.toInt() ?? 5,
+      amountCents: (json['amountCents'] as num?)?.toInt() ?? 0,
+      allocationMode: InvestPlanAllocationMode.fromStr(
+          json['allocationMode'] as String?),
+      provisionTransfer: json['provisionTransfer'] as bool? ?? true,
+      recurrenceRuleId: (json['recurrenceRuleId'] as String?)?.trim().isNotEmpty == true
+          ? (json['recurrenceRuleId'] as String).trim()
+          : null,
+      active: json['active'] as bool? ?? true,
+      allocations: parsedAllocs,
+      executedMonths: parsedExec,
+      startMonth: json['startMonth'] as String?,
+      memo: (json['memo'] as String?)?.trim().isNotEmpty == true
+          ? (json['memo'] as String).trim()
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'sourceAccountId': sourceAccountId,
+        'destAccountId': destAccountId,
+        'dayOfMonth': dayOfMonth,
+        'amountCents': amountCents,
+        if (allocationMode != InvestPlanAllocationMode.percent)
+          'allocationMode': allocationMode.name,
+        if (!provisionTransfer) 'provisionTransfer': false,
+        if (recurrenceRuleId != null) 'recurrenceRuleId': recurrenceRuleId,
+        if (!active) 'active': false,
+        if (allocations.isNotEmpty)
+          'allocations': allocations.map((a) => a.toJson()).toList(),
+        if (executedMonths.isNotEmpty) 'executedMonths': executedMonths,
+        if (startMonth != null) 'startMonth': startMonth,
+        if (memo != null && memo!.isNotEmpty) 'memo': memo,
+      };
+
+  InvestContributionPlan copyWith({
+    String? id,
+    String? name,
+    String? sourceAccountId,
+    String? destAccountId,
+    int? dayOfMonth,
+    int? amountCents,
+    InvestPlanAllocationMode? allocationMode,
+    bool? provisionTransfer,
+    String? recurrenceRuleId,
+    bool clearRecurrenceRuleId = false,
+    bool? active,
+    List<InvestPlanAllocation>? allocations,
+    List<String>? executedMonths,
+    String? startMonth,
+    String? memo,
+  }) =>
+      InvestContributionPlan(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        sourceAccountId: sourceAccountId ?? this.sourceAccountId,
+        destAccountId: destAccountId ?? this.destAccountId,
+        dayOfMonth: dayOfMonth ?? this.dayOfMonth,
+        amountCents: amountCents ?? this.amountCents,
+        allocationMode: allocationMode ?? this.allocationMode,
+        provisionTransfer: provisionTransfer ?? this.provisionTransfer,
+        recurrenceRuleId: clearRecurrenceRuleId
+            ? null
+            : (recurrenceRuleId ?? this.recurrenceRuleId),
+        active: active ?? this.active,
+        allocations: allocations ??
+            this.allocations.map((a) => a.copyWith()).toList(),
+        executedMonths: executedMonths ?? List<String>.from(this.executedMonths),
+        startMonth: startMonth ?? this.startMonth,
+        memo: memo ?? this.memo,
+      );
+}
