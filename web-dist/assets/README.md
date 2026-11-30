@@ -15,8 +15,8 @@
 
 | Plataforma | Versão | Pacote / Instalador | Tamanho | Data |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **macOS** | **v2026.11.29** (Build 197) | [⬇️ Baixar OpenMoney-macOS-2026.11.29.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.11.29.zip) | ~13 MB | 29/11/2026 |
-| 🪟 **Windows** | **v2026.11.29** (Build 197) | [⬇️ Baixar OpenMoney-Windows-2026.11.29.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.11.29.zip) | ~14 MB | 29/11/2026 |
+| 🍏 **macOS** | **v2026.11.29** (Build 198) | [⬇️ Baixar OpenMoney-macOS-2026.11.29.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.11.29.zip) | ~13 MB | 29/11/2026 |
+| 🪟 **Windows** | **v2026.11.29** (Build 198) | [⬇️ Baixar OpenMoney-Windows-2026.11.29.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.11.29.zip) | ~14 MB | 29/11/2026 |
 | 🌐 **Web** | **v2026.11.29** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 29/11/2026 |
 ### ⚡ Instalação Rápida via Terminal / PowerShell
 
@@ -828,7 +828,8 @@ O script executa `git pull origin main`, compila `flutter build windows --releas
   - No card da **Conta Ativa**, os dados da conta e o botão **Desconectar Conta (Logout)** ficam em linhas separadas.
   - No card **Alternar entre Contas e Bases**, o nome e o e-mail de cada conta ficam em linhas distintas e os botões de ação no cabeçalho (**Ordenar A-Z**, **Desconectar Todas**, **Conectar Outra Conta** e **+ Criar Nova Conta/Base**) exibem apenas ícones com `tooltip` de ajuda.
 - **Tela Sobre Enxuta**: Layout responsivo sem estouro lateral de textos e sem exibição da linha técnica de Base de Dados.
-- **Contas a Pagar/Receber e Compras Parceladas Organizadas**: Cabeçalhos sem corte de texto e relação de itens no mobile estruturada em 3 linhas limpas (1. Badge de status/parcela + Conta; 2. Descrição completa; 3. Vencimento e Categoria).
+- **Contas a Pagar/Receber e Compras Parceladas Organizadas**: Cabeçalhos sem corte de texto (com botão de detecção de recorrências IA compacto em ícone com tooltip e filtros padronizados com rótulo flutuante `Antecedência` e `Contas`) e relação de itens no mobile estruturada em 3 linhas limpas (1. Badge de status/parcela + Conta; 2. Descrição completa; 3. Vencimento e Categoria).
+- **Investimentos e Detalhe de Ativos no Mobile**: Ao abrir um ativo na carteira, o título e nome do ativo ocupam toda a largura superior com os botões **Ativo** e **+ Operação** posicionados logo abaixo; a lista de movimentações e operações exibe Tipo/Data e Valor na primeira linha, Corretora na segunda e Quantidade/Unitário/Observação ao lado dos ícones compactos de ação na linha inferior.
 - **Tela Relatório Otimizada**: Cabeçalho limpo (exibindo apenas a moeda) e filtros de Conta, Tag e Status de Conciliação recolhíveis sob o botão de filtro (`Icons.tune`) no mobile, liberando espaço vertical imediato para os indicadores e categorias.
 
 ### 27. Validação Estrita de Datas, Alertas de Janela Temporal e Teclado Numérico Mobile (ADR 034)

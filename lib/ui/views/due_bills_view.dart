@@ -100,41 +100,44 @@ class _DueBillsViewState extends State<DueBillsView> {
                     ),
                   ),
                   if (store.isAiAssistantEnabled)
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      icon: Icon(
-                        Icons.auto_awesome,
-                        size: 15,
-                        color: colors.accent,
-                      ),
-                      label: Text(
-                        isMobile ? 'Recorrências IA' : 'Detectar Recorrências',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                    Tooltip(
+                      message: 'Detectar Recorrências com IA',
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          minimumSize: const Size(38, 36),
+                          side: BorderSide(color: colors.borderGlass),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onPressed: () {
+                          const prompt =
+                              'Identifique assinaturas e recorrências na minha base';
+                          final isDesktop =
+                              MediaQuery.of(context).size.width >= 860;
+                          if (isDesktop) {
+                            store.openAiAssistant(initialPrompt: prompt);
+                          } else {
+                            showAiAssistantModal(
+                              context,
+                              store,
+                              initialPrompt: prompt,
+                            );
+                          }
+                        },
+                        child: Icon(
+                          Icons.auto_awesome,
+                          size: 17,
                           color: colors.accent,
                         ),
                       ),
-                      onPressed: () {
-                        const prompt =
-                            'Identifique assinaturas e recorrências na minha base';
-                        final isDesktop =
-                            MediaQuery.of(context).size.width >= 860;
-                        if (isDesktop) {
-                          store.openAiAssistant(initialPrompt: prompt);
-                        } else {
-                          showAiAssistantModal(
-                            context,
-                            store,
-                            initialPrompt: prompt,
-                          );
-                        }
-                      },
                     ),
                 ],
               ),
+              const SizedBox(height: 10),
+              Divider(height: 1, color: colors.borderGlass),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -142,24 +145,38 @@ class _DueBillsViewState extends State<DueBillsView> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   SizedBox(
-                    width: isMobile ? 160 : 195,
+                    width: isMobile ? 148 : 185,
                     child: DropdownButtonFormField<int>(
                       initialValue: const [1, 2, 3, 5, 7, 10, 15, 30]
                               .contains(store.reminderDaysAhead)
                           ? store.reminderDaysAhead
                           : 3,
                       isExpanded: true,
+                      dropdownColor: colors.surfaceCard,
                       style: TextStyle(
-                        fontSize: isMobile ? 12 : 13,
+                        fontSize: isMobile ? 12.5 : 13,
                         color: colors.textPrimary,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                       ),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Antecedência',
+                        labelStyle: TextStyle(
+                          fontSize: 11,
+                          color: colors.textMuted,
+                        ),
                         isDense: true,
-                        contentPadding:
-                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        border: OutlineInputBorder(),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: colors.borderGlass),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: colors.borderGlass),
+                        ),
                       ),
                       items: const [1, 2, 3, 5, 7, 10, 15, 30]
                           .map((d) => DropdownMenuItem(
@@ -175,6 +192,8 @@ class _DueBillsViewState extends State<DueBillsView> {
                   AccountMultiSelectFilter(
                     store: store,
                     selectedAccountIds: _selectedAccountIds,
+                    asFormField: true,
+                    width: isMobile ? 160 : 200,
                     onSelectionChanged: (set) =>
                         setState(() => _selectedAccountIds = set),
                   ),
@@ -185,6 +204,10 @@ class _DueBillsViewState extends State<DueBillsView> {
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         minimumSize: const Size(38, 36),
+                        side: BorderSide(color: colors.borderGlass),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       onPressed: items.isEmpty
                           ? null
@@ -203,6 +226,7 @@ class _DueBillsViewState extends State<DueBillsView> {
                       style: FilledButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        minimumSize: const Size(0, 36),
                       ),
                       icon: const Icon(Icons.done_all, size: 16),
                       label: Text(

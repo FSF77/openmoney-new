@@ -98,13 +98,24 @@ class AccountMultiSelectFilter extends StatelessWidget {
         decoration: InputDecoration(
           labelText: 'Contas',
           labelStyle: TextStyle(
-            fontSize: 13,
-            color: isFiltered ? colors.accent : null,
+            fontSize: 11,
+            color: isFiltered ? colors.accent : colors.textMuted,
           ),
           isDense: true,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          border: const OutlineInputBorder(),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: colors.borderGlass),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(
+              color: isFiltered
+                  ? colors.accent.withValues(alpha: 0.6)
+                  : colors.borderGlass,
+            ),
+          ),
         ),
         icon: Icon(
           Icons.arrow_drop_down,

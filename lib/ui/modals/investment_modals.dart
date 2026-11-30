@@ -1522,72 +1522,183 @@ class _AssetOperationsDialog extends StatelessWidget {
         final cur = asset.currency;
         final pnlColor =
             pos.unrealizedPnlCents >= 0 ? colors.income : colors.expense;
+        final screenSize = MediaQuery.sizeOf(context);
+        final isMobile = screenSize.width < 720;
 
-        return AlertDialog(
-          backgroundColor: colors.bgSecondary,
-          title: Row(
+        Widget buildActionButtons({bool compact = false}) {
+          return Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${asset.displayCode} · ${asset.assetClass.label}',
-                      style: TextStyle(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 17,
-                      ),
-                    ),
-                    Text(
-                      asset.name,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colors.textSecondary,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               OutlinedButton.icon(
+                style: compact
+                    ? OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        minimumSize: const Size(0, 32),
+                      )
+                    : null,
                 onPressed: () => showInvestmentAssetModal(
                   context,
                   store,
                   existing: asset,
                 ),
-                icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Ativo'),
+                icon: Icon(Icons.edit_outlined, size: compact ? 15 : 16),
+                label: Text(
+                  'Ativo',
+                  style: TextStyle(fontSize: compact ? 12.5 : null),
+                ),
               ),
               const SizedBox(width: 8),
               FilledButton.icon(
+                style: compact
+                    ? FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        minimumSize: const Size(0, 32),
+                      )
+                    : null,
                 onPressed: () => showInvestmentOperationModal(
                   context,
                   store,
                   initialAsset: asset,
                 ),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Operação'),
+                icon: Icon(Icons.add, size: compact ? 15 : 16),
+                label: Text(
+                  'Operação',
+                  style: TextStyle(fontSize: compact ? 12.5 : null),
+                ),
               ),
             ],
+          );
+        }
+
+        return AlertDialog(
+          backgroundColor: colors.bgSecondary,
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 12 : 24,
+            vertical: isMobile ? 16 : 24,
           ),
+          titlePadding: EdgeInsets.fromLTRB(
+            isMobile ? 16 : 24,
+            isMobile ? 14 : 20,
+            isMobile ? 16 : 24,
+            0,
+          ),
+          contentPadding: EdgeInsets.fromLTRB(
+            isMobile ? 16 : 24,
+            12,
+            isMobile ? 16 : 24,
+            8,
+          ),
+          actionsPadding: EdgeInsets.fromLTRB(
+            isMobile ? 12 : 20,
+            0,
+            isMobile ? 12 : 20,
+            isMobile ? 8 : 12,
+          ),
+          title: isMobile
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${asset.displayCode} · ${asset.assetClass.label}',
+                                style: TextStyle(
+                                  color: colors.textPrimary,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15.5,
+                                ),
+                              ),
+                              if (asset.name.isNotEmpty &&
+                                  asset.name != asset.displayCode) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  asset.name,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colors.textSecondary,
+                                    fontWeight: FontWeight.normal,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          tooltip: 'Fechar',
+                          icon: Icon(
+                            Icons.close,
+                            size: 20,
+                            color: colors.textSecondary,
+                          ),
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    buildActionButtons(compact: true),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${asset.displayCode} · ${asset.assetClass.label}',
+                            style: TextStyle(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 17,
+                            ),
+                          ),
+                          Text(
+                            asset.name,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.textSecondary,
+                              fontWeight: FontWeight.normal,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    buildActionButtons(),
+                  ],
+                ),
           content: SizedBox(
-            width: 660,
-            height: 440,
+            width: isMobile ? screenSize.width : 660,
+            height: isMobile
+                ? (screenSize.height * 0.62).clamp(320.0, 480.0)
+                : 440,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(12),
+                  padding: EdgeInsets.all(isMobile ? 10 : 12),
                   decoration: BoxDecoration(
                     color: colors.surfaceGlass,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: colors.borderGlass),
                   ),
                   child: Wrap(
-                    spacing: 18,
-                    runSpacing: 8,
+                    spacing: isMobile ? 14 : 18,
+                    runSpacing: isMobile ? 6 : 8,
                     children: [
                       _DetailStat(
                         label: 'Qtde',
@@ -1666,70 +1777,212 @@ class _AssetOperationsDialog extends StatelessWidget {
                                 store.accById(op.accountId)?.name ?? '';
                             return Container(
                               margin: const EdgeInsets.only(bottom: 6),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isMobile ? 10 : 12,
+                                vertical: isMobile ? 8 : 10,
+                              ),
                               decoration: BoxDecoration(
                                 color: colors.surfaceCard,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(color: colors.borderGlass),
                               ),
-                              child: ListTile(
-                                dense: true,
-                                title: Text(
-                                  '${op.type.label} · ${fmtDate(op.date)}${accName.isNotEmpty ? " · $accName" : ""}',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  'Qtde: ${formatInvestQty(op.quantity, asset.assetClass)} · '
-                                  'Unit: ${formatCurrency(op.unitPriceCents, cur)}'
-                                  '${op.feesCents > 0 ? " · Taxas: ${formatCurrency(op.feesCents, cur)}" : ""}'
-                                  '${op.taxCents > 0 ? " · IR: ${formatCurrency(op.taxCents, cur)}" : ""}'
-                                  '${op.memo.isNotEmpty ? " · ${op.memo}" : ""}',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      formatCurrency(op.totalCents, cur),
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13,
-                                        color: op.type.isCashIn
-                                            ? colors.income
-                                            : colors.textPrimary,
-                                      ),
+                              child: isMobile
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.center,
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                '${op.type.label} · ${fmtDate(op.date)}',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 13,
+                                                  color: colors.textPrimary,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              formatCurrency(op.totalCents, cur),
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 13.5,
+                                                color: op.type.isCashIn
+                                                    ? colors.income
+                                                    : colors.textPrimary,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures()
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        if (accName.isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            accName,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: colors.accent,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Qtde: ${formatInvestQty(op.quantity, asset.assetClass)} · Unit: ${formatCurrency(op.unitPriceCents, cur)}'
+                                                    '${op.feesCents > 0 ? " · Taxas: ${formatCurrency(op.feesCents, cur)}" : ""}'
+                                                    '${op.taxCents > 0 ? " · IR: ${formatCurrency(op.taxCents, cur)}" : ""}',
+                                                    style: TextStyle(
+                                                      fontSize: 11.5,
+                                                      color:
+                                                          colors.textSecondary,
+                                                    ),
+                                                  ),
+                                                  if (op.memo.isNotEmpty) ...[
+                                                    const SizedBox(height: 2),
+                                                    Text(
+                                                      op.memo,
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        color: colors.textMuted,
+                                                      ),
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            IconButton(
+                                              tooltip: 'Editar operação',
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              padding: const EdgeInsets.all(4),
+                                              constraints:
+                                                  const BoxConstraints(),
+                                              icon: const Icon(
+                                                  Icons.edit_outlined,
+                                                  size: 17),
+                                              onPressed: () =>
+                                                  showInvestmentOperationModal(
+                                                context,
+                                                store,
+                                                existingOp: op,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            IconButton(
+                                              tooltip: 'Excluir operação',
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              padding: const EdgeInsets.all(4),
+                                              constraints:
+                                                  const BoxConstraints(),
+                                              icon: Icon(Icons.delete_outline,
+                                                  size: 17,
+                                                  color: colors.expense),
+                                              onPressed: () =>
+                                                  confirmDeleteInvestOperation(
+                                                context,
+                                                store,
+                                                op,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    )
+                                  : Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '${op.type.label} · ${fmtDate(op.date)}${accName.isNotEmpty ? " · $accName" : ""}',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 13,
+                                                  color: colors.textPrimary,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                'Qtde: ${formatInvestQty(op.quantity, asset.assetClass)} · '
+                                                'Unit: ${formatCurrency(op.unitPriceCents, cur)}'
+                                                '${op.feesCents > 0 ? " · Taxas: ${formatCurrency(op.feesCents, cur)}" : ""}'
+                                                '${op.taxCents > 0 ? " · IR: ${formatCurrency(op.taxCents, cur)}" : ""}'
+                                                '${op.memo.isNotEmpty ? " · ${op.memo}" : ""}',
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: colors.textSecondary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                          formatCurrency(op.totalCents, cur),
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 13,
+                                            color: op.type.isCashIn
+                                                ? colors.income
+                                                : colors.textPrimary,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures()
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        IconButton(
+                                          tooltip: 'Editar operação',
+                                          visualDensity: VisualDensity.compact,
+                                          icon: const Icon(Icons.edit_outlined,
+                                              size: 17),
+                                          onPressed: () =>
+                                              showInvestmentOperationModal(
+                                            context,
+                                            store,
+                                            existingOp: op,
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Excluir operação',
+                                          visualDensity: VisualDensity.compact,
+                                          icon: Icon(Icons.delete_outline,
+                                              size: 17, color: colors.expense),
+                                          onPressed: () =>
+                                              confirmDeleteInvestOperation(
+                                            context,
+                                            store,
+                                            op,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    IconButton(
-                                      tooltip: 'Editar operação',
-                                      icon: const Icon(Icons.edit_outlined,
-                                          size: 17),
-                                      onPressed: () =>
-                                          showInvestmentOperationModal(
-                                        context,
-                                        store,
-                                        existingOp: op,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'Excluir operação',
-                                      icon: Icon(Icons.delete_outline,
-                                          size: 17, color: colors.expense),
-                                      onPressed: () =>
-                                          confirmDeleteInvestOperation(
-                                        context,
-                                        store,
-                                        op,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
                             );
                           },
                         ),

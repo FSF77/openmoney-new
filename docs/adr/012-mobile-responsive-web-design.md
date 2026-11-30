@@ -78,11 +78,15 @@ Na auditoria de usabilidade mobile, foram identificados gargalos decorrentes da 
   - Removida a linha técnica **Base de Dados**, mantendo apenas **Plataforma**, **Licença & Código** e **Contato** com `Expanded` e truncamento seguro, além de barra de botões inferior em `Wrap` responsivo.
 - **Contas a Pagar e Receber (`DueBillsView`) e Compras Parceladas (`InstallmentsView`):**
   - Cabeçalhos com quebra de linha fluida e controles em `Wrap`.
+  - No cabeçalho de **Contas a Pagar e Receber**, o botão de detecção de recorrências por IA (`Icons.auto_awesome`) é exibido de forma compacta apenas com ícone e `tooltip` (*"Detectar Recorrências com IA"*), liberando a largura total para o título e subtítulo sem comprimi-los; os filtros **Antecedência** e **Contas** seguem o mesmo padrão visual de `FormField` com rótulo flutuante (`asFormField: true`) e bordas `borderGlass`.
   - Listagem de lançamentos e parcelas no mobile organizada em 3 linhas limpas:
     1. **Linha 1:** Badge de status (`ATRASADO`, `VENCE HOJE`, `EM X DIAS` ou `PARCELA X/Y`) + Nome da Conta em destaque.
     2. **Linha 2:** Descrição completa do favorecido (`payee`) sem quebrar palavras ao meio.
     3. **Linha 3:** Data de vencimento e Categoria.
   - Coluna direita com valor tabular e botão `Ver` compacto logo abaixo.
+- **Investimentos — Detalhe do Ativo (`_AssetOperationsDialog`) e Aba de Operações (`InvestmentsView`):**
+  - Em telas pequenas (`isMobile`), o cabeçalho do modal de detalhe do ativo posiciona o título (`Código · Classe`), o nome do ativo e o botão `×` na linha superior com largura total (eliminando quebras verticais letra a letra em nomes longos como títulos do Tesouro Direto), enquanto os botões **Ativo** e **+ Operação** ficam agrupados logo abaixo.
+  - A lista de **Movimentações / Operações** (tanto dentro do modal do ativo quanto na aba *Operações*) adota um layout de card em múltiplas linhas no mobile: Linha 1 com Tipo + Data à esquerda e Valor Total em destaque à direita; Linha 2 com a Conta/Corretora; Linha 3 com Quantidade, Preço Unitário, Taxas/IR e Observação à esquerda e os ícones compactos de Editar/Excluir alinhados no canto inferior direito.
 - **Relatório (`ReportsView` e `CategoryDrillDownModal`):**
   - Removido o texto secundário longo do cabeçalho (*"Ignora estritamente transferências entre contas • Clique em qualquer categoria para auditar"*), mantendo apenas a indicação limpa da moeda (`Moeda: 🇧🇷 BRL`).
   - No mobile, os filtros de **Contas**, **Tag** e **Status de Conciliação** ficam recolhidos sob o botão de filtro (`Icons.tune`) no topo do card (com indicador visual quando há filtros ativos e atalho *"Limpar"*), deixando visíveis apenas o seletor `Mês / Ano` e o navegador de período.

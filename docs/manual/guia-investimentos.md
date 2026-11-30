@@ -74,7 +74,7 @@ Se você já transferia dinheiro da Conta Corrente (ex: *Nubank*) para a Conta I
 ## 3. Multi-Corretora, Detalhes, Inativação e Exclusão
 
 - **Mesmo ativo em mais de uma corretora:** a custódia fica vinculada à **operação**. Você pode comprar `PETR4` na XP e também na Rico usando o seletor **"Conta / Corretora de Custódia"** em cada operação. O filtro por corretora mostra a posição individual de cada conta, enquanto a visão geral consolida seu Preço Médio unificado.
-- **Ver e editar movimentações de um ativo:** clique diretamente sobre o nome/código do ativo na tabela **Posição Atual** (ou no card no mobile) para abrir o histórico completo do título, com botões para **Editar** ou **Excluir** qualquer operação (sempre com confirmação).
+- **Ver e editar movimentações de um ativo:** clique diretamente sobre o nome/código do ativo na tabela **Posição Atual** (ou no card no mobile) para abrir o histórico completo do título, com botões para **Editar** ou **Excluir** qualquer operação (sempre com confirmação). Em telas pequenas/mobile, o cabeçalho do modal exibe o título e o nome do ativo em largura total com os botões **Ativo** e **+ Operação** posicionados logo abaixo, e cada operação é organizada em múltiplas linhas para facilitar a leitura sem espremer textos ou valores.
 - **Inativar ou Excluir um ativo:** abra **Editar Ativo** para ativar **"Ativo inativo (arquivado)"** (oculta da lista principal e de novos lançamentos, preservando o histórico; pode ser exibido pelo filtro **"Mostrar inativos"**) ou clique em **Excluir Ativo** (com opção de remover também os lançamentos vinculados no caixa).
 
 ---

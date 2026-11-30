@@ -2156,69 +2156,180 @@ class _InvestmentsViewState extends State<InvestmentsView>
         final cur = asset?.currency ?? widget.store.baseCurrency;
         return Container(
           margin: const EdgeInsets.only(bottom: 6),
+          padding: isMobile
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+              : null,
           decoration: BoxDecoration(
             color: colors.surfaceCard,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: colors.borderGlass),
           ),
-          child: ListTile(
-            dense: true,
-            title: Text(
-              '${op.type.label} · ${asset?.displayCode ?? "Ativo"}${accName.isNotEmpty ? " · $accName" : ""}',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-                color: colors.textPrimary,
-              ),
-            ),
-            subtitle: Text(
-              '${fmtDate(op.date)} · Qtde: ${formatInvestQty(op.quantity, asset?.assetClass ?? InvestAssetClass.stock)} · Unit: ${formatCurrency(op.unitPriceCents, cur)}'
-              '${op.taxCents > 0 ? " · IR: ${formatCurrency(op.taxCents, cur)}" : ""}'
-              '${op.memo.isNotEmpty ? " · ${op.memo}" : ""}',
-              style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  formatCurrency(op.totalCents, cur),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                    color: op.type.isCashIn ? colors.income : colors.textPrimary,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+          child: isMobile
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${op.type.label} · ${asset?.displayCode ?? "Ativo"}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: colors.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          formatCurrency(op.totalCents, cur),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                            color: op.type.isCashIn
+                                ? colors.income
+                                : colors.textPrimary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${fmtDate(op.date)}${accName.isNotEmpty ? " · $accName" : ""}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: colors.accent,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Qtde: ${formatInvestQty(op.quantity, asset?.assetClass ?? InvestAssetClass.stock)} · Unit: ${formatCurrency(op.unitPriceCents, cur)}'
+                                '${op.taxCents > 0 ? " · IR: ${formatCurrency(op.taxCents, cur)}" : ""}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                              if (op.memo.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  op.memo,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: colors.textMuted,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          tooltip: 'Editar operação',
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.all(4),
+                          icon: const Icon(Icons.edit_outlined, size: 17),
+                          onPressed: () => showInvestmentOperationModal(
+                            context,
+                            widget.store,
+                            existingOp: op,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          tooltip: 'Excluir operação',
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.all(4),
+                          icon: Icon(Icons.delete_outline,
+                              size: 17, color: colors.expense),
+                          onPressed: () => confirmDeleteInvestOperation(
+                            context,
+                            widget.store,
+                            op,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                )
+              : ListTile(
+                  dense: true,
+                  title: Text(
+                    '${op.type.label} · ${asset?.displayCode ?? "Ativo"}${accName.isNotEmpty ? " · $accName" : ""}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${fmtDate(op.date)} · Qtde: ${formatInvestQty(op.quantity, asset?.assetClass ?? InvestAssetClass.stock)} · Unit: ${formatCurrency(op.unitPriceCents, cur)}'
+                    '${op.taxCents > 0 ? " · IR: ${formatCurrency(op.taxCents, cur)}" : ""}'
+                    '${op.memo.isNotEmpty ? " · ${op.memo}" : ""}',
+                    style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        formatCurrency(op.totalCents, cur),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          color: op.type.isCashIn
+                              ? colors.income
+                              : colors.textPrimary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Editar operação',
+                        visualDensity: VisualDensity.compact,
+                        constraints:
+                            const BoxConstraints(minWidth: 30, minHeight: 30),
+                        padding: const EdgeInsets.all(4),
+                        icon: const Icon(Icons.edit_outlined, size: 17),
+                        onPressed: () => showInvestmentOperationModal(
+                          context,
+                          widget.store,
+                          existingOp: op,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Excluir operação',
+                        visualDensity: VisualDensity.compact,
+                        constraints:
+                            const BoxConstraints(minWidth: 30, minHeight: 30),
+                        padding: const EdgeInsets.all(4),
+                        icon: Icon(Icons.delete_outline,
+                            size: 17, color: colors.expense),
+                        onPressed: () => confirmDeleteInvestOperation(
+                          context,
+                          widget.store,
+                          op,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Editar operação',
-                  visualDensity: VisualDensity.compact,
-                  constraints:
-                      const BoxConstraints(minWidth: 30, minHeight: 30),
-                  padding: const EdgeInsets.all(4),
-                  icon: const Icon(Icons.edit_outlined, size: 17),
-                  onPressed: () => showInvestmentOperationModal(
-                    context,
-                    widget.store,
-                    existingOp: op,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Excluir operação',
-                  visualDensity: VisualDensity.compact,
-                  constraints:
-                      const BoxConstraints(minWidth: 30, minHeight: 30),
-                  padding: const EdgeInsets.all(4),
-                  icon: Icon(Icons.delete_outline,
-                      size: 17, color: colors.expense),
-                  onPressed: () => confirmDeleteInvestOperation(
-                    context,
-                    widget.store,
-                    op,
-                  ),
-                ),
-              ],
-            ),
-          ),
         );
       },
     );
