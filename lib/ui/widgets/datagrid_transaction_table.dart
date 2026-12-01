@@ -313,6 +313,16 @@ class _DatagridTransactionTableState extends State<DatagridTransactionTable> {
                                       ),
                                     ),
                                   ],
+                                  if (formatInstallmentBadge(tx).isNotEmpty) ...[
+                                    const SizedBox(width: 5),
+                                    StatusBadge(
+                                      text: formatInstallmentBadge(tx),
+                                      color: colors.accent,
+                                      fontSize: 8.5,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 4, vertical: 1),
+                                    ),
+                                  ],
                                   if (isPredictionPayee(tx.payee)) ...[
                                     const SizedBox(width: 5),
                                     StatusBadge(

@@ -1283,15 +1283,31 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                                 ),
                               ],
                             ),
-                          Text(
-                            tx.payee,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                              color: colors.textPrimary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  tx.payee,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                    color: colors.textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (formatInstallmentBadge(tx).isNotEmpty) ...[
+                                const SizedBox(width: 5),
+                                StatusBadge(
+                                  text: formatInstallmentBadge(tx),
+                                  color: colors.accent,
+                                  fontSize: 8.5,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 4, vertical: 1),
+                                ),
+                              ],
+                            ],
                           ),
                         ],
                       )
@@ -1320,14 +1336,31 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                           ],
                           Flexible(
                             flex: 3,
-                            child: Text(
-                              tx.payee,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13.5,
-                                color: colors.textPrimary,
-                              ),
-                              overflow: TextOverflow.ellipsis,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    tx.payee,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13.5,
+                                      color: colors.textPrimary,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (formatInstallmentBadge(tx).isNotEmpty) ...[
+                                  const SizedBox(width: 5),
+                                  StatusBadge(
+                                    text: formatInstallmentBadge(tx),
+                                    color: colors.accent,
+                                    fontSize: 8.5,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 4, vertical: 1),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                           Padding(

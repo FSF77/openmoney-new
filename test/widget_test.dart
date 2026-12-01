@@ -801,10 +801,10 @@ CX
       expect(manualInstallments.length, 3);
       final firstInstallment = manualInstallments.firstWhere((t) => t.pn == 1);
       expect(firstInstallment.pt, 3);
-      expect(firstInstallment.payee, 'Notebook Gamer (1/3)');
+      expect(firstInstallment.payee, 'Notebook Gamer');
 
       // Simula a lógica de cópia do TransactionCopySheet
-      final cleanPayee = firstInstallment.payee.replaceAll(RegExp(r'\s*\(\d+\/\d+\)$'), '').trim();
+      final cleanPayee = stripInstallmentFromPayee(firstInstallment.payee);
       expect(cleanPayee, 'Notebook Gamer');
 
       // Copia para conta corrente como lançamento único independente
@@ -826,7 +826,9 @@ CX
       expect(copiedTx.pt, isNull);
       expect(copiedTx.amt, -100000); // 100000 cents preservado do primeiro lançamento
       // Garante que o lançamento original não foi modificado
-      expect(firstInstallment.payee, 'Notebook Gamer (1/3)');
+      expect(firstInstallment.payee, 'Notebook Gamer');
+      expect(firstInstallment.pn, 1);
+      expect(firstInstallment.pt, 3);
       expect(firstInstallment.acc, cardAcc.id);
     });
 
@@ -2038,11 +2040,19 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
     await tester.pumpAndSettle();
 
     // Campo de descrição deve ter "Transferência"
-    expect(find.widgetWithText(TextField, 'Transferência'), findsOneWidget);
+    expect(find.text('Transferência'), findsOneWidget);
 
-    // Ao digitar no campo de descrição enquanto está em transferência, não abre histórico
-    await tester.enterText(find.widgetWithText(TextField, 'Transferência'), 'Transferência Pix');
+    // Ao abrir o seletor enquanto está em transferência e digitar, cria/seleciona sem abrir histórico
+    await tester.tap(find.text('Transferência'));
     await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Buscar ou criar favorecido...'),
+      'Transferência Pix',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar novo favorecido: "Transferência Pix"'));
+    await tester.pumpAndSettle();
+    expect(find.text('Transferência Pix'), findsOneWidget);
     expect(find.text('Histórico recente'), findsNothing);
 
     // Fecha o modal de novo lançamento
@@ -2185,17 +2195,20 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
     await tester.tap(find.text('Abrir Modal'));
     await tester.pumpAndSettle();
 
-    // Digita "Posto" no Favorecido
-    final payeeField = find.widgetWithText(TextField, 'Favorecido / Descrição');
-    await tester.enterText(payeeField, 'Posto');
+    // Abre seletor de Favorecido e busca "Posto"
+    await tester.tap(find.text('Selecione ou digite um favorecido'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Buscar ou criar favorecido...'),
+      'Posto',
+    );
     await tester.pumpAndSettle();
 
-    // Chip de sugestão não exibe o nome da conta quando includeAccount = false
-    expect(find.text('Posto Estrela • Transporte:Combustível'), findsOneWidget);
+    expect(find.text('Posto Estrela'), findsOneWidget);
     expect(find.textContaining('Banco B'), findsNothing);
 
-    // Clica na sugestão
-    await tester.tap(find.text('Posto Estrela • Transporte:Combustível'));
+    // Seleciona Posto Estrela
+    await tester.tap(find.text('Posto Estrela'));
     await tester.pumpAndSettle();
 
     // Conta permanece Banco A (acc_a), não muda para Banco B
@@ -2205,21 +2218,22 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
 
-    // 4. Ativa payeeSuggestionIncludeAccount = true: ao selecionar sugestão, altera a conta para Banco B
+    // 4. Ativa payeeSuggestionIncludeAccount = true: ao selecionar favorecido, altera a conta para Banco B
     store.setPayeeSuggestionIncludeAccount(true);
 
     await tester.tap(find.text('Abrir Modal'));
     await tester.pumpAndSettle();
 
-    final payeeField2 = find.widgetWithText(TextField, 'Favorecido / Descrição');
-    await tester.enterText(payeeField2, 'Posto');
+    await tester.tap(find.text('Selecione ou digite um favorecido'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Buscar ou criar favorecido...'),
+      'Posto',
+    );
     await tester.pumpAndSettle();
 
-    // Agora o chip mostra a conta
-    expect(find.text('Posto Estrela • Transporte:Combustível • Banco B'), findsOneWidget);
-
-    // Clica na sugestão
-    await tester.tap(find.text('Posto Estrela • Transporte:Combustível • Banco B'));
+    // Seleciona Posto Estrela
+    await tester.tap(find.text('Posto Estrela'));
     await tester.pumpAndSettle();
 
     // Conta alterada para Banco B
@@ -2538,7 +2552,9 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
       mode: 'installment',
       installments: 2,
     );
-    final parc1 = store.db.txs.firstWhere((t) => t.payee == 'Parcelado Janeiro (1/2)');
+    final parc1 = store.db.txs.firstWhere(
+      (t) => t.payee == 'Parcelado Janeiro' && t.pn == 1 && t.pt == 2,
+    );
     expect(parc1.ik, '2027-01');
     expect(parc1.rec, isTrue);
 

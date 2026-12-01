@@ -5,6 +5,7 @@ import '../../store/money_store.dart';
 import '../theme/liquid_glass.dart';
 import '../widgets/category_select_form_field.dart';
 import '../widgets/date_input_formatter.dart';
+import '../widgets/payee_select_form_field.dart';
 import '../widgets/tag_input_field.dart';
 
 class BatchEditTransactionsModal extends StatefulWidget {
@@ -384,18 +385,14 @@ class _BatchEditTransactionsModalState
                       enabled: _applyPayee,
                       onToggle: (v) => setState(() => _applyPayee = v),
                       title: 'Nome / Favorecido',
-                      child: TextField(
-                        controller: _payeeCtrl,
-                        style: TextStyle(fontSize: 13, color: c.textPrimary),
-                        decoration: InputDecoration(
-                          hintText: 'Novo nome para os lançamentos selecionados',
-                          isDense: true,
-                          filled: true,
-                          fillColor: c.surfaceCard,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
+                      child: PayeeSelectFormField(
+                        store: widget.store,
+                        currentValue: _payeeCtrl.text,
+                        labelText: 'Favorecido / Descrição',
+                        hintText: 'Novo nome para os lançamentos selecionados',
+                        onChanged: (val) {
+                          setState(() => _payeeCtrl.text = val);
+                        },
                       ),
                     ),
 

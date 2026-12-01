@@ -158,6 +158,15 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       );
     }
 
+    for (final payee in db.payees) {
+      map['payees/$payee'] = (
+        coll: 'payees',
+        id: payee,
+        data: payee,
+        jsonStr: jsonEncode(payee),
+      );
+    }
+
     map['meta/predMode'] = (
       coll: 'meta',
       id: 'predMode',
@@ -382,6 +391,23 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
               modified = true;
             }
             baseline[key] = jsonEncode(tagName);
+          }
+        }
+      } else if (coll == 'payees') {
+        if (isDel) {
+          final prevLen = db.payees.length;
+          db.payees.removeWhere((p) => p.toLowerCase() == id.toLowerCase());
+          if (db.payees.length != prevLen) modified = true;
+          baseline.remove(key);
+        } else {
+          final payeeName = (ch.data?.toString() ?? id).trim();
+          if (payeeName.isNotEmpty) {
+            if (!db.payees.any((p) => p.toLowerCase() == payeeName.toLowerCase())) {
+              db.payees.add(payeeName);
+              db.payees.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+              modified = true;
+            }
+            baseline[key] = jsonEncode(payeeName);
           }
         }
       } else if (coll == 'investAssets') {

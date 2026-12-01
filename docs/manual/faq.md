@@ -222,6 +222,12 @@ Tags são etiquetas transversais (ex.: `#Viagem`, `#Reembolso`, `#Trabalho`) que
 - **Onde filtrar:** nos extratos (chips na linha), na tela consolidada **Lançamentos** (filtro dedicado *Tag*), na **Pesquisa Global** e nos **Relatórios** (mensal e anual).
 - **Gerenciamento:** na tela **Tags**, clicar em uma tag abre todos os lançamentos vinculados; você também pode renomear ou excluir tags em massa.
 
+### Como funciona o catálogo de Favorecidos?
+O campo **Favorecido / Descrição** é um seletor pesquisável onde você pode buscar estabelecimentos existentes ou criar um novo em 1 clique diretamente do formulário ([Guia de Favorecidos](guia-favorecidos.md) e [ADR 041](../adr/041-catalogo-e-seletor-de-favorecidos.md)):
+- **Tela Favorecidos:** exibe todos os favorecidos, a quantidade de lançamentos vinculados e permite abrir os lançamentos, renomear ou excluir.
+- **Exclusão segura:** se houver lançamentos vinculados, o app solicita um favorecido substituto para mover os registros antes de concluir a exclusão.
+- **Parcelas:** lançamentos parcelados exibem o favorecido limpo com um selo compacto `1/3`, `2/3`, etc., usando os campos estruturados `pn`/`pt`.
+
 ### O que são Previsões Orçamentárias e como funciona o botão "Ajustar"?
 Previsões são reservas prévias de teto de gastos no mês (lançamentos com prefixo `Previsão`, ex.: *Previsão Mercado*). Gerencie todas na tela **Planejamento › Previsões** ([Guia de Gestão de Previsões](guia-gestao-de-previsoes.md) e [ADR 020](../adr/020-predictions-management-view-and-zero-balance-retention.md)):
 - **Modos de abatimento (`predMode`):** em *Ajustes & Personalização*, escolha **Por Mês** (abate gastos reais pela data do lançamento) ou **Por Fatura** (abate gastos bancários pela data e compras de cartão pela competência da fatura — [ADR 010](../adr/010-smart-predictions-offset-modes.md)).

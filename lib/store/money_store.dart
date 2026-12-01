@@ -29,6 +29,7 @@ enum NavModule {
   charts,
   budget,
   categories,
+  payees,
   tags,
   search,
   agenda,
@@ -690,6 +691,11 @@ class MoneyStore extends ChangeNotifier {
   Map<String, List<Transaction>> _cachedTxsByAccount = {};
   Map<String, List<Transaction>> _cachedTxsByMonth = {};
   Map<String, _PayeeCacheEntry> _cachedPayeeSuggestions = {};
+  List<String> _cachedAllPayees = [];
+  Map<String, int> _cachedPayeeTxCounts = {};
+  Map<String, int> _cachedExpensePayeeTxCounts = {};
+  Map<String, int> _cachedIncomePayeeTxCounts = {};
+  Map<String, String> _cachedPayeeNorm = {};
   Map<String, CategoryItem> _cachedCatsByPath = {};
   bool _indexesDirty = true;
 
@@ -2150,6 +2156,46 @@ class MoneyStore extends ChangeNotifier {
     _cachedTxsByAccount = byAcc;
     _cachedTxsByMonth = byMonth;
     _cachedPayeeSuggestions = payeeMap;
+
+    // Constrói catálogo O(1) de favorecidos e contagens sem re-varrer db.txs
+    final allPayeesMap = <String, String>{};
+    final txCounts = <String, int>{};
+    final expCounts = <String, int>{};
+    final incCounts = <String, int>{};
+    for (final p in db.payees) {
+      final clean = stripInstallmentFromPayee(p).trim();
+      if (clean.isEmpty || isPredictionPayee(clean)) continue;
+      allPayeesMap.putIfAbsent(clean.toLowerCase(), () => clean);
+    }
+    for (final v in payeeMap.values) {
+      final key = v.name.trim().toLowerCase();
+      if (key.isEmpty) continue;
+      allPayeesMap.putIfAbsent(key, () => v.name);
+      txCounts[key] = (txCounts[key] ?? 0) + v.count;
+      if (v.isExpense) {
+        expCounts[key] = (expCounts[key] ?? 0) + v.count;
+      } else {
+        incCounts[key] = (incCounts[key] ?? 0) + v.count;
+      }
+    }
+    for (final rec in db.recs) {
+      if (isPredictionPayee(rec.payee)) continue;
+      final clean = stripInstallmentFromPayee(rec.payee).trim();
+      if (clean.isEmpty || isPredictionPayee(clean)) continue;
+      allPayeesMap.putIfAbsent(clean.toLowerCase(), () => clean);
+    }
+    final normMap = <String, String>{};
+    final allPayeesList = allPayeesMap.values.toList();
+    for (final p in allPayeesList) {
+      normMap[p] = removeDiacritics(p).toLowerCase();
+    }
+    allPayeesList.sort((a, b) => normMap[a]!.compareTo(normMap[b]!));
+
+    _cachedAllPayees = allPayeesList;
+    _cachedPayeeTxCounts = txCounts;
+    _cachedExpensePayeeTxCounts = expCounts;
+    _cachedIncomePayeeTxCounts = incCounts;
+    _cachedPayeeNorm = normMap;
     _cachedCatsByPath = {
       for (final c in db.cats) c.path.toLowerCase(): c,
     };
@@ -2981,6 +3027,37 @@ class MoneyStore extends ChangeNotifier {
       }
     }
     sanitizeAndReconcileBudgets();
+
+    // Migra descrições parceladas para manter `payee` limpo usando `pn`/`pt`
+    bool migratedInstallmentPayees = false;
+    for (int i = 0; i < db.txs.length; i++) {
+      final tx = db.txs[i];
+      if (tx.auto == true || tx.xfer != null || isPredictionPayee(tx.payee)) {
+        continue;
+      }
+      if (tx.pn != null && tx.pt != null) {
+        final cleaned = stripInstallmentFromPayee(tx.payee);
+        if (cleaned.isNotEmpty && cleaned != tx.payee) {
+          tx.payee = cleaned;
+          migratedInstallmentPayees = true;
+        }
+      } else {
+        final parsed = extractInstallmentFromPayee(tx.payee);
+        if (parsed != null) {
+          final cleaned = stripInstallmentFromPayee(tx.payee);
+          if (cleaned.isNotEmpty) {
+            tx.pn = parsed.pn;
+            tx.pt = parsed.pt;
+            tx.payee = cleaned;
+            migratedInstallmentPayees = true;
+          }
+        }
+      }
+    }
+    if (migratedInstallmentPayees) {
+      markIndexesDirty();
+    }
+
     db.v = 7;
   }
 
@@ -4220,6 +4297,34 @@ class MoneyStore extends ChangeNotifier {
     return combined.length > limit ? combined.sublist(0, limit) : combined;
   }
 
+  /// Busca exata O(1) da última categoria/tipo/conta de um favorecido, sem fuzzy match.
+  ({String category, bool isExpense, String accountId})? exactPayeeLastCategory(
+    String payee, {
+    bool? isExpense,
+  }) {
+    final cleanQ = stripInstallmentFromPayee(payee).trim().toLowerCase();
+    if (cleanQ.isEmpty || isPredictionPayee(cleanQ)) return null;
+    rebuildIndexesIfNeeded();
+
+    if (isExpense != null) {
+      final v = _cachedPayeeSuggestions['${isExpense ? "exp" : "inc"}:$cleanQ'];
+      if (v != null && !isPredictionPayee(v.name)) {
+        return (category: v.cat, isExpense: v.isExpense, accountId: v.accId);
+      }
+      return null;
+    }
+
+    final vExp = _cachedPayeeSuggestions['exp:$cleanQ'];
+    final vInc = _cachedPayeeSuggestions['inc:$cleanQ'];
+    final best = (vExp != null && vInc != null)
+        ? (vExp.lastDate.compareTo(vInc.lastDate) >= 0 ? vExp : vInc)
+        : (vExp ?? vInc);
+    if (best != null && !isPredictionPayee(best.name)) {
+      return (category: best.cat, isExpense: best.isExpense, accountId: best.accId);
+    }
+    return null;
+  }
+
   ({String category, bool isExpense, String accountId})? lastCategoryAndType(
     String payee, {
     bool? isExpense,
@@ -4401,12 +4506,17 @@ class MoneyStore extends ChangeNotifier {
     bool isFromAi = false,
   }) {
     setLastUsedAccount(accId);
+    final isXfer = catSelection.startsWith('xfer:');
+    final cleanedPayee = stripInstallmentFromPayee(payee);
+    final effectivePayee = cleanedPayee.isNotEmpty ? cleanedPayee : payee.trim();
+    if (!isXfer) {
+      _registerPayeeInCatalog(effectivePayee);
+    }
     final normalizedTags = normalizeTagList(tags ?? const []);
     if (normalizedTags.isNotEmpty) {
       _registerTagsInCatalog(normalizedTags);
     }
     final List<String>? txTags = normalizedTags.isEmpty ? null : normalizedTags;
-    final isXfer = catSelection.startsWith('xfer:');
     final peerId = isXfer ? catSelection.substring(5) : null;
     final peerAcc = accById(peerId);
     final curAcc = accById(accId);
@@ -4465,7 +4575,7 @@ class MoneyStore extends ChangeNotifier {
             id: uid(),
             acc: accId,
             date: d,
-            payee: '$payee (${i + 1}/$count)',
+            payee: effectivePayee,
             cat: catLabel,
             memo: memo,
             amt: parts[i],
@@ -4846,6 +4956,10 @@ class MoneyStore extends ChangeNotifier {
       newCat = newCatSelection;
     }
 
+    if (!willBeXfer) {
+      _registerPayeeInCatalog(newPayee);
+    }
+
     t.acc = targetAccId;
     t.date = newDate;
     t.memo = newMemo;
@@ -5147,8 +5261,7 @@ class MoneyStore extends ChangeNotifier {
       final plan = t.plan!;
       final basePn = t.pn!;
       final dateChanged = newDate != oldDate;
-      final pt = t.pt ?? 1;
-      t.payee = '$cleanPayee ($basePn/$pt)';
+      t.payee = cleanPayee;
       t.cat = newCat;
 
       for (int i = 0; i < db.txs.length; i++) {
@@ -5158,8 +5271,7 @@ class MoneyStore extends ChangeNotifier {
             !db.txs[i].rec) {
           if (accChanged) db.txs[i].acc = targetAccId;
           final opn = db.txs[i].pn ?? 1;
-          final opt = db.txs[i].pt ?? pt;
-          db.txs[i].payee = '$cleanPayee ($opn/$opt)';
+          db.txs[i].payee = cleanPayee;
           db.txs[i].cat = newCat;
           db.txs[i].memo = newMemo;
           db.txs[i].amt = newSignedAmt;
@@ -5183,7 +5295,7 @@ class MoneyStore extends ChangeNotifier {
       }
     } else if (!willBeXfer) {
       if (t.pn != null && t.pt != null && t.plan != null) {
-        t.payee = '$cleanPayee (${t.pn}/${t.pt})';
+        t.payee = cleanPayee;
       } else {
         t.payee = newPayee;
       }
@@ -6682,12 +6794,13 @@ class MoneyStore extends ChangeNotifier {
           final d = offset == 0 ? draft.date : addMonthsDate(draft.date, offset);
           final ik = offset == 0 ? baseIk : addMonthsYM(baseIk, offset);
           final isCurrent = k == pn;
+          _registerPayeeInCatalog(labelBase);
           db.txs.add(
             Transaction(
               id: uid(),
               acc: targetAccountId,
               date: d,
-              payee: '$labelBase ($k/$pt)',
+              payee: labelBase,
               cat: draft.categorySelection.isEmpty ? 'Outros' : draft.categorySelection,
               memo: cleanMemo,
               amt: signedAmt,
@@ -7412,6 +7525,210 @@ class MoneyStore extends ChangeNotifier {
       id: tagName,
       summary: 'Tag excluída: "#$tagName" ($affected lançamento(s) atualizado(s))',
     );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Catálogo e Gestão de Favorecidos
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  void _registerPayeeInCatalog(String rawName) {
+    final clean = stripInstallmentFromPayee(rawName).trim();
+    if (clean.isEmpty || isPredictionPayee(clean)) return;
+    final key = clean.toLowerCase();
+    if (db.payees.any((p) => p.trim().toLowerCase() == key)) return;
+    db.payees.add(clean);
+    db.payees.sort(
+      (a, b) => removeDiacritics(a)
+          .toLowerCase()
+          .compareTo(removeDiacritics(b).toLowerCase()),
+    );
+  }
+
+  List<String> get allPayees {
+    rebuildIndexesIfNeeded();
+    return _cachedAllPayees;
+  }
+
+  Map<String, int> payeeTransactionCounts({bool? isExpense}) {
+    rebuildIndexesIfNeeded();
+    if (isExpense == true) return _cachedExpensePayeeTxCounts;
+    if (isExpense == false) return _cachedIncomePayeeTxCounts;
+    return _cachedPayeeTxCounts;
+  }
+
+  List<String> payeesForType({bool? isExpense}) {
+    rebuildIndexesIfNeeded();
+    if (isExpense == null) return _cachedAllPayees;
+    final typeCounts =
+        isExpense ? _cachedExpensePayeeTxCounts : _cachedIncomePayeeTxCounts;
+    return _cachedAllPayees.where((p) {
+      final key = p.trim().toLowerCase();
+      return (typeCounts[key] ?? 0) > 0 || (_cachedPayeeTxCounts[key] ?? 0) == 0;
+    }).toList();
+  }
+
+  String normalizedPayeeName(String payee) {
+    rebuildIndexesIfNeeded();
+    return _cachedPayeeNorm[payee] ?? removeDiacritics(payee).toLowerCase();
+  }
+
+  int transactionCountForPayee(String payee) {
+    final key = stripInstallmentFromPayee(payee).trim().toLowerCase();
+    if (key.isEmpty) return 0;
+    rebuildIndexesIfNeeded();
+    return _cachedPayeeTxCounts[key] ?? 0;
+  }
+
+  int recurrenceCountForPayee(String payee) {
+    final key = stripInstallmentFromPayee(payee).trim().toLowerCase();
+    if (key.isEmpty) return 0;
+    int count = 0;
+    for (final rec in db.recs) {
+      if (isPredictionPayee(rec.payee)) continue;
+      if (stripInstallmentFromPayee(rec.payee).trim().toLowerCase() == key) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  String? addPayee(String rawName) {
+    final clean = stripInstallmentFromPayee(rawName).trim();
+    if (clean.isEmpty) return 'Informe um nome válido.';
+    if (isPredictionPayee(clean)) {
+      return 'Nomes iniciados por "Previsão" são reservados.';
+    }
+    final key = clean.toLowerCase();
+    if (allPayees.any((p) => p.trim().toLowerCase() == key)) {
+      return 'Já existe um favorecido com esse nome.';
+    }
+    db.payees.add(clean);
+    db.payees.sort(
+      (a, b) => removeDiacritics(a)
+          .toLowerCase()
+          .compareTo(removeDiacritics(b).toLowerCase()),
+    );
+    markIndexesDirty();
+    save();
+    AuditLogManager.instance.logAsync(
+      dbPath: dbPath,
+      action: AuditAction.create,
+      entity: AuditEntity.payee,
+      id: clean,
+      summary: 'Favorecido criado: "$clean"',
+    );
+    return null;
+  }
+
+  String? renamePayee(String oldName, String newRawName) {
+    final oldKey = stripInstallmentFromPayee(oldName).trim().toLowerCase();
+    final newClean = stripInstallmentFromPayee(newRawName).trim();
+    if (oldKey.isEmpty || newClean.isEmpty) {
+      return 'Informe um nome válido.';
+    }
+    if (isPredictionPayee(newClean)) {
+      return 'Nomes iniciados por "Previsão" são reservados.';
+    }
+    final newKey = newClean.toLowerCase();
+    if (oldKey != newKey &&
+        allPayees.any((p) => p.trim().toLowerCase() == newKey)) {
+      return 'Já existe outro favorecido com esse nome.';
+    }
+
+    db.payees.removeWhere((p) => p.trim().toLowerCase() == oldKey);
+    if (!db.payees.any((p) => p.trim().toLowerCase() == newKey)) {
+      db.payees.add(newClean);
+    }
+    db.payees.sort(
+      (a, b) => removeDiacritics(a)
+          .toLowerCase()
+          .compareTo(removeDiacritics(b).toLowerCase()),
+    );
+
+    int affected = 0;
+    for (int i = 0; i < db.txs.length; i++) {
+      final tx = db.txs[i];
+      if (tx.auto == true || tx.xfer != null || isPredictionPayee(tx.payee)) {
+        continue;
+      }
+      if (stripInstallmentFromPayee(tx.payee).trim().toLowerCase() == oldKey) {
+        tx.payee = newClean;
+        affected++;
+      }
+    }
+    for (int i = 0; i < db.recs.length; i++) {
+      final rec = db.recs[i];
+      if (isPredictionPayee(rec.payee)) continue;
+      if (stripInstallmentFromPayee(rec.payee).trim().toLowerCase() == oldKey) {
+        rec.payee = newClean;
+      }
+    }
+
+    markIndexesDirty();
+    save();
+    AuditLogManager.instance.logAsync(
+      dbPath: dbPath,
+      action: AuditAction.update,
+      entity: AuditEntity.payee,
+      id: newClean,
+      summary:
+          'Favorecido renomeado: "$oldName" → "$newClean" ($affected lançamento(s))',
+    );
+    return null;
+  }
+
+  String? deletePayee(String payeeName, {String? replacement}) {
+    final oldKey = stripInstallmentFromPayee(payeeName).trim().toLowerCase();
+    if (oldKey.isEmpty) return 'Favorecido inválido.';
+
+    final txCount = transactionCountForPayee(payeeName);
+    final recCount = recurrenceCountForPayee(payeeName);
+    final cleanRep = replacement != null
+        ? stripInstallmentFromPayee(replacement).trim()
+        : '';
+
+    if (txCount > 0 || recCount > 0) {
+      if (cleanRep.isEmpty) {
+        return 'Selecione um favorecido substituto para mover os lançamentos.';
+      }
+      if (isPredictionPayee(cleanRep)) {
+        return 'Nomes iniciados por "Previsão" são reservados.';
+      }
+      if (cleanRep.toLowerCase() == oldKey) {
+        return 'O favorecido substituto deve ser diferente do excluído.';
+      }
+      for (int i = 0; i < db.txs.length; i++) {
+        final tx = db.txs[i];
+        if (tx.auto == true || tx.xfer != null || isPredictionPayee(tx.payee)) {
+          continue;
+        }
+        if (stripInstallmentFromPayee(tx.payee).trim().toLowerCase() == oldKey) {
+          tx.payee = cleanRep;
+        }
+      }
+      for (int i = 0; i < db.recs.length; i++) {
+        final rec = db.recs[i];
+        if (isPredictionPayee(rec.payee)) continue;
+        if (stripInstallmentFromPayee(rec.payee).trim().toLowerCase() == oldKey) {
+          rec.payee = cleanRep;
+        }
+      }
+      _registerPayeeInCatalog(cleanRep);
+    }
+
+    db.payees.removeWhere((p) => p.trim().toLowerCase() == oldKey);
+    markIndexesDirty();
+    save();
+    AuditLogManager.instance.logAsync(
+      dbPath: dbPath,
+      action: AuditAction.delete,
+      entity: AuditEntity.payee,
+      id: payeeName,
+      summary: (txCount > 0 || recCount > 0)
+          ? 'Favorecido excluído: "$payeeName" ($txCount lançamento(s) movido(s) para "$cleanRep")'
+          : 'Favorecido excluído: "$payeeName"',
+    );
+    return null;
   }
 
   int batchUpdateTransactions({

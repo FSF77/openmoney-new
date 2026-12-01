@@ -18,6 +18,7 @@ enum AuditEntity {
   account,
   category,
   tag,
+  payee,
 }
 
 class AuditLogEntry {
@@ -107,6 +108,8 @@ class AuditLogEntry {
         return 'Categoria';
       case AuditEntity.tag:
         return 'Tag';
+      case AuditEntity.payee:
+        return 'Favorecido';
     }
   }
 

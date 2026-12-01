@@ -18,6 +18,7 @@ import '../widgets/csv_export.dart';
 import '../widgets/datagrid_transaction_table.dart';
 import '../widgets/date_input_formatter.dart';
 import '../widgets/mini_calculator_dialog.dart';
+import '../widgets/payee_select_form_field.dart';
 import '../widgets/ai_assistant_drawer.dart';
 
 class AccountLedgerView extends StatefulWidget {
@@ -229,7 +230,7 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
   void _onPayeeChanged(String val) {
     final clean = val.trim();
     final list = widget.store.payeeSuggestions(val, isExpense: _isExpense);
-    final match = widget.store.lastCategoryAndType(clean, isExpense: _isExpense);
+    final match = widget.store.exactPayeeLastCategory(clean, isExpense: _isExpense);
     setState(() {
       _suggestions = list;
       if (match != null) {
@@ -1907,25 +1908,19 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                             );
                           },
                         ),
-                      SizedBox(
+                      PayeeSelectFormField(
+                        store: widget.store,
+                        currentValue: _payeeCtrl.text,
                         width: 220,
-                        child: TextField(
-                          controller: _payeeCtrl,
-                          style: const TextStyle(fontSize: 13),
-                          decoration: const InputDecoration(
-                            labelText: 'Favorecido / Descrição',
-                            labelStyle: TextStyle(fontSize: 13),
-                            hintText: 'Ex.: Supermercado, Previsão...',
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 10,
-                            ),
-                            border: OutlineInputBorder(),
-                          ),
-                          onChanged: _onPayeeChanged,
-                          onSubmitted: (_) => _submitQuickEntry(),
-                        ),
+                        hintText: 'Supermercado, Previsão...',
+                        isExpenseFilter: _isExpense,
+                        onChanged: (val) {
+                          _payeeCtrl.text = val;
+                          _onPayeeChanged(val);
+                          if (mounted) {
+                            setState(() => _suggestions = []);
+                          }
+                        },
                       ),
                       CategorySelectFormField(
                         store: widget.store,
@@ -2453,28 +2448,61 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         isMobile
-                                ? Text(
-                                    tx.payee,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
-                                      color: colors.textPrimary,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                ? Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          tx.payee,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13,
+                                            color: colors.textPrimary,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (formatInstallmentBadge(tx).isNotEmpty) ...[
+                                        const SizedBox(width: 5),
+                                        StatusBadge(
+                                          text: formatInstallmentBadge(tx),
+                                          color: colors.accent,
+                                          fontSize: 8.5,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 4, vertical: 1),
+                                        ),
+                                      ],
+                                    ],
                                   )
                                 : Row(
                               children: [
                                 Flexible(
                                   flex: 3,
-                                  child: Text(
-                                    tx.payee,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13.5,
-                                      color: colors.textPrimary,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          tx.payee,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13.5,
+                                            color: colors.textPrimary,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (formatInstallmentBadge(tx).isNotEmpty) ...[
+                                        const SizedBox(width: 5),
+                                        StatusBadge(
+                                          text: formatInstallmentBadge(tx),
+                                          color: colors.accent,
+                                          fontSize: 8.5,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 4, vertical: 1),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
                                 Padding(

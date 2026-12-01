@@ -861,6 +861,7 @@ class Database {
   /// Mapa de cotações em relação ao BRL
   Map<String, CurrencyRateInfo> rates;
   List<String> tags;
+  List<String> payees;
 
   /// Carteira de Investimentos
   List<InvestAsset> investAssets;
@@ -884,6 +885,7 @@ class Database {
     String? baseCurrency,
     Map<String, CurrencyRateInfo>? rates,
     List<String>? tags,
+    List<String>? payees,
     List<InvestAsset>? investAssets,
     List<InvestOperation>? investOps,
     List<InvestContributionPlan>? investPlans,
@@ -893,6 +895,7 @@ class Database {
             : 'BRL',
         rates = rates ?? {},
         tags = tags ?? [],
+        payees = payees ?? [],
         investAssets = investAssets ?? [],
         investOps = investOps ?? [],
         investPlans = investPlans ?? [],
@@ -982,6 +985,14 @@ class Database {
           .toList();
     }
 
+    List<String> parsedPayees = [];
+    if (json['payees'] is List) {
+      parsedPayees = (json['payees'] as List)
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+
     List<InvestAsset> parsedInvestAssets = [];
     if (json['investAssets'] is List) {
       parsedInvestAssets = (json['investAssets'] as List)
@@ -1037,6 +1048,7 @@ class Database {
       baseCurrency: rawBase,
       rates: parsedRates,
       tags: parsedTags,
+      payees: parsedPayees,
       investAssets: parsedInvestAssets,
       investOps: parsedInvestOps,
       investPlans: parsedInvestPlans,
@@ -1058,6 +1070,7 @@ class Database {
         if (rates.isNotEmpty)
           'rates': rates.map((k, v) => MapEntry(k, v.toJson())),
         if (tags.isNotEmpty) 'tags': tags,
+        if (payees.isNotEmpty) 'payees': payees,
         if (investAssets.isNotEmpty)
           'investAssets': investAssets.map((a) => a.toJson()).toList(),
         if (investOps.isNotEmpty)
@@ -1682,18 +1695,22 @@ bool isPredictionPayee(String payee) {
   return norm.startsWith('previsao');
 }
 
+final RegExp _installmentStripRegex = RegExp(
+  r'(?:\s*[-–—•:]\s*)?(?:\(\s*(?:parc(?:ela)?\.?\s*)?(\d{1,3})\s*\/\s*(\d{1,3})\s*\)|\[\s*(?:parc(?:ela)?\.?\s*)?(\d{1,3})\s*\/\s*(\d{1,3})\s*\]|(?:parc(?:ela)?\.?\s*)?\b(\d{1,3})\s*\/\s*(\d{1,3})\b)',
+  caseSensitive: false,
+);
+
+final RegExp _multiSpaceRegex = RegExp(r'\s{2,}');
+final RegExp _edgePunctRegex = RegExp(r'^[-–—•:]+\s*|\s*[-–—•:]+$');
+
 /// Remove marcações de número de parcela da descrição/favorecido
 /// (ex: "Amazon 1/3", "Logitech Mouse Bluetooth 8/12", "Mercado Livre 7/24", "Loja (1/12)").
 String stripInstallmentFromPayee(String payee) {
   final raw = payee.trim();
   if (raw.isEmpty) return '';
+  if (!raw.contains('/')) return raw;
 
-  final pattern = RegExp(
-    r'(?:\s*[-–—•:]\s*)?(?:\(\s*(?:parc(?:ela)?\.?\s*)?(\d{1,3})\s*\/\s*(\d{1,3})\s*\)|\[\s*(?:parc(?:ela)?\.?\s*)?(\d{1,3})\s*\/\s*(\d{1,3})\s*\]|(?:parc(?:ela)?\.?\s*)?\b(\d{1,3})\s*\/\s*(\d{1,3})\b)',
-    caseSensitive: false,
-  );
-
-  var cleaned = raw.replaceAllMapped(pattern, (match) {
+  var cleaned = raw.replaceAllMapped(_installmentStripRegex, (match) {
     final g1 = match.group(1) ?? match.group(3) ?? match.group(5);
     final g2 = match.group(2) ?? match.group(4) ?? match.group(6);
     final n = int.tryParse(g1 ?? '');
@@ -1704,10 +1721,41 @@ String stripInstallmentFromPayee(String payee) {
     return match.group(0) ?? '';
   });
 
-  cleaned = cleaned.replaceAll(RegExp(r'\s{2,}'), ' ').trim();
-  cleaned =
-      cleaned.replaceAll(RegExp(r'^[-–—•:]+\s*|\s*[-–—•:]+$'), '').trim();
+  cleaned = cleaned.replaceAll(_multiSpaceRegex, ' ').trim();
+  cleaned = cleaned.replaceAll(_edgePunctRegex, '').trim();
   return cleaned;
+}
+
+final RegExp _installmentExtractSafeRegex = RegExp(
+  r'(?:\(\s*(?:parc(?:ela)?\.?\s*)?(\d{1,3})\s*\/\s*(\d{1,3})\s*\)|\[\s*(?:parc(?:ela)?\.?\s*)?(\d{1,3})\s*\/\s*(\d{1,3})\s*\]|(?:parc(?:ela)?\.?\s+)(\d{1,3})\s*\/\s*(\d{1,3})\b|\b(\d{1,3})\s*\/\s*(\d{1,3})\s*$)',
+  caseSensitive: false,
+);
+
+/// Extrai número da parcela (`pn`) e total de parcelas (`pt`) de uma descrição, se válido.
+/// Evita falsos positivos com datas no meio da descrição (ex.: "PIX 05/11 MARIA").
+({int pn, int pt})? extractInstallmentFromPayee(String payee) {
+  final raw = payee.trim();
+  if (raw.isEmpty || !raw.contains('/')) return null;
+  for (final match in _installmentExtractSafeRegex.allMatches(raw)) {
+    final g1 =
+        match.group(1) ?? match.group(3) ?? match.group(5) ?? match.group(7);
+    final g2 =
+        match.group(2) ?? match.group(4) ?? match.group(6) ?? match.group(8);
+    final n = int.tryParse(g1 ?? '');
+    final m = int.tryParse(g2 ?? '');
+    if (n != null && m != null && n >= 1 && m >= 2 && n <= m && m <= 360) {
+      return (pn: n, pt: m);
+    }
+  }
+  return null;
+}
+
+/// Retorna o texto do badge de parcela (ex.: "1/3") quando o lançamento é parcelado.
+String formatInstallmentBadge(Transaction tx) {
+  if (tx.pn != null && tx.pt != null && tx.pt! > 1) {
+    return '${tx.pn}/${tx.pt}';
+  }
+  return '';
 }
 
 int? parseBaseFromMemo(String memo) {

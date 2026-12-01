@@ -188,12 +188,29 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            tx.payee,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.5,
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  tx.payee,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (formatInstallmentBadge(tx).isNotEmpty) ...[
+                                const SizedBox(width: 5),
+                                StatusBadge(
+                                  text: formatInstallmentBadge(tx),
+                                  color: colors.accent,
+                                  fontSize: 8.5,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 4, vertical: 1),
+                                ),
+                              ],
+                            ],
                           ),
                           Row(
                             children: [

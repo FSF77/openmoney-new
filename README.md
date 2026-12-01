@@ -15,9 +15,10 @@
 
 | Plataforma | Versão | Pacote / Instalador | Tamanho | Data |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **macOS** | **v2026.11.29** (Build 198) | [⬇️ Baixar OpenMoney-macOS-2026.11.29.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.11.29.zip) | ~13 MB | 29/11/2026 |
+| 🍏 **macOS** | **v2026.12.1** (Build 199) | [⬇️ Baixar OpenMoney-macOS-2026.12.1.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.1.zip) | ~13 MB | 01/12/2026 |
 | 🪟 **Windows** | **v2026.11.29** (Build 198) | [⬇️ Baixar OpenMoney-Windows-2026.11.29.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.11.29.zip) | ~14 MB | 29/11/2026 |
-| 🌐 **Web** | **v2026.11.29** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 29/11/2026 |
+| 🌐 **Web** | **v2026.12.1** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 01/12/2026 |
+
 ### ⚡ Instalação Rápida via Terminal / PowerShell
 
 - **macOS** (Terminal):
@@ -926,6 +927,7 @@ OpenMoneyFlutter/
 - [Guia do Usuário: Contas Multi-Moeda, Câmbio e Cotações Históricas](docs/manual/guia-multi-moeda-e-cambio.md)
 - [Guia do Usuário: Sincronização em Tempo Real (OpenMoney Cloud — Sync v2)](docs/manual/guia-sincronizacao-cloud.md)
 - [Guia do Usuário: Sistema de Tags (`#tags`)](docs/manual/guia-tags.md)
+- [Guia do Usuário: Catálogo e Seletor de Favorecidos](docs/manual/guia-favorecidos.md)
 
 ### Decisões de Arquitetura (`docs/adr/`)
 - [ADR 001: Adoção do Schema v: 7 como Padrão Unificado Multi-Stack](docs/adr/001-schema-v7-adoption.md)
@@ -968,6 +970,7 @@ OpenMoneyFlutter/
 - [ADR 038: Adoção do Padrão de Versionamento por Data (CalVer YYYY.M.D+BUILD) e Automação de Releases](docs/adr/038-calver-date-versioning-and-release-automation.md)
 - [ADR 039: Módulo Unificado de Carteira de Investimentos](docs/adr/039-investment-portfolio-management.md)
 - [ADR 040: Ícones Vetoriais, Cores Semânticas e Herança Visual nas Categorias](docs/adr/040-category-icons-and-visual-taxonomy.md)
+- [ADR 041: Catálogo de Favorecidos, Seletor Pesquisável e Limpeza de Parcelas](docs/adr/041-catalogo-e-seletor-de-favorecidos.md)
 
 ---
 

@@ -1590,6 +1590,8 @@ function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   if (!Array.isArray(payloadObj.investAssets)) payloadObj.investAssets = [];
   if (!Array.isArray(payloadObj.investOps)) payloadObj.investOps = [];
   if (!Array.isArray(payloadObj.investPlans)) payloadObj.investPlans = [];
+  if (!Array.isArray(payloadObj.tags)) payloadObj.tags = [];
+  if (!Array.isArray(payloadObj.payees)) payloadObj.payees = [];
   if (!payloadObj.budgets || typeof payloadObj.budgets !== "object") {
     payloadObj.budgets = {};
   }
@@ -1672,6 +1674,30 @@ function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
         delete payloadObj.comments[id];
       } else {
         payloadObj.comments[id] = String(ch.data);
+      }
+    } else if (coll === "tags") {
+      const targetKey = id.trim().toLowerCase();
+      payloadObj.tags = payloadObj.tags.filter(
+        (t) => String(t).trim().toLowerCase() !== targetKey,
+      );
+      if (!isDel) {
+        const clean = String(ch.data ?? id).trim();
+        if (clean) payloadObj.tags.push(clean);
+        payloadObj.tags.sort((a, b) =>
+          String(a).toLowerCase().localeCompare(String(b).toLowerCase()),
+        );
+      }
+    } else if (coll === "payees") {
+      const targetKey = id.trim().toLowerCase();
+      payloadObj.payees = payloadObj.payees.filter(
+        (p) => String(p).trim().toLowerCase() !== targetKey,
+      );
+      if (!isDel) {
+        const clean = String(ch.data ?? id).trim();
+        if (clean) payloadObj.payees.push(clean);
+        payloadObj.payees.sort((a, b) =>
+          String(a).toLowerCase().localeCompare(String(b).toLowerCase()),
+        );
       }
     } else if (coll === "investAssets") {
       if (!investAssetMap) {

@@ -294,6 +294,16 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
       },
     ));
     list.add(_CommandItem(
+      title: 'Favorecidos',
+      subtitle: 'Gerenciar estabelecimentos e descrições',
+      icon: Icons.storefront_outlined,
+      category: 'MÓDULOS DO SISTEMA',
+      onSelect: () {
+        Navigator.of(context).pop();
+        widget.store.navigateTo(NavModule.payees);
+      },
+    ));
+    list.add(_CommandItem(
       title: 'Pesquisa Global',
       subtitle: 'Buscar lançamentos em todo o histórico',
       icon: Icons.manage_search,

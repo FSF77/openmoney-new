@@ -8,6 +8,7 @@ import '../theme/liquid_glass.dart';
 import '../widgets/category_select_form_field.dart';
 import '../widgets/date_input_formatter.dart';
 import '../widgets/mini_calculator_dialog.dart';
+import '../widgets/payee_select_form_field.dart';
 import '../widgets/tag_input_field.dart';
 
 Future<void> showTransactionCreateModal(
@@ -957,19 +958,17 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
       ],
 
       // Favorecido / Descrição
-      TextField(
-        controller: _payeeCtrl,
-        style: const TextStyle(fontSize: 13),
-        decoration: InputDecoration(
-          labelText: _txType == 'transfer'
-              ? 'Favorecido / Descrição (Opcional)'
-              : 'Favorecido / Descrição',
-          labelStyle: const TextStyle(fontSize: 13),
-          isDense: true,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          border: const OutlineInputBorder(),
-        ),
+      PayeeSelectFormField(
+        store: widget.store,
+        currentValue: _payeeCtrl.text,
+        labelText: _txType == 'transfer'
+            ? 'Favorecido / Descrição (Opcional)'
+            : 'Favorecido / Descrição',
+        isOptional: _txType == 'transfer',
+        isExpenseFilter: _txType == 'transfer' ? null : _isExpense,
+        onChanged: (val) {
+          setState(() => _payeeCtrl.text = val);
+        },
       ),
       const SizedBox(height: 12),
 
@@ -1670,7 +1669,7 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
     final clean = val.trim();
     final bool isExp = _isExpense;
     final list = widget.store.payeeSuggestions(val, isExpense: isExp);
-    final match = widget.store.lastCategoryAndType(clean, isExpense: isExp);
+    final match = widget.store.exactPayeeLastCategory(clean, isExpense: isExp);
 
     setState(() {
       _suggestions = list;
@@ -2208,19 +2207,22 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
                 const SizedBox(height: 12),
               ],
 
-              // Favorecido / Descrição com Autocompletar inteligente
-              TextField(
-                controller: _payeeCtrl,
-                focusNode: _payeeFocus,
-                style: const TextStyle(fontSize: 13),
-                decoration: const InputDecoration(
-                  labelText: 'Favorecido / Descrição',
-                  labelStyle: TextStyle(fontSize: 13),
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  border: OutlineInputBorder(),
-                ),
-                onChanged: _onPayeeChanged,
+              // Favorecido / Descrição com busca e criação rápida
+              PayeeSelectFormField(
+                store: widget.store,
+                currentValue: _payeeCtrl.text,
+                labelText: _txType == 'transfer'
+                    ? 'Favorecido / Descrição (Opcional)'
+                    : 'Favorecido / Descrição',
+                isOptional: _txType == 'transfer',
+                isExpenseFilter: _txType == 'transfer' ? null : _isExpense,
+                onChanged: (val) {
+                  _payeeCtrl.text = val;
+                  _onPayeeChanged(val);
+                  if (mounted) {
+                    setState(() => _suggestions = []);
+                  }
+                },
               ),
               if (_suggestions.isNotEmpty) ...[
                 const SizedBox(height: 8),
@@ -3361,16 +3363,14 @@ class _TransactionCopyDialogState extends State<_TransactionCopyDialog> {
               ],
 
               // Favorecido / Descrição
-              TextField(
-                controller: _payeeCtrl,
-                style: const TextStyle(fontSize: 13),
-                decoration: const InputDecoration(
-                  labelText: 'Favorecido / Descrição',
-                  labelStyle: TextStyle(fontSize: 13),
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  border: OutlineInputBorder(),
-                ),
+              PayeeSelectFormField(
+                store: widget.store,
+                currentValue: _payeeCtrl.text,
+                labelText: 'Favorecido / Descrição',
+                isExpenseFilter: _isExpense,
+                onChanged: (val) {
+                  setState(() => _payeeCtrl.text = val);
+                },
               ),
               const SizedBox(height: 12),
 

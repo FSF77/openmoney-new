@@ -766,9 +766,11 @@ class PdfReportGenerator {
         b: t.rec ? 0.40 : 0.65,
       );
       doc.drawText(fmtDate(t.date), margin + 28, y, fontSize: 8);
+      final instBadge = formatInstallmentBadge(t);
+      final pdfPayee = instBadge.isNotEmpty ? '${t.payee} ($instBadge)' : t.payee;
       // 1ª linha: Favorecido / Descrição
       doc.drawText(
-        t.payee,
+        pdfPayee,
         margin + 86,
         y,
         fontSize: 8,
@@ -1123,8 +1125,10 @@ class PdfReportGenerator {
         b: 0.30,
         maxChars: 18,
       );
+      final instBadge = formatInstallmentBadge(t);
+      final pdfPayee = instBadge.isNotEmpty ? '${t.payee} ($instBadge)' : t.payee;
       doc.drawText(
-        t.payee,
+        pdfPayee,
         margin + 175,
         y,
         fontSize: 8,

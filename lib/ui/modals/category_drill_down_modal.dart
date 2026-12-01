@@ -27,6 +27,7 @@ Future<void> showCategoryDrillDownModal(
   CashFlowDateMode? dateMode,
   CashFlowStatusFilter? statusFilter,
   String? tagFilter,
+  String? payeeFilter,
 }) async {
   await showDialog(
     context: context,
@@ -43,6 +44,7 @@ Future<void> showCategoryDrillDownModal(
       dateMode: dateMode,
       statusFilter: statusFilter,
       tagFilter: tagFilter,
+      payeeFilter: payeeFilter,
     ),
   );
 }
@@ -60,6 +62,7 @@ class _CategoryDrillDownDialog extends StatefulWidget {
   final CashFlowDateMode? dateMode;
   final CashFlowStatusFilter? statusFilter;
   final String? tagFilter;
+  final String? payeeFilter;
 
   const _CategoryDrillDownDialog({
     required this.store,
@@ -74,6 +77,7 @@ class _CategoryDrillDownDialog extends StatefulWidget {
     this.dateMode,
     this.statusFilter,
     this.tagFilter,
+    this.payeeFilter,
   });
 
   @override
@@ -135,6 +139,16 @@ class _CategoryDrillDownDialogState extends State<_CategoryDrillDownDialog> {
           if (!txTags.any((tg) => tg.trim().toLowerCase() == normTag)) {
             return false;
           }
+        }
+      }
+
+      if (widget.payeeFilter != null && widget.payeeFilter!.trim().isNotEmpty) {
+        if (t.xfer != null || isPredictionPayee(t.payee)) return false;
+        final targetKey =
+            stripInstallmentFromPayee(widget.payeeFilter!).trim().toLowerCase();
+        final txKey = stripInstallmentFromPayee(t.payee).trim().toLowerCase();
+        if (txKey != targetKey) {
+          return false;
         }
       }
 
@@ -226,7 +240,10 @@ class _CategoryDrillDownDialogState extends State<_CategoryDrillDownDialog> {
     );
 
     if (!kIsWeb) {
+      final hasPayeeF =
+          widget.payeeFilter != null && widget.payeeFilter!.trim().isNotEmpty;
       final rawCat = widget.categoryPath ??
+          (hasPayeeF ? widget.payeeFilter!.trim() : null) ??
           widget.categoryTypeFilter ??
           'lancamentos';
       final safeCat = rawCat
@@ -235,7 +252,7 @@ class _CategoryDrillDownDialogState extends State<_CategoryDrillDownDialog> {
           .replaceAll(' ', '_');
       final savePath = await NativeFilePicker.saveFile(
         title: 'Exportar Lançamentos (CSV)',
-        defaultName: 'Categoria-$safeCat.csv',
+        defaultName: hasPayeeF ? 'Favorecido-$safeCat.csv' : 'Categoria-$safeCat.csv',
         allowedExtensions: ['csv'],
       );
       if (savePath != null && savePath.isNotEmpty) {
@@ -332,16 +349,20 @@ class _CategoryDrillDownDialogState extends State<_CategoryDrillDownDialog> {
     );
     final hasCat = widget.categoryPath != null && widget.categoryPath!.isNotEmpty;
     final hasTag = widget.tagFilter != null && widget.tagFilter!.isNotEmpty;
+    final hasPayee =
+        widget.payeeFilter != null && widget.payeeFilter!.trim().isNotEmpty;
     final displayTitle = widget.titleOverride ??
-        (hasTag && !hasCat
-            ? (widget.tagFilter == '__untagged__'
-                ? 'Sem tag'
-                : '#${widget.tagFilter}')
-            : (hasCat
-                ? widget.categoryPath!
-                : (widget.categoryTypeFilter != null
-                    ? widget.categoryTypeFilter!
-                    : 'Lançamentos')));
+        (hasPayee && !hasCat
+            ? widget.payeeFilter!.trim()
+            : (hasTag && !hasCat
+                ? (widget.tagFilter == '__untagged__'
+                    ? 'Sem tag'
+                    : '#${widget.tagFilter}')
+                : (hasCat
+                    ? widget.categoryPath!
+                    : (widget.categoryTypeFilter != null
+                        ? widget.categoryTypeFilter!
+                        : 'Lançamentos'))));
 
     final screenSize = MediaQuery.sizeOf(context);
     final isMobile = screenSize.width < 720;
@@ -802,25 +823,57 @@ class _CategoryDrillDownDialogState extends State<_CategoryDrillDownDialog> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
-                                      Text(
-                                        t.payee,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              t.payee,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 13,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          if (formatInstallmentBadge(t).isNotEmpty) ...[
+                                            const SizedBox(width: 5),
+                                            StatusBadge(
+                                              text: formatInstallmentBadge(t),
+                                              color: colors.accent,
+                                              fontSize: 8.5,
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 4, vertical: 1),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ],
                                   )
-                                : Text(
-                                    t.payee,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                : Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          t.payee,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (formatInstallmentBadge(t).isNotEmpty) ...[
+                                        const SizedBox(width: 6),
+                                        StatusBadge(
+                                          text: formatInstallmentBadge(t),
+                                          color: colors.accent,
+                                          fontSize: 8.5,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 5, vertical: 1),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                             subtitle: Text(
                               isMobile

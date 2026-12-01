@@ -28,6 +28,7 @@ import 'views/budget_view.dart';
 import 'views/predictions_management_view.dart';
 import 'views/cash_flow_view.dart';
 import 'views/categories_view.dart';
+import 'views/payees_view.dart';
 import 'views/tags_view.dart';
 import 'views/charts_dashboard_view.dart';
 import 'views/dashboard_overview_view.dart';
@@ -608,6 +609,9 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
         break;
       case NavModule.categories:
         moduleTitle = 'Categorias';
+        break;
+      case NavModule.payees:
+        moduleTitle = 'Favorecidos';
         break;
       case NavModule.tags:
         moduleTitle = 'Tags';
@@ -1197,6 +1201,19 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
                 ),
               ),
               Tooltip(
+                message: 'Favorecidos',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.storefront_outlined,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.payees
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.payees),
+                ),
+              ),
+              Tooltip(
                 message: 'Tags',
                 child: IconButton(
                   icon: Icon(
@@ -1362,6 +1379,8 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
         return PredictionsManagementView(store: widget.store);
       case NavModule.categories:
         return CategoriesView(store: widget.store);
+      case NavModule.payees:
+        return PayeesView(store: widget.store);
       case NavModule.tags:
         return TagsView(store: widget.store);
       case NavModule.agenda:
@@ -1886,6 +1905,12 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
                   label: 'Categorias e Subcategorias',
                   selected: widget.store.activeModule == NavModule.categories,
                   onTap: () => selectModule(NavModule.categories),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.storefront_outlined,
+                  label: 'Favorecidos',
+                  selected: widget.store.activeModule == NavModule.payees,
+                  onTap: () => selectModule(NavModule.payees),
                 ),
                 _SidebarNavTile(
                   icon: Icons.label_outline,
