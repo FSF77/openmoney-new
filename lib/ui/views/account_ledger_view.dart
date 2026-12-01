@@ -260,7 +260,16 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
     if (widget.account.isInactive) return;
     final payee = _payeeCtrl.text.trim();
     final absCents = (parseCents(_amtCtrl.text) ?? 0).abs();
-    if (payee.isEmpty || absCents == 0) return;
+    if (payee.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selecione ou crie um favorecido antes de salvar.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+    if (absCents == 0) return;
 
     final dateVal = validateTransactionDate(_dateCtrl.text);
     if (!dateVal.isValid) {

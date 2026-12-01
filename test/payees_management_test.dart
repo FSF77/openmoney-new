@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openmoney/models/openmoney_models.dart';
 import 'package:openmoney/services/sync_engine.dart';
 import 'package:openmoney/store/money_store.dart';
+import 'package:openmoney/ui/modals/transaction_modal.dart';
 import 'package:openmoney/ui/views/payees_view.dart';
 import 'package:openmoney/ui/widgets/payee_select_form_field.dart';
 
@@ -526,6 +527,101 @@ void main() {
 
       expect(padariaY < zaraY, isTrue);
       expect(zaraY < amazonY, isTrue);
+    });
+
+    testWidgets('showTransactionCreateModal blocks saving expense without payee', (tester) async {
+      final store = MoneyStore(autoBoot: false);
+      store.db = Database(
+        accounts: [
+          Account(id: 'a1', name: 'Conta', type: 'Corrente', opening: 0),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () => showTransactionCreateModal(
+                  ctx,
+                  store,
+                  initialAccountId: 'a1',
+                  initialTxType: 'expense',
+                ),
+                child: const Text('Abrir'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+
+      // Informa apenas o valor, deixando o Favorecido vazio
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Valor (R\$)'),
+        '50,00',
+      );
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Selecione ou crie um favorecido.'), findsOneWidget);
+      expect(store.db.txs, isEmpty);
+    });
+
+    testWidgets('PayeeSelectFormField inline rename updates catalog, txs, and field value', (tester) async {
+      final store = MoneyStore(autoBoot: false);
+      store.db = Database(
+        accounts: [
+          Account(id: 'a1', name: 'Conta', type: 'Corrente', opening: 0),
+        ],
+        payees: ['Padaria Antiga'],
+        txs: [
+          Transaction(
+            id: 't1',
+            acc: 'a1',
+            date: '2026-11-10',
+            payee: 'Padaria Antiga',
+            cat: 'Alimentação',
+            memo: '',
+            amt: -1200,
+            rec: true,
+          ),
+        ],
+      );
+      String selected = 'Padaria Antiga';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: StatefulBuilder(
+                builder: (ctx, setState) {
+                  return PayeeSelectFormField(
+                    store: store,
+                    currentValue: selected,
+                    onChanged: (v) => setState(() => selected = v),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Editar Favorecido'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'Padaria Central');
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+
+      expect(selected, 'Padaria Central');
+      expect(store.allPayees, ['Padaria Central']);
+      expect(store.db.txs.first.payee, 'Padaria Central');
     });
   });
 }

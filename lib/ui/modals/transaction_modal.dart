@@ -271,6 +271,7 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
   late String _accId;
   late final TextEditingController _dateCtrl;
   late final TextEditingController _payeeCtrl;
+  String? _payeeError;
   late final TextEditingController _memoCtrl;
   late final TextEditingController _amtCtrl;
   final FocusNode _amtFocus = FocusNode();
@@ -565,9 +566,12 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
         ? (_isOrphanCreditTransfer ? absCents : -absCents)
         : (_isExpense ? -absCents : absCents);
     final rawPayee = _payeeCtrl.text.trim();
-    final finalPayee = rawPayee.isEmpty
-        ? (_txType == 'transfer' ? 'Transferência' : 'Sem descrição')
-        : rawPayee;
+    final isXfer = _txType == 'transfer' || _catSelection.startsWith('xfer:');
+    if (!isXfer && rawPayee.isEmpty) {
+      setState(() => _payeeError = 'Selecione ou crie um favorecido.');
+      return;
+    }
+    final finalPayee = rawPayee.isEmpty ? 'Transferência' : rawPayee;
 
     int? peerSignedAmt;
     double? txRate;
@@ -966,8 +970,12 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
             : 'Favorecido / Descrição',
         isOptional: _txType == 'transfer',
         isExpenseFilter: _txType == 'transfer' ? null : _isExpense,
+        errorText: _payeeError,
         onChanged: (val) {
-          setState(() => _payeeCtrl.text = val);
+          setState(() {
+            _payeeCtrl.text = val;
+            _payeeError = null;
+          });
         },
       ),
       const SizedBox(height: 12),
@@ -1430,6 +1438,7 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
   late String _accId;
   late final TextEditingController _dateCtrl;
   late final TextEditingController _payeeCtrl;
+  String? _payeeError;
   late final FocusNode _payeeFocus;
   late final TextEditingController _memoCtrl;
   late final TextEditingController _amtCtrl;
@@ -1767,9 +1776,11 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
     final signedAmt = isXfer ? -absCents : (_isExpense ? -absCents : absCents);
 
     final rawPayee = _payeeCtrl.text.trim();
-    final finalPayee = rawPayee.isEmpty
-        ? (isXfer ? 'Transferência' : 'Sem descrição')
-        : rawPayee;
+    if (!isXfer && rawPayee.isEmpty) {
+      setState(() => _payeeError = 'Selecione ou crie um favorecido.');
+      return;
+    }
+    final finalPayee = rawPayee.isEmpty ? 'Transferência' : rawPayee;
 
     final trimmedMemo = _memoCtrl.text.trim();
     final dateStr = dateVal.isoDate!;
@@ -2216,8 +2227,10 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
                     : 'Favorecido / Descrição',
                 isOptional: _txType == 'transfer',
                 isExpenseFilter: _txType == 'transfer' ? null : _isExpense,
+                errorText: _payeeError,
                 onChanged: (val) {
                   _payeeCtrl.text = val;
+                  _payeeError = null;
                   _onPayeeChanged(val);
                   if (mounted) {
                     setState(() => _suggestions = []);
@@ -2793,6 +2806,7 @@ class _TransactionCopyDialogState extends State<_TransactionCopyDialog> {
   late String _accId;
   late final TextEditingController _dateCtrl;
   late final TextEditingController _payeeCtrl;
+  String? _payeeError;
   late final TextEditingController _memoCtrl;
   late final TextEditingController _amtCtrl;
   final FocusNode _amtFocus = FocusNode();
@@ -3027,9 +3041,11 @@ class _TransactionCopyDialogState extends State<_TransactionCopyDialog> {
     final signedAmt = isXfer ? -absCents : (_isExpense ? -absCents : absCents);
 
     final rawPayee = _payeeCtrl.text.trim();
-    final finalPayee = rawPayee.isEmpty
-        ? (isXfer ? 'Transferência' : 'Sem descrição')
-        : rawPayee;
+    if (!isXfer && rawPayee.isEmpty) {
+      setState(() => _payeeError = 'Selecione ou crie um favorecido.');
+      return;
+    }
+    final finalPayee = rawPayee.isEmpty ? 'Transferência' : rawPayee;
 
     final trimmedMemo = _memoCtrl.text.trim();
     final dateStr = dateVal.isoDate!;
@@ -3368,8 +3384,12 @@ class _TransactionCopyDialogState extends State<_TransactionCopyDialog> {
                 currentValue: _payeeCtrl.text,
                 labelText: 'Favorecido / Descrição',
                 isExpenseFilter: _isExpense,
+                errorText: _payeeError,
                 onChanged: (val) {
-                  setState(() => _payeeCtrl.text = val);
+                  setState(() {
+                    _payeeCtrl.text = val;
+                    _payeeError = null;
+                  });
                 },
               ),
               const SizedBox(height: 12),

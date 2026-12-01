@@ -160,6 +160,7 @@ class _PayeesViewState extends State<PayeesView> {
                     excludePayee: payeeName,
                     registerOnCreate: false,
                     showCategorySubtitle: false,
+                    allowInlineRename: false,
                     onChanged: (val) {
                       setModalState(() {
                         replacement = val;

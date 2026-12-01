@@ -4,6 +4,127 @@ import '../../models/openmoney_models.dart';
 import '../../store/money_store.dart';
 import '../theme/liquid_glass.dart';
 
+/// Diálogo rápido para editar/corrigir o nome de um favorecido diretamente de um formulário.
+Future<String?> showQuickRenamePayeeDialog(
+  BuildContext context,
+  MoneyStore store,
+  String oldName,
+) {
+  return showDialog<String>(
+    context: context,
+    builder: (_) => _QuickRenamePayeeDialog(store: store, oldName: oldName),
+  );
+}
+
+class _QuickRenamePayeeDialog extends StatefulWidget {
+  final MoneyStore store;
+  final String oldName;
+
+  const _QuickRenamePayeeDialog({
+    required this.store,
+    required this.oldName,
+  });
+
+  @override
+  State<_QuickRenamePayeeDialog> createState() =>
+      _QuickRenamePayeeDialogState();
+}
+
+class _QuickRenamePayeeDialogState extends State<_QuickRenamePayeeDialog> {
+  late final TextEditingController _ctrl;
+  String? _errorMsg;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.oldName);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final newClean = stripInstallmentFromPayee(_ctrl.text).trim();
+    final err = widget.store.renamePayee(widget.oldName, newClean);
+    if (err == null) {
+      Navigator.of(context).pop(newClean);
+    } else {
+      setState(() => _errorMsg = err);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = OpenMoneyColors(isDark);
+    final txCount = widget.store.transactionCountForPayee(widget.oldName);
+
+    return AlertDialog(
+      backgroundColor: c.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: c.borderGlass),
+      ),
+      title: Text(
+        'Editar Favorecido',
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: c.textPrimary,
+        ),
+      ),
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (txCount > 0) ...[
+              Text(
+                'Esta alteração atualizará automaticamente $txCount lançamento(s) vinculado(s).',
+                style: TextStyle(fontSize: 12, color: c.textMuted),
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: _ctrl,
+              autofocus: true,
+              style: TextStyle(fontSize: 14, color: c.textPrimary),
+              decoration: InputDecoration(
+                labelText: 'Nome do favorecido',
+                errorText: _errorMsg,
+                filled: true,
+                fillColor: c.bgSecondary,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Cancelar', style: TextStyle(color: c.textMuted)),
+        ),
+        ElevatedButton(
+          onPressed: _submit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: c.accent,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('Salvar'),
+        ),
+      ],
+    );
+  }
+}
+
 /// Seletor pesquisável de Favorecido / Descrição com criação rápida inline.
 class PayeeSelectFormField extends StatelessWidget {
   final MoneyStore store;
@@ -17,6 +138,8 @@ class PayeeSelectFormField extends StatelessWidget {
   final bool registerOnCreate;
   final bool? isExpenseFilter;
   final bool showCategorySubtitle;
+  final String? errorText;
+  final bool allowInlineRename;
 
   const PayeeSelectFormField({
     super.key,
@@ -31,6 +154,8 @@ class PayeeSelectFormField extends StatelessWidget {
     this.registerOnCreate = true,
     this.isExpenseFilter,
     this.showCategorySubtitle = true,
+    this.errorText,
+    this.allowInlineRename = true,
   });
 
   @override
@@ -43,6 +168,7 @@ class PayeeSelectFormField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: labelText,
         labelStyle: const TextStyle(fontSize: 13),
+        errorText: errorText,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         border: const OutlineInputBorder(),
@@ -50,6 +176,33 @@ class PayeeSelectFormField extends StatelessWidget {
         suffixIcon: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (allowInlineRename &&
+                trimmed.isNotEmpty &&
+                !isPredictionPayee(trimmed))
+              Tooltip(
+                message: 'Editar/corrigir favorecido',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () async {
+                    final renamed = await showQuickRenamePayeeDialog(
+                      context,
+                      store,
+                      trimmed,
+                    );
+                    if (renamed != null && renamed.isNotEmpty) {
+                      onChanged(renamed);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.edit_outlined,
+                      size: 15,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
             if (isOptional && trimmed.isNotEmpty)
               InkWell(
                 borderRadius: BorderRadius.circular(12),
@@ -130,6 +283,7 @@ class PayeeSelectFormField extends StatelessWidget {
             registerOnCreate: registerOnCreate,
             isExpenseFilter: isExpenseFilter,
             showCategorySubtitle: showCategorySubtitle,
+            allowInlineRename: allowInlineRename,
           );
 
           if (isMobile) {
@@ -221,6 +375,7 @@ class _PayeeSearchPopup extends StatefulWidget {
   final bool registerOnCreate;
   final bool? isExpenseFilter;
   final bool showCategorySubtitle;
+  final bool allowInlineRename;
 
   const _PayeeSearchPopup({
     required this.store,
@@ -232,6 +387,7 @@ class _PayeeSearchPopup extends StatefulWidget {
     required this.registerOnCreate,
     this.isExpenseFilter,
     required this.showCategorySubtitle,
+    required this.allowInlineRename,
   });
 
   @override
@@ -532,6 +688,36 @@ class _PayeeSearchPopupState extends State<_PayeeSearchPopup> {
                               if (isSelected) ...[
                                 const SizedBox(width: 6),
                                 Icon(Icons.check, size: 14, color: c.accent),
+                              ],
+                              if (widget.allowInlineRename) ...[
+                                const SizedBox(width: 4),
+                                Tooltip(
+                                  message: 'Editar favorecido',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () async {
+                                      final renamed =
+                                          await showQuickRenamePayeeDialog(
+                                        context,
+                                        widget.store,
+                                        payee,
+                                      );
+                                      if (renamed != null &&
+                                          renamed.isNotEmpty &&
+                                          context.mounted) {
+                                        Navigator.of(context).pop(renamed);
+                                      }
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Icon(
+                                        Icons.edit_outlined,
+                                        size: 15,
+                                        color: c.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ],
                             ],
                           ),
