@@ -13,6 +13,7 @@ import '../theme/liquid_glass.dart';
 import '../widgets/csv_export.dart';
 import '../widgets/datagrid_transaction_table.dart';
 import '../widgets/ai_assistant_drawer.dart';
+import '../widgets/reconcile_transaction_helper.dart';
 
 enum ConsolidatedPeriodFilter {
   day,
@@ -1229,8 +1230,11 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                               color: tx.rec ? colors.income : colors.textMuted,
                               size: isMobile ? 18 : 20,
                             ),
-                            onPressed: () =>
-                                widget.store.toggleReconciled(tx.id),
+                            onPressed: () => handleToggleReconciled(
+                              context,
+                              widget.store,
+                              tx,
+                            ),
                           ),
                           Container(
                             width: isMobile ? 22 : 26,

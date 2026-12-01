@@ -10,6 +10,7 @@ import '../modals/investment_modals.dart';
 import '../modals/investment_plan_modals.dart';
 import '../modals/transaction_modal.dart';
 import '../theme/liquid_glass.dart';
+import '../widgets/reconcile_transaction_helper.dart';
 
 class AgendaView extends StatefulWidget {
   final MoneyStore store;
@@ -1529,14 +1530,21 @@ class _AgendaViewState extends State<AgendaView> {
                     : (isIncome ? 'Marcar como Recebida' : 'Marcar como Paga'),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
-              onPressed: () {
-                store.markTransactionRec(entry.tx!.id, !entry.isDone);
+              onPressed: () async {
+                final wasDone = entry.isDone;
+                await handleToggleReconciled(ctx, store, entry.tx!);
+                if (!ctx.mounted) return;
+                final isNowDone = store.db.txs.any(
+                  (t) => t.id == entry.tx!.id && t.rec,
+                );
+                if (isNowDone == wasDone) return;
                 Navigator.of(ctx).pop();
                 setState(() {});
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      entry.isDone
+                      wasDone
                           ? 'Item marcado como pendente.'
                           : '✓ "${entry.title}" marcado como ${isIncome ? "recebido" : "pago"} com sucesso!',
                     ),

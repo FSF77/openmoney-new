@@ -11,14 +11,16 @@
    - `MoneyStore.allPayees` combina de forma deduplicada (case-insensitive) os favorecidos do catálogo explícito com os presentes em transações (`auto != true`, `xfer == null`, não previsão) e recorrências.
 2. **Limpeza de Parcelas no `payee` (Opção 1):**
    - Lançamentos parcelados mantêm `Transaction.payee` limpo (sem sufixo `(X/Y)`), utilizando exclusivamente os campos `pn` e `pt`.
-   - Uma migração idempotente em `MoneyStore.migrate()` limpa o sufixo de parcela de lançamentos existentes e extrai `(pn, pt)` quando ausentes (ex.: importações legadas).
+   - Uma migração idempotente em `MoneyStore.migrate()` limpa o sufixo de parcela de lançamentos existentes e extrai `(pn, pt)` quando ausentes (ex.: importações legadas), protegida contra datas no meio da descrição (ex.: `"PIX 05/11 MARIA"`).
    - A UI exibe o badge visual compacto `X/Y` nas listagens (`datagrid_transaction_table`, `category_drill_down_modal`, `all_transactions_view`, `account_ledger_view`, `global_search_view`) e preserva ` (X/Y)` na geração de PDF.
-3. **Seletor Pesquisável com Criação Rápida (`PayeeSelectFormField`):**
+3. **Seletor Pesquisável com Criação Rápida (`PayeeSelectFormField`) e Cache $O(1)$:**
    - Substitui o campo de texto livre nos modais de criação/edição/cópia de lançamentos, barra rápida do extrato e edição em lote.
-   - Oferece busca acento-insensível ordenada por frequência de uso e criação inline em 1 clique (`+ Adicionar novo favorecido: "<nome>"`) ou `Enter`, preservando o preenchimento automático de categoria/tipo/conta.
+   - `MoneyStore.rebuildIndexes()` pré-computa `allPayees`, nomes normalizados e contagens por tipo (`Despesa` e `Receita`) em $O(1)$.
+   - O seletor filtra por tipo (`payeesForType(isExpense: ...)`), ordena em **A–Z** priorizando favorecidos com `> 5` lançamentos (separados por divisória sutil dos demais `<= 5`), usa `exactPayeeLastCategory` (sem *fuzzy match*) e oferece criação inline em 1 clique (`+ Adicionar novo favorecido: "<nome>"`) ou `Enter`.
 4. **Tela de Gestão (`PayeesView`) e Exclusão Segura:**
    - Lista todos os favorecidos com busca, ordenação (`A–Z` / `Mais usados`), contagem de lançamentos e abertura de lançamentos via `showCategoryDrillDownModal(..., payeeFilter: ...)`.
-   - Permite criar, renomear (atualizando `db.payees`, `db.txs` e `db.recs`) e excluir com confirmação — exigindo a seleção ou criação de um favorecido substituto para migrar os registros sempre que houver lançamentos ou recorrências vinculados.
+   - Diálogos de criação/edição usam `StatefulWidget` dedicado (`_PayeeNameDialog`) para gerenciar o ciclo de vida do `TextEditingController`.
+   - Excluir com confirmação exige substituto para migrar os registros sempre que houver lançamentos ou recorrências vinculados — alterando **apenas `payee`** (sem modificar categoria) e ocultando o subtítulo de categoria (`showCategorySubtitle: false`) no seletor desse modal.
 
 ## Consequências
 

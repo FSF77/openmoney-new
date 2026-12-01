@@ -7,6 +7,7 @@ import '../../store/money_store.dart';
 import '../modals/transaction_modal.dart';
 import '../theme/liquid_glass.dart';
 import '../widgets/ai_assistant_drawer.dart';
+import '../widgets/reconcile_transaction_helper.dart';
 
 class DashboardOverviewView extends StatelessWidget {
   final MoneyStore store;
@@ -1199,7 +1200,7 @@ class DashboardOverviewView extends StatelessWidget {
                       icon: Icon(Icons.check_circle_outline,
                           size: 18, color: colors.income),
                       onPressed: () {
-                        store.toggleReconciled(item.tx.id);
+                        handleToggleReconciled(context, store, item.tx);
                       },
                     ),
                   ],
@@ -1410,7 +1411,7 @@ class DashboardOverviewView extends StatelessWidget {
                       icon: Icon(Icons.check_circle_outline,
                           size: 18, color: colors.income),
                       onPressed: () {
-                        store.toggleReconciled(item.tx.id);
+                        handleToggleReconciled(context, store, item.tx);
                       },
                     ),
                   ],

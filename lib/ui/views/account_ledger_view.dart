@@ -20,6 +20,7 @@ import '../widgets/date_input_formatter.dart';
 import '../widgets/mini_calculator_dialog.dart';
 import '../widgets/payee_select_form_field.dart';
 import '../widgets/ai_assistant_drawer.dart';
+import '../widgets/reconcile_transaction_helper.dart';
 
 class AccountLedgerView extends StatefulWidget {
   final MoneyStore store;
@@ -2420,8 +2421,11 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                                               : colors.textMuted,
                                           size: isMobile ? 19 : 20,
                                         ),
-                                        onPressed: () =>
-                                            widget.store.toggleReconciled(tx.id),
+                                        onPressed: () => handleToggleReconciled(
+                                          context,
+                                          widget.store,
+                                          tx,
+                                        ),
                                       ),
                                       Container(
                                         width: isMobile ? 22 : 26,

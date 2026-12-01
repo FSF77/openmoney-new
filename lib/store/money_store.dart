@@ -4845,6 +4845,65 @@ class MoneyStore extends ChangeNotifier {
     );
   }
 
+  void reconcileTransactionWithDate(
+    String txId, {
+    String? newDate,
+    String? newIk,
+  }) {
+    final idx = db.txs.indexWhere((t) => t.id == txId);
+    if (idx == -1) return;
+    final tx = db.txs[idx];
+    final oldDate = tx.date;
+    final oldIk = tx.ik;
+
+    tx.rec = true;
+    if (newDate != null && newDate.isNotEmpty) {
+      tx.date = newDate;
+    }
+    if (newIk != null && newIk.isNotEmpty) {
+      tx.ik = newIk;
+    }
+
+    final xfer = tx.xfer;
+    if (xfer != null) {
+      for (int i = 0; i < db.txs.length; i++) {
+        if (i == idx) continue;
+        if (db.txs[i].xfer == xfer) {
+          db.txs[i].rec = true;
+          if (newDate != null && newDate.isNotEmpty) {
+            db.txs[i].date = newDate;
+            final peerAcc = accById(db.txs[i].acc);
+            if (peerAcc != null &&
+                peerAcc.type == kCardType &&
+                peerAcc.card != null &&
+                (db.txs[i].ik == null || db.txs[i].ik!.isEmpty)) {
+              db.txs[i].ik = invKeyFor(peerAcc.card!, newDate);
+            }
+          }
+        }
+      }
+    }
+
+    if (newDate != null || newIk != null) {
+      syncCards();
+    }
+    markIndexesDirty();
+    save();
+
+    final accCur = accById(tx.acc)?.effectiveCurrency ?? baseCurrency;
+    final dateNote = (newDate != null && newDate != oldDate)
+        ? ' (data alterada de ${fmtDate(oldDate)} para ${fmtDate(newDate)}${newIk != null && newIk != oldIk ? ", fatura ${fmtMonth(newIk)}" : ""})'
+        : '';
+    AuditLogManager.instance.logAsync(
+      dbPath: dbPath,
+      action: AuditAction.update,
+      entity: AuditEntity.transaction,
+      id: txId,
+      summary:
+          'Conciliação marcada$dateNote: "${tx.payee}" (${formatCurrency(tx.amt, accCur)})',
+    );
+  }
+
   void quickAddTransaction({
     required String payee,
     required int amtCents,

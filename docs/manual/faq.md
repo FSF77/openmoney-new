@@ -224,8 +224,9 @@ Tags são etiquetas transversais (ex.: `#Viagem`, `#Reembolso`, `#Trabalho`) que
 
 ### Como funciona o catálogo de Favorecidos?
 O campo **Favorecido / Descrição** é um seletor pesquisável onde você pode buscar estabelecimentos existentes ou criar um novo em 1 clique diretamente do formulário ([Guia de Favorecidos](guia-favorecidos.md) e [ADR 041](../adr/041-catalogo-e-seletor-de-favorecidos.md)):
+- **Filtro e ordenação inteligentes:** ao lançar uma **Despesa** (ou **Receita**), o seletor exibe apenas favorecidos compatíveis com aquele tipo, ordenados de **A–Z** com os que têm mais de 5 lançamentos primeiro.
 - **Tela Favorecidos:** exibe todos os favorecidos, a quantidade de lançamentos vinculados e permite abrir os lançamentos, renomear ou excluir.
-- **Exclusão segura:** se houver lançamentos vinculados, o app solicita um favorecido substituto para mover os registros antes de concluir a exclusão.
+- **Exclusão segura:** se houver lançamentos vinculados, o app solicita um favorecido substituto para mover os registros antes de concluir a exclusão (apenas o nome do favorecido é alterado; a categoria nunca muda).
 - **Parcelas:** lançamentos parcelados exibem o favorecido limpo com um selo compacto `1/3`, `2/3`, etc., usando os campos estruturados `pn`/`pt`.
 
 ### O que são Previsões Orçamentárias e como funciona o botão "Ajustar"?

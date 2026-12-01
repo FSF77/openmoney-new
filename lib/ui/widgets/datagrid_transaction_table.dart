@@ -5,6 +5,7 @@ import '../../services/category_icon_registry.dart';
 import '../../store/money_store.dart';
 import '../modals/transaction_modal.dart';
 import '../theme/liquid_glass.dart';
+import 'reconcile_transaction_helper.dart';
 
 class DatagridTransactionTable extends StatefulWidget {
   final List<Transaction> transactions;
@@ -225,8 +226,11 @@ class _DatagridTransactionTableState extends State<DatagridTransactionTable> {
                                       : colors.textMuted,
                                   size: 17,
                                 ),
-                                onPressed: () =>
-                                    widget.store.toggleReconciled(tx.id),
+                                onPressed: () => handleToggleReconciled(
+                                  context,
+                                  widget.store,
+                                  tx,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),

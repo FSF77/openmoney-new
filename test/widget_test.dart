@@ -25,6 +25,7 @@ import 'package:openmoney/ui/modals/batch_edit_transactions_modal.dart';
 import 'package:openmoney/ui/modals/csv_qif_modal.dart';
 import 'package:openmoney/ui/modals/transaction_modal.dart';
 import 'package:openmoney/ui/widgets/category_select_form_field.dart';
+import 'package:openmoney/ui/widgets/reconcile_transaction_helper.dart';
 
 void main() {
   group('OpenMoney JSON v6 Schema & Business Rules Parity Tests', () {
@@ -2732,5 +2733,154 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
           catRectAll.top >= amtRectAll.bottom - 1.0,
       isTrue,
     );
+  });
+
+  testWidgets('49. Reconciling a pending transaction with date != today prompts for date and card invoice choice', (tester) async {
+    final store = MoneyStore(autoBoot: false);
+    final today = todayISO();
+    final pastDate = addDaysDate(today, -5);
+    final futureDate = addDaysDate(today, 5);
+
+    store.saveAccount(
+      name: 'Poupança',
+      type: 'Poupança',
+      openingCents: 0,
+      closeDay: 1,
+      dueDay: 10,
+      payAccId: 'a1',
+    );
+    final savings = store.db.accounts.firstWhere((a) => a.name == 'Poupança');
+
+    store.saveAccount(
+      name: 'Cartão Teste',
+      type: kCardType,
+      openingCents: 0,
+      closeDay: 10,
+      dueDay: 20,
+      payAccId: 'a1',
+    );
+    final card = store.db.accounts.firstWhere((a) => a.type == kCardType);
+
+    // 1. Lançamento futuro em conta corrente -> pergunta data; escolhendo "Usar Hoje", muda data e concilia
+    store.addTransaction(
+      accId: 'a1',
+      date: futureDate,
+      payee: 'Conta Luz',
+      catSelection: 'Geral',
+      memo: '',
+      signedAmt: -12000,
+    );
+    final txChecking = store.db.txs.firstWhere((t) => t.payee == 'Conta Luz');
+    expect(txChecking.rec, isFalse);
+
+    // 2. Transferência pendente em data passada -> escolhendo "Usar Hoje", atualiza ambas as pernas
+    store.addTransaction(
+      accId: 'a1',
+      date: pastDate,
+      payee: 'Transferência Reserva',
+      catSelection: 'xfer:${savings.id}',
+      memo: '',
+      signedAmt: -50000,
+    );
+    final txXfer = store.db.txs.firstWhere((t) => t.payee == 'Transferência Reserva' && t.acc == 'a1');
+    final txXferPeer = store.db.txs.firstWhere((t) => t.payee == 'Transferência Reserva' && t.acc == savings.id);
+    txXfer.rec = false;
+    txXferPeer.rec = false;
+
+    // 3. Compra no cartão com fatura diferente da data de hoje -> pergunta data E pergunta fatura
+    final cardOtherDate = addMonthsDate(today, 2);
+    final originalIk = invKeyFor(card.card!, cardOtherDate);
+    final todayIk = invKeyFor(card.card!, today);
+    expect(todayIk != originalIk, isTrue);
+    store.addTransaction(
+      accId: card.id,
+      date: cardOtherDate,
+      payee: 'Compra Cartão Futura',
+      catSelection: 'Geral',
+      memo: '',
+      signedAmt: -20000,
+      customIk: originalIk,
+    );
+    final txCard = store.db.txs.firstWhere((t) => t.payee == 'Compra Cartão Futura');
+    expect(txCard.rec, isFalse);
+
+    // 4. Lançamento já conciliado -> alterna direto sem diálogo
+    store.addTransaction(
+      accId: 'a1',
+      date: pastDate,
+      payee: 'Já Conciliado',
+      catSelection: 'Geral',
+      memo: '',
+      signedAmt: -1000,
+    );
+    final txDone = store.db.txs.firstWhere((t) => t.payee == 'Já Conciliado');
+    expect(txDone.rec, isTrue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => Column(
+              children: [
+                ElevatedButton(
+                  onPressed: () => handleToggleReconciled(ctx, store, txChecking),
+                  child: const Text('RecChecking'),
+                ),
+                ElevatedButton(
+                  onPressed: () => handleToggleReconciled(ctx, store, txXfer),
+                  child: const Text('RecXfer'),
+                ),
+                ElevatedButton(
+                  onPressed: () => handleToggleReconciled(ctx, store, txCard),
+                  child: const Text('RecCard'),
+                ),
+                ElevatedButton(
+                  onPressed: () => handleToggleReconciled(ctx, store, txDone),
+                  child: const Text('RecDone'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Caso 1: Checking -> Usar Hoje
+    await tester.tap(find.text('RecChecking'));
+    await tester.pumpAndSettle();
+    expect(find.text('Conciliar Lançamento'), findsOneWidget);
+    await tester.tap(find.text('Usar Hoje (${fmtDate(today)})'));
+    await tester.pumpAndSettle();
+    expect(txChecking.rec, isTrue);
+    expect(txChecking.date, today);
+
+    // Caso 2: Transferência -> Usar Hoje (atualiza as duas pontas)
+    await tester.tap(find.text('RecXfer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Usar Hoje (${fmtDate(today)})'));
+    await tester.pumpAndSettle();
+    expect(txXfer.rec, isTrue);
+    expect(txXfer.date, today);
+    expect(txXferPeer.rec, isTrue);
+    expect(txXferPeer.date, today);
+
+    // Caso 3: Cartão -> Usar Hoje -> pergunta fatura -> escolhe manter fatura original
+    await tester.tap(find.text('RecCard'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Usar Hoje (${fmtDate(today)})'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fatura do Cartão'), findsOneWidget);
+    await tester.tap(find.text('Manter ${fmtMonth(originalIk)}'));
+    await tester.pumpAndSettle();
+    expect(txCard.rec, isTrue);
+    expect(txCard.date, today);
+    expect(txCard.ik, originalIk);
+
+    // Caso 4: Já conciliado -> desmarca direto sem diálogo
+    await tester.tap(find.text('RecDone'));
+    await tester.pumpAndSettle();
+    expect(find.text('Conciliar Lançamento'), findsNothing);
+    expect(txDone.rec, isFalse);
   });
 }

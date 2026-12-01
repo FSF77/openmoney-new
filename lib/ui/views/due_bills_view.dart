@@ -9,6 +9,7 @@ import '../modals/account_multi_select_filter.dart';
 import '../modals/investment_modals.dart';
 import '../widgets/ai_assistant_drawer.dart';
 import '../widgets/csv_export.dart';
+import '../widgets/reconcile_transaction_helper.dart';
 
 class DueBillsView extends StatefulWidget {
   final MoneyStore store;
@@ -366,7 +367,8 @@ class _DueBillsViewState extends State<DueBillsView> {
                     color: badgeColor,
                     size: isMobile ? 20 : 22,
                   ),
-                  onPressed: () => store.toggleReconciled(item.tx.id),
+                  onPressed: () =>
+                      handleToggleReconciled(context, store, item.tx),
                 ),
                 SizedBox(width: isMobile ? 8 : 6),
                 Expanded(
