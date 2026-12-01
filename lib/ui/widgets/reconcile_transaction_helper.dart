@@ -23,7 +23,6 @@ Future<void> handleToggleReconciled(
   final colors = OpenMoneyColors(isDark);
   final acc = store.accById(tx.acc);
   final cur = acc?.effectiveCurrency ?? store.baseCurrency;
-  final isPast = tx.date.compareTo(today) < 0;
 
   final choice = await showDialog<String>(
     context: context,
@@ -51,7 +50,7 @@ Future<void> handleToggleReconciled(
           ),
           const SizedBox(height: 8),
           Text(
-            'Este lançamento está na data ${fmtDate(tx.date)} (${isPast ? "anterior" : "posterior"} a hoje, ${fmtDate(today)}). Em qual data deseja conciliar?',
+            'Este lançamento está na data ${fmtDate(tx.date)}. Em qual data deseja conciliar?',
             style: TextStyle(
               fontSize: 13,
               color: colors.textSecondary,

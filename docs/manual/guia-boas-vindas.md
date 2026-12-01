@@ -99,6 +99,9 @@ Ao selecionar **`⇄ Transferência`**, escolha a **Conta de Destino**. Isso mov
 
 ### O que é "conciliado" (✔)?
 É marcar que o lançamento já foi efetivado/compensado no extrato bancário. Lançamentos conciliados compõem o **Saldo Atual (Real)** e ficam protegidos contra alterações ou exclusões em série.
+- **Escolha de data ao conciliar:** Em qualquer tela do app (**Dashboard**, **Contas a Pagar & Receber**, **Agenda**, **Extrato** ou **Lançamentos**, em lista ou tabela), ao conciliar um lançamento pendente cuja data seja **anterior ou posterior a hoje**, o app pergunta se deseja **Manter a data original** ou **Usar Hoje** (alterando a data para hoje e conciliando; em transferências, as duas contas são atualizadas juntas).
+- **Cartão de crédito:** Se mudar a data para hoje resultar em outra fatura (`ik`), o app também pergunta se deseja **manter a fatura original** ou **mudar para a fatura da data de hoje**.
+- Lançamentos já com a data de hoje, desmarcações e pagamentos automáticos de fatura (`FATURA AUTO`) continuam sendo alternados em 1 clique sem interrupção.
 
 ---
 
