@@ -282,8 +282,7 @@ class AnalyticsEngine {
     final prevExpense = f.isAllTime ? 0 : sumRange(exp, prevFrom, prevTo);
 
     // ---------- Patrimônio Líquido Consolidado Atual ----------
-    final nwAccounts =
-        accounts.where((a) => a.isActive && accFilterOk(a.id)).toList();
+    final nwAccounts = accounts.where((a) => accFilterOk(a.id)).toList();
     int cashNetWorth = 0;
     int investmentsNetWorth = 0;
     if (f.accountIds.isEmpty) {
@@ -311,22 +310,55 @@ class AnalyticsEngine {
       opening += store.convertToBase(a.opening, a.effectiveCurrency);
     }
     final nwIds = nwAccounts.map((a) => a.id).toSet();
+
+    bool isNonWealthInvestTx(Transaction t) {
+      if (t.investOpId != null && isTransferTransaction(t)) return true;
+      final acc = store.accById(t.acc);
+      if (acc != null &&
+          acc.type == 'Investimento' &&
+          !isTransferTransaction(t) &&
+          !store.isCategoryIncludedInReports(t.cat)) {
+        return true;
+      }
+      return false;
+    }
+
     final flowByMonth = <String, int>{};
+    int nonWealthInvestSum = 0;
     for (final t in store.db.txs) {
       if (!nwIds.contains(t.acc)) continue;
       if (isPredictionPayee(t.payee)) continue;
-      if (t.investOpId != null && isTransferTransaction(t)) continue;
       if (t.date.length < 7) continue;
       final v = conv(t, t.amt);
+      if (isNonWealthInvestTx(t)) {
+        if (t.rec) nonWealthInvestSum += v;
+        continue;
+      }
       final ym = t.date.substring(0, 7);
       flowByMonth[ym] = (flowByMonth[ym] ?? 0) + v;
     }
+
+    final investAdjustment = investmentsNetWorth + nonWealthInvestSum;
+    String? firstInvestYM;
+    for (final op in store.db.investOps) {
+      if (!accFilterOk(op.accountId)) continue;
+      if (op.date.length < 7) continue;
+      final ym = op.date.substring(0, 7);
+      if (firstInvestYM == null || ym.compareTo(firstInvestYM) < 0) {
+        firstInvestYM = ym;
+      }
+    }
+
     final sortedMonths = flowByMonth.keys.toList()..sort();
     int nwAt(String ym) {
       int s = opening;
       for (final k in sortedMonths) {
         if (k.compareTo(ym) > 0) break;
         s += flowByMonth[k]!;
+      }
+      if (investAdjustment != 0 &&
+          (firstInvestYM == null || ym.compareTo(firstInvestYM) >= 0)) {
+        s += investAdjustment;
       }
       return s;
     }

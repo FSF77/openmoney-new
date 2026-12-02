@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openmoney/models/investment_models.dart';
 import 'package:openmoney/store/money_store.dart';
+import 'package:openmoney/ui/theme/liquid_glass.dart';
+import 'package:openmoney/ui/views/charts/investment_chart_widgets.dart';
 import 'package:openmoney/ui/views/charts_dashboard_view.dart';
 
 void main() {
@@ -180,6 +182,57 @@ void main() {
 
     await pump(t, store, const Size(390, 844));
     expect(find.text('Carteira investida'), findsOneWidget);
+    expect(tester(t), isNull);
+  });
+
+  testWidgets('Proventos mensais exibe todos os 12 meses na legenda', (t) async {
+    t.view.physicalSize = const Size(1200, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+
+    final months = <DividendMonthPoint>[
+      for (int m = 1; m <= 12; m++)
+        (
+          ym: '2026-${m.toString().padLeft(2, '0')}',
+          dividendCents: m * 1000,
+          jcpCents: 500,
+          fiiYieldCents: 300,
+        ),
+    ];
+
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 720,
+          child: InvestmentDividendsBarChart(
+            months: months,
+            currency: 'BRL',
+            avgMonthlyExpenseCents: 500000,
+            colors: OpenMoneyColors(false),
+          ),
+        ),
+      ),
+    ));
+    await t.pumpAndSettle();
+
+    const expectedLabels = [
+      'jan',
+      'fev',
+      'mar',
+      'abr',
+      'mai',
+      'jun',
+      'jul',
+      'ago',
+      'set',
+      'out',
+      'nov',
+      'dez',
+    ];
+    for (final lbl in expectedLabels) {
+      expect(find.text(lbl), findsOneWidget,
+          reason: 'Mês $lbl deveria aparecer na legenda de Proventos mensais');
+    }
     expect(tester(t), isNull);
   });
 }

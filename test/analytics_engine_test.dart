@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openmoney/models/openmoney_models.dart';
 import 'package:openmoney/services/analytics_engine.dart';
 import 'package:openmoney/services/cash_flow_engine.dart';
 import 'package:openmoney/store/money_store.dart';
@@ -167,6 +168,129 @@ void main() {
     test('addMonths atravessa virada de ano', () {
       expect(AnalyticsEngine.addMonths('2026-01', -1), '2025-12');
       expect(AnalyticsEngine.addMonths('2026-11', 3), '2027-02');
+    });
+
+    test('migração para módulo de investimentos em nov/26 mantém evolução patrimonial contínua', () {
+      final st = MoneyStore(autoBoot: false);
+      st.saveAccount(
+        name: 'CC',
+        type: 'Corrente',
+        openingCents: 1000000, // R$ 10.000
+        closeDay: 0,
+        dueDay: 0,
+        payAccId: '',
+      );
+      st.saveAccount(
+        name: 'Corretora',
+        type: 'Investimento',
+        openingCents: 19000000, // R$ 190.000 acumulados até out/26
+        closeDay: 0,
+        dueDay: 0,
+        payAccId: '',
+      );
+      final broker = st.db.accounts.firstWhere((a) => a.name == 'Corretora');
+
+      // Categoria de ajuste fora de relatórios (usada ao migrar saldo antigo da conta para ativos)
+      st.saveCategory(
+        name: 'Ajuste Migração',
+        type: 'Despesa',
+        includeInReports: false,
+      );
+
+      // Em nov/26: ajuste manual de -R$ 190.000 na conta Investimento (conciliado)
+      st.addTransaction(
+        accId: broker.id,
+        date: '2026-11-10',
+        payee: 'Migração para carteira de ativos',
+        catSelection: 'Ajuste Migração',
+        memo: '',
+        signedAmt: -19000000,
+      );
+      st.db.txs.last.rec = true;
+
+      // E cadastro do ativo de R$ 190.000 no módulo de investimentos em nov/26
+      final cdb = InvestAsset(
+        ticker: 'CDB-MIG',
+        name: 'CDB Migração',
+        assetClass: InvestAssetClass.fixedIncome,
+        accountId: broker.id,
+        currentPriceCents: 19000000,
+        manualPrice: true,
+      );
+      st.addOrUpdateInvestAsset(cdb);
+      st.addInvestOperation(
+        InvestOperation(
+          assetId: cdb.id,
+          accountId: broker.id,
+          type: InvestOpType.initialPosition,
+          date: '2026-11-10',
+          quantity: 1,
+          unitPriceCents: 19000000,
+        ),
+        affectAccountCash: false,
+      );
+
+      final s = AnalyticsEngine.compute(
+        st,
+        f(from: '2026-10', to: '2026-12'),
+        now: DateTime(2026, 12, 2),
+      );
+
+      expect(s.monthly.length, 3);
+      // Out/26, Nov/26 e Dez/26 devem manter ~R$ 200.000 sem queda para quase zero em Nov/26
+      expect(s.monthly[0].ym, '2026-10');
+      expect(s.monthly[0].netWorth, 20000000);
+      expect(s.monthly[1].ym, '2026-11');
+      expect(s.monthly[1].netWorth, 20000000);
+      expect(s.monthly[2].ym, '2026-12');
+      expect(s.monthly[2].netWorth, 20000000);
+    });
+
+    test('transferência envolvendo conta inativada em nov/26 mantém patrimônio contínuo', () {
+      final st = MoneyStore(autoBoot: false);
+      st.saveAccount(
+        name: 'Conta Antiga',
+        type: 'Corrente',
+        openingCents: 10000000, // R$ 100.000
+        closeDay: 0,
+        dueDay: 0,
+        payAccId: '',
+      );
+      st.saveAccount(
+        name: 'Conta Nova',
+        type: 'Corrente',
+        openingCents: 0,
+        closeDay: 0,
+        dueDay: 0,
+        payAccId: '',
+      );
+      final oldAcc = st.db.accounts[0];
+      final newAcc = st.db.accounts[1];
+
+      // Transferência de todo o saldo da conta antiga para a nova em nov/26 e inativação da conta antiga
+      st.addTransaction(
+        accId: oldAcc.id,
+        date: '2026-11-15',
+        payee: 'Transferência encerramento',
+        catSelection: 'xfer:${newAcc.id}',
+        memo: '',
+        signedAmt: -10000000,
+      );
+      for (final tx in st.db.txs) {
+        tx.rec = true;
+      }
+      st.toggleAccountInactive(oldAcc.id);
+
+      final s = AnalyticsEngine.compute(
+        st,
+        f(from: '2026-10', to: '2026-12'),
+        now: DateTime(2026, 12, 2),
+      );
+
+      expect(s.monthly.length, 3);
+      expect(s.monthly[0].netWorth, 10000000);
+      expect(s.monthly[1].netWorth, 10000000);
+      expect(s.monthly[2].netWorth, 10000000);
     });
   });
 }

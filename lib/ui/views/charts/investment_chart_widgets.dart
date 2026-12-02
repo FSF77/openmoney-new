@@ -89,7 +89,6 @@ class InvestmentDividendsBarChart extends StatelessWidget {
     const jcpColor = Color(0xFF0EA5E9);
     const fiiColor = Color(0xFF6366F1);
     final divColor = colors.income;
-    final step = months.length > 8 ? 2 : 1;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,83 +124,114 @@ class InvestmentDividendsBarChart extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         SizedBox(
-          height: 185,
-          child: BarChart(
-            BarChartData(
-              maxY: maxY,
-              minY: 0,
-              gridData: FlGridData(
-                show: true,
-                drawVerticalLine: false,
-                getDrawingHorizontalLine: (_) => FlLine(
-                  color: colors.borderGlass.withValues(alpha: 0.4),
-                  strokeWidth: 0.7,
-                ),
-              ),
-              borderData: FlBorderData(show: false),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false)),
-                rightTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false)),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 44,
-                    getTitlesWidget: (v, _) => Text(
-                      _invCompact((v * 100).round()),
-                      style: TextStyle(fontSize: 10, color: colors.textMuted),
-                    ),
-                  ),
-                ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 22,
-                    getTitlesWidget: (v, _) {
-                      final idx = v.round();
-                      if (idx < 0 || idx >= months.length || idx % step != 0) {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          _invMonthShort(months[idx].ym),
-                          style:
-                              TextStyle(fontSize: 10, color: colors.textMuted),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              barTouchData: BarTouchData(
-                touchTooltipData: BarTouchTooltipData(
-                  getTooltipColor: (_) => colors.surfaceCard,
-                  getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                    final m = months[group.x];
-                    final sum =
-                        m.dividendCents + m.jcpCents + m.fiiYieldCents;
-                    return BarTooltipItem(
-                      '${fmtMonth(m.ym)}\n'
-                      'Total: ${formatCurrency(sum, currency)}\n'
-                      'Div: ${formatCurrency(m.dividendCents, currency)} · '
-                      'JCP: ${formatCurrency(m.jcpCents, currency)} · '
-                      'FII: ${formatCurrency(m.fiiYieldCents, currency)}',
-                      TextStyle(
-                        color: colors.textPrimary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+          height: months.length > 12 ? 200 : 185,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isScrollable =
+                  months.length > 14 || (months.length * 32.0 > constraints.maxWidth);
+              final totalWidth = isScrollable
+                  ? math.max(constraints.maxWidth, months.length * 36.0)
+                  : constraints.maxWidth;
+
+              Widget chart = SizedBox(
+                width: totalWidth,
+                child: BarChart(
+                  BarChartData(
+                    maxY: maxY,
+                    minY: 0,
+                    gridData: FlGridData(
+                      show: true,
+                      drawVerticalLine: false,
+                      getDrawingHorizontalLine: (_) => FlLine(
+                        color: colors.borderGlass.withValues(alpha: 0.4),
+                        strokeWidth: 0.7,
                       ),
-                    );
-                  },
+                    ),
+                    borderData: FlBorderData(show: false),
+                    titlesData: FlTitlesData(
+                      topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      leftTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 44,
+                          getTitlesWidget: (v, _) => Text(
+                            _invCompact((v * 100).round()),
+                            style:
+                                TextStyle(fontSize: 10, color: colors.textMuted),
+                          ),
+                        ),
+                      ),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: months.length > 12 ? 30 : 22,
+                          interval: 1,
+                          getTitlesWidget: (v, _) {
+                            final idx = v.round();
+                            if (idx < 0 ||
+                                idx >= months.length ||
+                                (v - idx).abs() > 0.01) {
+                              return const SizedBox.shrink();
+                            }
+                            final ym = months[idx].ym;
+                            final label = months.length > 12
+                                ? '${_invMonthShort(ym)}\n${ym.substring(2, 4)}'
+                                : _invMonthShort(ym);
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                label,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    fontSize: 10, color: colors.textMuted),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    barTouchData: BarTouchData(
+                      touchTooltipData: BarTouchTooltipData(
+                        getTooltipColor: (_) => colors.surfaceCard,
+                        getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                          final m = months[group.x];
+                          final sum =
+                              m.dividendCents + m.jcpCents + m.fiiYieldCents;
+                          return BarTooltipItem(
+                            '${fmtMonth(m.ym)}\n'
+                            'Total: ${formatCurrency(sum, currency)}\n'
+                            'Div: ${formatCurrency(m.dividendCents, currency)} · '
+                            'JCP: ${formatCurrency(m.jcpCents, currency)} · '
+                            'FII: ${formatCurrency(m.fiiYieldCents, currency)}',
+                            TextStyle(
+                              color: colors.textPrimary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    barGroups: [
+                      for (int i = 0; i < months.length; i++)
+                        _buildDividendRod(
+                            i, months[i], divColor, jcpColor, fiiColor),
+                    ],
+                  ),
                 ),
-              ),
-              barGroups: [
-                for (int i = 0; i < months.length; i++)
-                  _buildDividendRod(i, months[i], divColor, jcpColor, fiiColor),
-              ],
-            ),
+              );
+
+              if (isScrollable) {
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: chart,
+                );
+              }
+              return chart;
+            },
           ),
         ),
         const SizedBox(height: 8),
