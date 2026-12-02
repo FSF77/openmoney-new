@@ -1,29 +1,29 @@
 {
-  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.1",
-  "web": {
-    "version": "2026.12.1",
-    "build": 206,
-    "releaseDate": "01/12/2026"
-  },
-  "build": 206,
-  "notes": "Ajustes busca proventos, Melhorias na tela de inclusão, com Favorecidos em caixa de seleção e busca, nova tela dedicada para visualizar e editar em lote os favorecidos, e melhorias ao conciliar lançamentos em datas diferentes da data atual >> Anteriores: Programe seus aportes recorrentes, eliminando alguns bugs de tela e visualização de faturas fechadas e abertas, categorias com ícones, pesquisa e opção de ocultar no fluxo, Novo módulo de Carteira de Investimentos (Ações, FIIs, Renda Fixa, Tesouro Direto e Criptomoedas), novos gráficos de investimentos, novo modelo para versionamento, novo menu Agenda com calendário rápido para visualizar suas despesas e receitas, servidor MCP para disponibilizar os dados para sua IA preferida, Dashboard com gráficos e indicadores, calculadora dinâmica no campo valor, importar extrato OFX para conciliação, backup automático, lançamentos por tags, acompanhamentos das previsões, limite de gasto com alerta, contas em outras moedas, versão web em https://openmoney.app.br",
-  "releaseDate": "01/12/2026",
-  "windows": {
-    "build": 202,
-    "version": "2026.12.1",
-    "sizeMb": 14,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.1.zip",
-    "sha256": "19998dff09d29cd2d01d42a8970cd38db93b946a2f5142e8747be553641bbda2",
-    "releaseDate": "01/12/2026"
-  },
-  "macos": {
-    "version": "2026.12.1",
-    "build": 206,
-    "releaseDate": "01/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.1.zip",
-    "sha256": "516d10c0d23160cb80bb68675b5f94605c41e0d09ac2212861b173b11fa0e280",
-    "sizeMb": 13
-  },
-  "title": "OpenMoney Flutter v2026.12.1"
+    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
+    "version":  "2026.12.1",
+    "web":  {
+                "version":  "2026.12.1",
+                "build":  206,
+                "releaseDate":  "01/12/2026"
+            },
+    "build":  206,
+    "notes":  "Ajustes busca proventos, Melhorias na tela de inclusão, com Favorecidos em caixa de seleção e busca, nova tela dedicada para visualizar e editar em lote os favorecidos, e melhorias ao conciliar lançamentos em datas diferentes da data atual \u003e\u003e Anteriores: Programe seus aportes recorrentes, eliminando alguns bugs de tela e visualização de faturas fechadas e abertas, categorias com ícones, pesquisa e opção de ocultar no fluxo, Novo módulo de Carteira de Investimentos (Ações, FIIs, Renda Fixa, Tesouro Direto e Criptomoedas), novos gráficos de investimentos, novo modelo para versionamento, novo menu Agenda com calendário rápido para visualizar suas despesas e receitas, servidor MCP para disponibilizar os dados para sua IA preferida, Dashboard com gráficos e indicadores, calculadora dinâmica no campo valor, importar extrato OFX para conciliação, backup automático, lançamentos por tags, acompanhamentos das previsões, limite de gasto com alerta, contas em outras moedas, versão web em https://openmoney.app.br",
+    "releaseDate":  "01/12/2026",
+    "windows":  {
+                    "build":  206,
+                    "version":  "2026.12.1",
+                    "sizeMb":  14,
+                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.1.zip",
+                    "sha256":  "f7b29b0394e7a5b63a213ecf34d22601fdfdeb8d427925522d6fc67edf8fad26",
+                    "releaseDate":  "01/12/2026"
+                },
+    "macos":  {
+                  "version":  "2026.12.1",
+                  "build":  206,
+                  "releaseDate":  "01/12/2026",
+                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.1.zip",
+                  "sha256":  "516d10c0d23160cb80bb68675b5f94605c41e0d09ac2212861b173b11fa0e280",
+                  "sizeMb":  13
+              },
+    "title":  "OpenMoney Flutter v2026.12.1"
 }
