@@ -4898,6 +4898,16 @@ export async function onRequest(context) {
       .filter((s) => s.length > 0)
       .slice(0, 30);
     const dividends = {};
+    const unwrapB3Json = (val) => {
+      if (typeof val === "string") {
+        try {
+          return JSON.parse(val);
+        } catch (_) {
+          return null;
+        }
+      }
+      return val;
+    };
     const parseBrToIso = (raw) => {
       const s = String(raw || "").trim();
       const parts = s.split("/");
@@ -4930,7 +4940,7 @@ export async function onRequest(context) {
             { headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" } }
           );
           if (!r.ok) return;
-          const json = await r.json();
+          const json = unwrapB3Json(await r.json());
           const list = Array.isArray(json?.cashDividends) ? json.cashDividends : [];
           const events = [];
           for (const item of list) {
@@ -4966,7 +4976,7 @@ export async function onRequest(context) {
             { headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" } }
           );
           if (!r.ok) return;
-          const json = await r.json();
+          const json = unwrapB3Json(await r.json());
           const company = Array.isArray(json) ? json[0] : json;
           const list = Array.isArray(company?.cashDividends) ? company.cashDividends : [];
           const events = [];

@@ -802,6 +802,14 @@ class InvestmentQuoteService {
     return '$y-$m-$d';
   }
 
+  static dynamic _decodeB3Json(String body) {
+    dynamic decoded = jsonDecode(body);
+    if (decoded is String && decoded.trim().isNotEmpty) {
+      decoded = jsonDecode(decoded);
+    }
+    return decoded;
+  }
+
   /// Faz parse do JSON público de proventos de FIIs da B3 (`GetListedSupplementFunds`).
   static List<FiiDividendEvent> parseB3FiiDividendsJson(
     String ticker,
@@ -809,7 +817,7 @@ class InvestmentQuoteService {
   ) {
     if (body == null || body.isEmpty) return const [];
     try {
-      final decoded = jsonDecode(body);
+      final decoded = _decodeB3Json(body);
       if (decoded is! Map) return const [];
       final list = decoded['cashDividends'];
       if (list is! List) return const [];
@@ -871,7 +879,7 @@ class InvestmentQuoteService {
   ) {
     if (body == null || body.isEmpty) return const [];
     try {
-      final decoded = jsonDecode(body);
+      final decoded = _decodeB3Json(body);
       final Map? company = decoded is List && decoded.isNotEmpty && decoded.first is Map
           ? decoded.first as Map
           : (decoded is Map ? decoded : null);

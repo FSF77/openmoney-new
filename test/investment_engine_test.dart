@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openmoney/models/openmoney_models.dart';
 import 'package:openmoney/services/analytics_engine.dart';
@@ -852,6 +854,16 @@ void main() {
       expect(events.single.lastDatePriorIso, '2026-11-13');
       expect(events.single.ratePerQuota, closeTo(0.81, 1e-6));
 
+      // Também aceita JSON duplamente encodado (string JSON retornada pela API B3)
+      final doubleEncodedEvents =
+          InvestmentQuoteService.parseB3FiiDividendsJson(
+        'BTLG11',
+        jsonEncode(sampleJson),
+      );
+      expect(doubleEncodedEvents.length, 1);
+      expect(doubleEncodedEvents.single.paymentDateIso, '2026-11-25');
+      expect(doubleEncodedEvents.single.ratePerQuota, closeTo(0.81, 1e-6));
+
       final store = MoneyStore(autoBoot: false);
       store.db = Database(
         accounts: [
@@ -921,6 +933,9 @@ void main() {
         },
       );
       expect(res1.scheduledCount, 1);
+      expect(res1.queriedAssetsCount, 1);
+      expect(res1.assetsWithB3DataCount, 1);
+      expect(res1.noQtyOnComDateCount, 0);
       expect(store.investDividendCategory, 'Investimentos (+) › Dividendos');
       final divOp = store.db.investOps
           .firstWhere((o) => o.type == InvestOpType.fiiYield);
@@ -947,6 +962,26 @@ void main() {
       );
       expect(res2.scheduledCount, 0);
       expect(res2.skippedCount, 1);
+
+      // Evento cuja Data-Com é anterior à posição inicial contabiliza em noQtyOnComDateCount
+      final resBeforeCom = await store.syncAndScheduleFiiDividends(
+        preloadedEvents: {
+          'btlg': [
+            FiiDividendEvent(
+              ticker: 'BTLG11',
+              paymentDateIso: futurePayIso,
+              lastDatePriorIso: '2026-10-31',
+              ratePerQuota: 0.78,
+              label: 'RENDIMENTO',
+              relatedTo: 'Setembro-2026/2026',
+              isinCode: 'BRBTLGCTF000',
+            ),
+          ],
+        },
+      );
+      expect(resBeforeCom.scheduledCount, 0);
+      expect(resBeforeCom.assetsWithB3DataCount, 1);
+      expect(resBeforeCom.noQtyOnComDateCount, 1);
     });
 
     test('parseB3StockDividendsJson filtra ISIN da ação e agenda Dividendo + JCP (15% IR) na mesma data', () async {
@@ -996,6 +1031,15 @@ void main() {
       expect(parsedPetr4.length, 2); // Apenas BRPETRACNPR6 (PN), ignora ACNOR (ON)
       expect(parsedPetr4.where((e) => e.isDividend).length, 1);
       expect(parsedPetr4.where((e) => e.isJcp).length, 1);
+
+      final parsedPetr4Double =
+          InvestmentQuoteService.parseB3StockDividendsJson(
+        'PETR4',
+        jsonEncode(sampleStockJson),
+      );
+      expect(parsedPetr4Double.length, 2);
+      expect(parsedPetr4Double.where((e) => e.isDividend).length, 1);
+      expect(parsedPetr4Double.where((e) => e.isJcp).length, 1);
 
       final store = MoneyStore(autoBoot: false);
       store.db = Database(

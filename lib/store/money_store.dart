@@ -9032,7 +9032,14 @@ class MoneyStore extends ChangeNotifier {
   /// Consulta proventos anunciados na B3 para FIIs e Ações ativos (Dividendos, JCP e Rendimentos),
   /// calcula `cotas na Data-Com × valor/cota` (aplicando 15% IR na fonte para JCP)
   /// e agenda os proventos ainda não registrados na categoria configurada.
-  Future<({int scheduledCount, int skippedCount, List<String> details})>
+  Future<({
+    int scheduledCount,
+    int skippedCount,
+    int queriedAssetsCount,
+    int assetsWithB3DataCount,
+    int noQtyOnComDateCount,
+    List<String> details,
+  })>
       syncAndScheduleFiiDividends({
     String? dividendCategory,
     int lookbackDays = 15,
@@ -9051,7 +9058,14 @@ class MoneyStore extends ChangeNotifier {
                     a.currency.toUpperCase() == 'BRL')))
         .toList();
     if (eligibleAssets.isEmpty) {
-      return (scheduledCount: 0, skippedCount: 0, details: const <String>[]);
+      return (
+        scheduledCount: 0,
+        skippedCount: 0,
+        queriedAssetsCount: 0,
+        assetsWithB3DataCount: 0,
+        noQtyOnComDateCount: 0,
+        details: const <String>[],
+      );
     }
 
     final eventsByAsset = preloadedEvents ??
@@ -9063,10 +9077,13 @@ class MoneyStore extends ChangeNotifier {
 
     int scheduled = 0;
     int skipped = 0;
+    int assetsWithB3Data = 0;
+    int noQtyOnComDate = 0;
     final details = <String>[];
 
     for (final asset in eligibleAssets) {
       final events = eventsByAsset[asset.id] ?? const <FiiDividendEvent>[];
+      if (events.isNotEmpty) assetsWithB3Data++;
       for (final ev in events) {
         if (ev.paymentDateIso.compareTo(minPayIso) < 0) continue;
 
@@ -9075,7 +9092,10 @@ class MoneyStore extends ChangeNotifier {
           ops: db.investOps,
           asOfDateIso: ev.lastDatePriorIso,
         );
-        if (qtyByAcc.isEmpty) continue;
+        if (qtyByAcc.isEmpty) {
+          noQtyOnComDate++;
+          continue;
+        }
 
         final InvestOpType opType;
         if (ev.isAmortization) {
@@ -9143,6 +9163,9 @@ class MoneyStore extends ChangeNotifier {
     return (
       scheduledCount: scheduled,
       skippedCount: skipped,
+      queriedAssetsCount: eligibleAssets.length,
+      assetsWithB3DataCount: assetsWithB3Data,
+      noQtyOnComDateCount: noQtyOnComDate,
       details: details,
     );
   }

@@ -2105,7 +2105,15 @@ Future<void> showFiiDividendScheduleModal(
   final totalEligible = fiiCount + stockCount;
   var selectedCat = store.investDividendCategory;
   var loading = false;
-  ({int scheduledCount, int skippedCount, List<String> details})? result;
+  ({
+    int scheduledCount,
+    int skippedCount,
+    int queriedAssetsCount,
+    int assetsWithB3DataCount,
+    int noQtyOnComDateCount,
+    List<String> details,
+  })? result;
+  String? errorMsg;
 
   await showDialog<void>(
     context: context,
@@ -2179,6 +2187,30 @@ Future<void> showFiiDividendScheduleModal(
                                 : colors.textPrimary,
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        Text(
+                          result!.assetsWithB3DataCount == 0 &&
+                                  result!.queriedAssetsCount > 0
+                              ? 'API B3: 0/${result!.queriedAssetsCount} ativo(s) responderam (verifique conexão ou indisponibilidade temporária da B3).'
+                              : 'API B3: ${result!.assetsWithB3DataCount}/${result!.queriedAssetsCount} ativo(s) responderam com histórico.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: result!.assetsWithB3DataCount == 0 &&
+                                    result!.queriedAssetsCount > 0
+                                ? colors.expense
+                                : colors.textSecondary,
+                          ),
+                        ),
+                        if (result!.noQtyOnComDateCount > 0) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            '${result!.noQtyOnComDateCount} evento(s) recente(s) ignorado(s) por posição zerada na Data-Com (verifique a data da Posição Inicial/Compra).',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: colors.textMuted,
+                            ),
+                          ),
+                        ],
                         if (result!.details.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           for (final d in result!.details.take(8))
@@ -2191,6 +2223,21 @@ Future<void> showFiiDividendScheduleModal(
                             ),
                         ],
                       ],
+                    ),
+                  ),
+                ],
+                if (errorMsg != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: colors.expense.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: colors.expense.withValues(alpha: 0.3)),
+                    ),
+                    child: Text(
+                      errorMsg!,
+                      style: TextStyle(fontSize: 12, color: colors.expense),
                     ),
                   ),
                 ],
@@ -2207,7 +2254,10 @@ Future<void> showFiiDividendScheduleModal(
             onPressed: (loading || totalEligible == 0)
                 ? null
                 : () async {
-                    setDlgState(() => loading = true);
+                    setDlgState(() {
+                      loading = true;
+                      errorMsg = null;
+                    });
                     try {
                       final res = await store.syncAndScheduleFiiDividends(
                         dividendCategory: selectedCat,
@@ -2218,9 +2268,12 @@ Future<void> showFiiDividendScheduleModal(
                           loading = false;
                         });
                       }
-                    } catch (_) {
+                    } catch (e) {
                       if (ctx.mounted) {
-                        setDlgState(() => loading = false);
+                        setDlgState(() {
+                          errorMsg = 'Erro ao consultar a B3: $e';
+                          loading = false;
+                        });
                       }
                     }
                   },
