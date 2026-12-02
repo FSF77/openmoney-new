@@ -798,7 +798,15 @@ OpenMoneyFlutter/
 │   │   ├── investment_models.dart   # Ativos, operações, planos de aporte e indicadores de mercado
 │   │   └── agenda_models.dart       # Modelos e totalizadores da Agenda Financeira
 │   ├── store/
-│   │   └── money_store.dart         # MoneyStore (estado global híbrido Local/Cloud, índices O(1), regras contábeis)
+│   │   ├── money_store.dart         # MoneyStore (estado global híbrido Local/Cloud, índices O(1), boot/save)
+│   │   ├── money_store_accounts.dart       # Consultas, saldos, contas, cartões e faturas
+│   │   ├── money_store_cloud_backup.dart   # Cloud Sync v2, troca Local ↔ Cloud e backups ZIP
+│   │   ├── money_store_investments.dart    # Carteira de investimentos e planos de aporte mensal
+│   │   ├── money_store_planning.dart       # Orçamento, previsões inteligentes e contas a pagar/receber
+│   │   ├── money_store_preferences.dart    # Persistência de config.json, tema, IA, privacidade e UI
+│   │   ├── money_store_reports_io.dart     # Relatório mensal, importadores/exportadores e busca global
+│   │   ├── money_store_taxonomy.dart       # Categorias, tags, edição em massa e catálogo de favorecidos
+│   │   └── money_store_transactions.dart   # Ações de lançamentos, transferências, parcelas e recorrências
 │   ├── services/
 │   │   ├── sync_engine.dart         # Motor Sync v2 granular por registro, outbox offline, WebSocket e Anti-Wipe
 │   │   ├── cloud_sync_service.dart  # Cliente REST Cloudflare (Auth 2FA, snapshots Gzip, backups na nuvem, logs D1)

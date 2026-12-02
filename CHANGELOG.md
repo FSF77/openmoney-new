@@ -12,7 +12,7 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - *(Nenhum item pendente)*
 
 ### Alterado
-- *(Nenhum item pendente)*
+- Modularização do `lib/store/money_store.dart` (9.416 linhas) em 9 arquivos `part` + `extension` organizados por domínio (`accounts`, `cloud_backup`, `investments`, `planning`, `preferences`, `reports_io`, `taxonomy`, `transactions`), mantendo um único `ChangeNotifier` e 100% de compatibilidade com a API pública existente.
 
 ### Corrigido
 - *(Nenhum item pendente)*
