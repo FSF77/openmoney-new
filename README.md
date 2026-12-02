@@ -852,6 +852,8 @@ OpenMoneyFlutter/
 
 ## 📚 Documentação Oficial do Ecossistema (`docs/`)
 
+- [📋 Histórico de Versões (CHANGELOG.md)](CHANGELOG.md)
+
 ### Arquitetura e Dados (`docs/architecture/`)
 - [Compilado de Engenharia, Regras de Negócio e Funcionalidades](docs/architecture/compilado-do-sistema.md)
 - [Diagrama Completo da Arquitetura OpenMoney Flutter](docs/architecture/diagrama-arquitetura-flutter.md)

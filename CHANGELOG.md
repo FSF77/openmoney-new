@@ -1,0 +1,55 @@
+# Changelog
+
+Todas as alterações relevantes do **OpenMoney** (novas funcionalidades, melhorias de UI/UX, ajustes de regras e correções de bugs) são documentadas neste arquivo.
+
+O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento oficial segue **CalVer (`YYYY.M.D+BUILD`)** conforme o [ADR 038](docs/adr/038-calver-date-versioning-and-release-automation.md).
+
+---
+
+## [Não Publicado]
+
+### Adicionado
+- *(Nenhum item pendente)*
+
+### Alterado
+- *(Nenhum item pendente)*
+
+### Corrigido
+- *(Nenhum item pendente)*
+
+---
+
+## [2026.12.2] — 02/12/2026 (Build 207)
+
+### Alterado
+- Ajustes pontuais de estabilidade e refinamentos gerais na aplicação Desktop, Web e Mobile.
+
+### Documentação
+- Revisão integral e limpeza de referências legadas da antiga stack Swift em `README.md`, `docs/architecture/` e `docs/manual/`.
+- Resolução de numeração duplicada (`ADR 030` $\rightarrow$ [ADR 042](docs/adr/042-batch-edit-categories-quick-actions-transfer-autofill-and-logo-picker.md)), padronização do slug do [ADR 041](docs/adr/041-payees-catalog-and-searchable-selector.md) e conversão de todos os links absolutos para caminhos relativos compatíveis com o GitHub.
+- Adoção oficial do `CHANGELOG.md` e formalização das boas práticas de documentação, testes e commits no [`AGENTS.md`](AGENTS.md).
+
+---
+
+## [2026.12.1] — 01/12/2026 (Build 206)
+
+### Adicionado
+- **Catálogo de Favorecidos e Seletor Pesquisável** ([ADR 041](docs/adr/041-payees-catalog-and-searchable-selector.md)): tela dedicada de gerenciamento de favorecidos, limpeza automática de números de parcela nas sugestões e sincronização em `Database.payees` / Sync v2.
+- **Ícones Vetoriais e Cores Semânticas nas Categorias** ([ADR 040](docs/adr/040-category-icons-and-visual-taxonomy.md)): personalização visual com herança automática para subcategorias.
+
+### Alterado
+- Refinamentos de ergonomia e responsividade mobile em Lançamentos Gerais, Previsões, Contas a Pagar/Receber, Relatórios e Investimentos.
+
+---
+
+## [2026.11.29] — 29/11/2026 (Build 198)
+
+### Adicionado
+- Evoluções na **Carteira de Investimentos** ([ADR 039](docs/adr/039-investment-portfolio-management.md)), incluindo planos de aporte mensal (`investPlans`), indicadores macroeconômicos (`CDI`/`Selic`/`IPCA` via BCB) e retenção automática de IR em resgates de Renda Fixa.
+
+---
+
+## [2.5.0] — 19/11/2026
+
+### Alterado
+- **Unificação na Stack Única Flutter** ([ADR 029](docs/adr/029-swift-deprecation-and-flutter-single-stack-unification.md)): descontinuação e congelamento da antiga stack Swift (`OpenMoneySwift`) após atingimento de 100% de paridade funcional, consolidando código-fonte, documentação (`docs/`) e releases exclusivamente em `FSF77/openmoney-new`.
