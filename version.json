@@ -1,29 +1,29 @@
 {
-  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.2",
-  "web": {
-    "version": "2026.12.2",
-    "build": 207,
-    "releaseDate": "02/12/2026"
-  },
-  "build": 207,
-  "notes": "Pequenos ajustes",
-  "releaseDate": "02/12/2026",
-  "windows": {
-    "build": 206,
-    "version": "2026.12.1",
-    "sizeMb": 14,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.1.zip",
-    "sha256": "f7b29b0394e7a5b63a213ecf34d22601fdfdeb8d427925522d6fc67edf8fad26",
-    "releaseDate": "01/12/2026"
-  },
-  "macos": {
-    "version": "2026.12.2",
-    "build": 207,
-    "releaseDate": "02/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.2.zip",
-    "sha256": "196cf47d4551d9cf185d85cfd7da7559deadaa6e540fe58107eb6b57a97edfe4",
-    "sizeMb": 13
-  },
-  "title": "OpenMoney Flutter v2026.12.2"
+    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
+    "version":  "2026.12.2",
+    "web":  {
+                "version":  "2026.12.2",
+                "build":  207,
+                "releaseDate":  "02/12/2026"
+            },
+    "build":  207,
+    "notes":  "Pequenos ajustes",
+    "releaseDate":  "02/12/2026",
+    "windows":  {
+                    "build":  207,
+                    "version":  "2026.12.2",
+                    "sizeMb":  14,
+                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.2.zip",
+                    "sha256":  "77ddd5ac90bd5e142b94888c7ba5353dacb2a88576834da68f0704ba7a98fb2e",
+                    "releaseDate":  "02/12/2026"
+                },
+    "macos":  {
+                  "version":  "2026.12.2",
+                  "build":  207,
+                  "releaseDate":  "02/12/2026",
+                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.2.zip",
+                  "sha256":  "196cf47d4551d9cf185d85cfd7da7559deadaa6e540fe58107eb6b57a97edfe4",
+                  "sizeMb":  13
+              },
+    "title":  "OpenMoney Flutter v2026.12.2"
 }
