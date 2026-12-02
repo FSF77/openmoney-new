@@ -1,6 +1,6 @@
 # Diagrama Completo da Aplicação OpenMoney Flutter — Arquitetura, Modelos, Fluxos e Regras de Negócio
 
-> **Stack Documentada:** **OpenMoneyFlutter** ([`/Users/fabiano/Developer/OpenMoneyFlutter`](file:///Users/fabiano/Developer/OpenMoneyFlutter)) — Flutter/Dart (macOS, Windows, Web PWA e Mobile)  
+> **Stack Documentada:** **OpenMoneyFlutter** ([`/Users/fabiano/Developer/OpenMoneyFlutter`](../../README.md)) — Flutter/Dart (macOS, Windows, Web PWA e Mobile)  
 > **Schema da Base:** `v: 7` (Canônico Oficial — OpenMoney Flutter)  
 > **Escopo:** Visão integral de bootstrap, UI responsiva, gerenciamento de estado (`MoneyStore`), motor de sincronização em tempo real (`SyncEngine` — Sync v2), blindagem Anti-Wipe, modelo de dados e todas as regras de negócio contábeis, cambiais e de importação.
 
@@ -23,7 +23,7 @@
 
 ## 1. Arquitetura Macro em Camadas
 
-A aplicação inicia em [`main.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/main.dart), captura eventuais parâmetros de atalhos na URL (`ShortcutUrlService`), resolve versão/build (`OpenMoneyVersion.init()`) e executa `MoneyStore.boot()` **sincronamente antes do primeiro frame**, garantindo que a UI nunca renderize uma tela vazia indevidamente.
+A aplicação inicia em [`main.dart`](../../lib/main.dart), captura eventuais parâmetros de atalhos na URL (`ShortcutUrlService`), resolve versão/build (`OpenMoneyVersion.init()`) e executa `MoneyStore.boot()` **sincronamente antes do primeiro frame**, garantindo que a UI nunca renderize uma tela vazia indevidamente.
 
 ```mermaid
 flowchart TD
@@ -104,13 +104,13 @@ flowchart TD
 
 ### Regras Estruturais da Camada de Apresentação e Bootstrap
 
-- **Responsividade e Breakpoints ([`app_shell.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/app_shell.dart)):**
+- **Responsividade e Breakpoints ([`app_shell.dart`](../../lib/ui/app_shell.dart)):**
   - `width >= 860`: layout Desktop/Tablet com barra lateral fixa (`285px` no modo `expanded`, `64px` no modo `miniRail`, ou oculta via `isSidebarVisible == false` exibindo botão flutuante `Menu`) e `_buildDesktopTopBar` com breadcrumbs, busca `Cmd/Ctrl + K` e pílula de zoom.
   - `width < 860`: layout Mobile com `AppBar` e `Drawer` lateral.
   - `width < 760` no primeiro frame: força navegação inicial para `NavModule.dashboard` (cockpit responsivo), respeitando também `store.startupView == 'dashboard'`.
 - **Escala de Texto e Acessibilidade (`main.dart` e `money_store.dart`):**
-  - `fontScale` separa preferências independentes para Desktop (`fontScaleDesktop`) e Mobile (`fontScaleMobile`), aplicadas globalmente via `MediaQuery.textScaler: TextScaler.linear(store.fontScale)` em [`main.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/main.dart#L134-L138).
-- **Design System ([`liquid_glass.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/theme/liquid_glass.dart)):**
+  - `fontScale` separa preferências independentes para Desktop (`fontScaleDesktop`) e Mobile (`fontScaleMobile`), aplicadas globalmente via `MediaQuery.textScaler: TextScaler.linear(store.fontScale)` em [`main.dart`](../../lib/main.dart#L134-L138).
+- **Design System ([`liquid_glass.dart`](../../lib/ui/theme/liquid_glass.dart)):**
   - **6 paletas de destaque (`accentPalettes`):** `sky` (Azul Oceano), `emerald` (Esmeralda Financeiro), `indigo` (Índigo Violeta), `orange` (Sunset Laranja), `cyan` (Ciano Futurista), `slate` (Titanium Slate).
   - **Estilos de superfície:** `Liquid Glass` (transparências com alfa e borda `borderGlass`) vs. `Flat Clean` (`isFlatClean: true`), ambos com suporte a temas Claro e Escuro e propagação uniforme para `ColorScheme.fromSeed`, `OutlinedButton`, `FilledButton`, `SegmentedButton` e `ChipTheme` sem resíduos de cor padrão do Material 3.
 - **Proteção contra tela zerada no boot (`app_shell.dart` linhas 156–168):**
@@ -120,7 +120,7 @@ flowchart TD
 
 ## 2. Diagrama de Classes e Modelo de Dados (Schema v: 7)
 
-Todos os valores monetários são modelados estritamente em **centavos inteiros (`int`)** na menor unidade da moeda da conta, eliminando desvios de ponto flutuante IEEE-754. As definições residem em [`openmoney_models.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/models/openmoney_models.dart) e [`prediction_models.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/models/prediction_models.dart).
+Todos os valores monetários são modelados estritamente em **centavos inteiros (`int`)** na menor unidade da moeda da conta, eliminando desvios de ponto flutuante IEEE-754. As definições residem em [`openmoney_models.dart`](../../lib/models/openmoney_models.dart) e [`prediction_models.dart`](../../lib/models/prediction_models.dart).
 
 ```mermaid
 classDiagram
@@ -378,7 +378,7 @@ classDiagram
 
 ## 3. Ciclo de Boot, Modos de Operação e Blindagem Anti-Wipe em 3 Camadas
 
-O processo de inicialização em [`MoneyStore.boot()`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L953-L1162) e a persistência multiplataforma em [`platform_io_native.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/platform_io_native.dart) / [`platform_io_web.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/platform_io_web.dart) garantem recuperação segura após atualizações e proteção contra perda acidental de dados.
+O processo de inicialização em [`MoneyStore.boot()`](../../lib/store/money_store.dart#L953-L1162) e a persistência multiplataforma em [`platform_io_native.dart`](../../lib/services/platform_io_native.dart) / [`platform_io_web.dart`](../../lib/services/platform_io_web.dart) garantem recuperação segura após atualizações e proteção contra perda acidental de dados.
 
 ```mermaid
 flowchart TD
@@ -432,7 +432,7 @@ flowchart LR
   L1 --> L2 --> L3
 ```
 
-- **Isolamento do Cache Cloud e Escrita Atômica ([`platform_io_native.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/platform_io_native.dart#L60-L179)):**
+- **Isolamento do Cache Cloud e Escrita Atômica ([`platform_io_native.dart`](../../lib/services/platform_io_native.dart#L60-L179)):**
   - No Desktop e Mobile, chaves grandes (`openmoney_web_cache_*` e `openmoney_web_guest_db`) são redirecionadas automaticamente para arquivos dedicados em `<AppSupportDir>/cloud_cache/<key>.json` (sem o limite de 2 MB do `localStorage`), mantendo apenas metadados leves (`seq`, `outbox`) em `sync_kv_store.json`.
   - Toda gravação em `sync_kv_store.json` e `cloud_cache/` usa `_atomicWriteStringSync`: grava em `<target>.tmp.<pid>` com `flush: true` e aplica `renameSync(target.path)`.
 
@@ -440,7 +440,7 @@ flowchart LR
 
 ## 4. Motor de Sincronização Granular em Tempo Real (`SyncEngine` — Sync v2)
 
-O [`SyncEngine`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/sync_engine.dart) rastreia 10 coleções determinísticas (`accounts/<id>`, `cats/<id>`, `txs/<id>`, `recs/<id>`, `budgets/<cat>`, `comments/<period>`, `tags/<tag>`, `meta/predMode`, `meta/accountOrder`, `prefs/userPrefs`), mantendo um `_baseline` local e uma fila persistente `_outbox` para operar tanto offline quanto em tempo real via WebSocket + HTTP.
+O [`SyncEngine`](../../lib/services/sync_engine.dart) rastreia 10 coleções determinísticas (`accounts/<id>`, `cats/<id>`, `txs/<id>`, `recs/<id>`, `budgets/<cat>`, `comments/<period>`, `tags/<tag>`, `meta/predMode`, `meta/accountOrder`, `prefs/userPrefs`), mantendo um `_baseline` local e uma fila persistente `_outbox` para operar tanto offline quanto em tempo real via WebSocket + HTTP.
 
 ```mermaid
 sequenceDiagram
@@ -536,7 +536,7 @@ stateDiagram-v2
 
 ## 5. Regras de Negócio: Cartão de Crédito, Competência `ik` e Quitação (`syncCards`)
 
-O modelo de faturas adotado no **Schema `v: 7`** garante que a chave de competência `ik` (`YYYY-MM`) corresponda sempre ao **mês de vencimento** da fatura (mesmo quando a fatura fecha no final do mês anterior). As funções puras residem em [`openmoney_models.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/models/openmoney_models.dart#L1653-L1715) e a consolidação em [`MoneyStore.syncCards()`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L2827-L3005).
+O modelo de faturas adotado no **Schema `v: 7`** garante que a chave de competência `ik` (`YYYY-MM`) corresponda sempre ao **mês de vencimento** da fatura (mesmo quando a fatura fecha no final do mês anterior). As funções puras residem em [`openmoney_models.dart`](../../lib/models/openmoney_models.dart#L1653-L1715) e a consolidação em [`MoneyStore.syncCards()`](../../lib/store/money_store.dart#L2827-L3005).
 
 ```mermaid
 flowchart TD
@@ -597,7 +597,7 @@ flowchart TD
 
 ## 6. Regras de Negócio: Recorrências (`syncRecs`), Parcelamentos e Escopo (`ScopeChoice`)
 
-O motor de recorrências ([`syncRecs()`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L2695-L2825)) materializa ocorrências futuras de `RecurrenceRule` até um horizonte adaptativo por frequência, enquanto [`addTransaction()`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L3878-L4075), [`updateTransaction()`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L4175-L4434) e [`deleteTransaction()`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L4436-L4500) governam parcelamentos, transferências recorrentes e edição/exclusão em série.
+O motor de recorrências ([`syncRecs()`](../../lib/store/money_store.dart#L2695-L2825)) materializa ocorrências futuras de `RecurrenceRule` até um horizonte adaptativo por frequência, enquanto [`addTransaction()`](../../lib/store/money_store.dart#L3878-L4075), [`updateTransaction()`](../../lib/store/money_store.dart#L4175-L4434) e [`deleteTransaction()`](../../lib/store/money_store.dart#L4436-L4500) governam parcelamentos, transferências recorrentes e edição/exclusão em série.
 
 ```mermaid
 flowchart TD
@@ -644,11 +644,11 @@ flowchart TD
 - **Copiar Lançamento como Novo (`_TransactionCopyDialog`):**
   - Bloqueado para lançamentos automáticos de fatura (`auto == true`).
   - Remove sufixos de parcela `(x/y)` do favorecido, mantém categoria/transferência, tags, nota e valor, e inicializa a data com `todayISO()` sem modificar o registro original.
-- **Edição em Massa ([`batchUpdateTransactions()`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L5981-L6102)):**
+- **Edição em Massa ([`batchUpdateTransactions()`](../../lib/store/money_store.dart#L5981-L6102)):**
   - Ignora obrigatoriamente lançamentos `auto == true`.
   - Em transferências (`xfer != null || peer != null`), protege e bloqueia alteração em lote de **Categoria**, **Conta** e **Valor** para preservar o vínculo contábil espelhado.
   - Suporta atualização seletiva por checkbox de `Favorecido`, `Categoria`, `Tags` (`add`, `replace`, `remove`), `Nota`, `Valor` (`keepOriginal`, `expense`, `income`), `Data`, `Conta` e `Conciliação`, recalculando `ik` para cartões quando conta/data mudarem e registrando `AuditAction.batchEdit`.
-- **Exclusão em Lote ([`batchDeleteTransactionsByIds()`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L6104-L6157) e [`executeBatchDelete()`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L4564-L4631)):**
+- **Exclusão em Lote ([`batchDeleteTransactionsByIds()`](../../lib/store/money_store.dart#L6104-L6157) e [`executeBatchDelete()`](../../lib/store/money_store.dart#L4564-L4631)):**
   - Ignora `auto == true`; expande automaticamente a remoção para contrapartes `xfer` vinculadas (opcional no utilitário por período).
   - Cria obrigatoriamente backup preventivo (`createSafetyBackup` / `createAutomaticPreDeleteBackup`) no Desktop/Mobile antes de excluir e grava evento `AuditAction.batchDelete`.
 
@@ -656,7 +656,7 @@ flowchart TD
 
 ## 7. Regras de Negócio: Previsões Orçamentárias e Limite de Gastos
 
-O sistema combina dois mecanismos proativos de planejamento: o **Abatimento Inteligente de Previsões** ([`adjustPredictions()`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L4642-L4850) + [`PredictionsManagementView`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/predictions_management_view.dart)) e a **Verificação Ativa de Limite de Gastos** ([`checkBudgetExceeded()`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L3778-L3874)).
+O sistema combina dois mecanismos proativos de planejamento: o **Abatimento Inteligente de Previsões** ([`adjustPredictions()`](../../lib/store/money_store.dart#L4642-L4850) + [`PredictionsManagementView`](../../lib/ui/views/predictions_management_view.dart)) e a **Verificação Ativa de Limite de Gastos** ([`checkBudgetExceeded()`](../../lib/store/money_store.dart#L3778-L3874)).
 
 ```mermaid
 flowchart TD
@@ -707,7 +707,7 @@ flowchart TD
 
 ## 8. Regras de Negócio: Multi-Moeda, Câmbio Histórico e Motores Analíticos
 
-### Invariante Canônico de Câmbio e Resolução Histórica ([`CurrencyRateService`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/currency_rate_service.dart) + [`MoneyStore`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart#L238-L469))
+### Invariante Canônico de Câmbio e Resolução Histórica ([`CurrencyRateService`](../../lib/services/currency_rate_service.dart) + [`MoneyStore`](../../lib/store/money_store.dart#L238-L469))
 
 - **Invariante universal (`Transaction.rate`):** armazena sempre a razão **`1 unidade da moeda da conta -> BRL`**, mesmo quando `db.baseCurrency` for diferente de `BRL` (ex.: `USD` ou `EUR`). A conversão para `baseCurrency` usa a razão cruzada `(txRateToBrl / rateToBrl(baseCurrency))` em `convertToBase()`.
 - **Atualização diária automática (`checkAndRefreshRatesDaily()`):** executada no boot e na troca de `baseCurrency` apenas quando existir pelo menos uma conta ativa em moeda diferente de `baseCurrency` e respeitando o intervalo mínimo de 24h/virada do dia civil e cotações marcadas como `manual: true`.
@@ -810,46 +810,46 @@ flowchart LR
 
 | Enum `NavModule` / Rota | Componente | Arquivo | Responsabilidade Principal |
 | :--- | :--- | :--- | :--- |
-| `NavModule.dashboard` | `DashboardOverviewView` | [`dashboard_overview_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/dashboard_overview_view.dart) | Grid configurável (1–3 colunas), reordenação de cards, privacidade isolada por card, Patrimônio, Contas, Investimentos, A Pagar/Receber, Faturas, Gastos por Categoria e Ações Rápidas. |
-| `NavModule.account` | `AccountLedgerView` | [`account_ledger_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/account_ledger_view.dart) | Extrato da conta ou fatura de cartão, barra rápida inline configurável, autocompletar de favorecidos, seletor `MonthYearQuickPicker`, alternância Lista Diária vs. Datagrid, exportação PDF A4. |
-| `NavModule.transactions` | `AllTransactionsView` | [`all_transactions_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/all_transactions_view.dart) | Visão consolidada multi-conta com filtro Dia/Mês/Ano, modo Data da Compra vs. Fatura, filtros combináveis (Conta, Categoria, Tag, Tipo, Conciliação, Busca), seleção múltipla e edição/exclusão em lote. |
-| `NavModule.cashFlow` | `CashFlowView` | [`cash_flow_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/cash_flow_view.dart) | Matriz de Fluxo de Caixa (Diário a Anual), filtro por contas e Negócio (`PF`/`PJ`), comentários por período, drill-down por célula e exportação CSV. |
-| `NavModule.reports` | `ReportsView` | [`reports_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/reports_view.dart) | Relatórios mensais e anuais por categoria, filtros por conta/negócio/status/`#tag`, subtotais históricos `≈` em moeda base, drill-down e PDF A4 em 1 página. |
-| `NavModule.budget` | `BudgetView` | [`budget_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/budget_view.dart) | Configuração de tetos mensais (`db.budgets`) por categoria/subcategoria e acompanhamento visual de consumo. |
-| `NavModule.predictions` | `PredictionsManagementView` | [`predictions_management_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/predictions_management_view.dart) | Cockpit dedicado de Previsões Orçamentárias: KPIs, progresso, drill-down de gastos que consumiram o teto, botão Ajustar e Restaurar Base. |
-| `NavModule.categories` | `CategoriesView` | [`categories_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/categories_view.dart) | Árvore de categorias em 2 níveis (` › `), bloqueio com propagação para filhas, flag `includeInReports` e substituição assistida na exclusão. |
-| `NavModule.tags` | `TagsView` | [`tags_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/tags_view.dart) | Catálogo global de `#tags` (`db.tags`), contagem de uso, criação, renomeação em massa e exclusão. |
-| `NavModule.dueBills` | `DueBillsView` | [`due_bills_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/due_bills_view.dart) | Vencimentos a pagar e receber dentro de `reminderDaysAhead`, com classificação (`ATRASADO`, `Vence Hoje`, `Vence em X dias`), conciliação em lote e exportação CSV. |
-| `NavModule.installments` | `InstallmentsView` | [`installments_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/installments_view.dart) | Painel de despesas parceladas em aberto (`pn/pt`, `plan != null`), saldo restante e progresso por plano. |
-| `NavModule.search` | `GlobalSearchView` | [`global_search_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/global_search_view.dart) | Busca textual global diacrítico-insensível em favorecido, categoria, memo, tag e valor, com navegação direta para a conta/mês do registro. |
-| `NavModule.settings` | `SettingsView` | [`settings_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/settings_view.dart) | Central de Ajustes: tela inicial, widgets e filtros do dashboard, ordenação, densidade, estilo Glass/Flat, 6 paletas, zoom, Moedas & Cotações (*Corrigir Passados*) e chave Gemini BYOK. |
-| *(Gate Web)* | `AuthView` | [`auth_view.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/views/auth_view.dart) | Autenticação Web PWA: login, criação de conta, recuperação de senha com código de 6 dígitos e acesso opcional ao modo local no navegador. |
+| `NavModule.dashboard` | `DashboardOverviewView` | [`dashboard_overview_view.dart`](../../lib/ui/views/dashboard_overview_view.dart) | Grid configurável (1–3 colunas), reordenação de cards, privacidade isolada por card, Patrimônio, Contas, Investimentos, A Pagar/Receber, Faturas, Gastos por Categoria e Ações Rápidas. |
+| `NavModule.account` | `AccountLedgerView` | [`account_ledger_view.dart`](../../lib/ui/views/account_ledger_view.dart) | Extrato da conta ou fatura de cartão, barra rápida inline configurável, autocompletar de favorecidos, seletor `MonthYearQuickPicker`, alternância Lista Diária vs. Datagrid, exportação PDF A4. |
+| `NavModule.transactions` | `AllTransactionsView` | [`all_transactions_view.dart`](../../lib/ui/views/all_transactions_view.dart) | Visão consolidada multi-conta com filtro Dia/Mês/Ano, modo Data da Compra vs. Fatura, filtros combináveis (Conta, Categoria, Tag, Tipo, Conciliação, Busca), seleção múltipla e edição/exclusão em lote. |
+| `NavModule.cashFlow` | `CashFlowView` | [`cash_flow_view.dart`](../../lib/ui/views/cash_flow_view.dart) | Matriz de Fluxo de Caixa (Diário a Anual), filtro por contas e Negócio (`PF`/`PJ`), comentários por período, drill-down por célula e exportação CSV. |
+| `NavModule.reports` | `ReportsView` | [`reports_view.dart`](../../lib/ui/views/reports_view.dart) | Relatórios mensais e anuais por categoria, filtros por conta/negócio/status/`#tag`, subtotais históricos `≈` em moeda base, drill-down e PDF A4 em 1 página. |
+| `NavModule.budget` | `BudgetView` | [`budget_view.dart`](../../lib/ui/views/budget_view.dart) | Configuração de tetos mensais (`db.budgets`) por categoria/subcategoria e acompanhamento visual de consumo. |
+| `NavModule.predictions` | `PredictionsManagementView` | [`predictions_management_view.dart`](../../lib/ui/views/predictions_management_view.dart) | Cockpit dedicado de Previsões Orçamentárias: KPIs, progresso, drill-down de gastos que consumiram o teto, botão Ajustar e Restaurar Base. |
+| `NavModule.categories` | `CategoriesView` | [`categories_view.dart`](../../lib/ui/views/categories_view.dart) | Árvore de categorias em 2 níveis (` › `), bloqueio com propagação para filhas, flag `includeInReports` e substituição assistida na exclusão. |
+| `NavModule.tags` | `TagsView` | [`tags_view.dart`](../../lib/ui/views/tags_view.dart) | Catálogo global de `#tags` (`db.tags`), contagem de uso, criação, renomeação em massa e exclusão. |
+| `NavModule.dueBills` | `DueBillsView` | [`due_bills_view.dart`](../../lib/ui/views/due_bills_view.dart) | Vencimentos a pagar e receber dentro de `reminderDaysAhead`, com classificação (`ATRASADO`, `Vence Hoje`, `Vence em X dias`), conciliação em lote e exportação CSV. |
+| `NavModule.installments` | `InstallmentsView` | [`installments_view.dart`](../../lib/ui/views/installments_view.dart) | Painel de despesas parceladas em aberto (`pn/pt`, `plan != null`), saldo restante e progresso por plano. |
+| `NavModule.search` | `GlobalSearchView` | [`global_search_view.dart`](../../lib/ui/views/global_search_view.dart) | Busca textual global diacrítico-insensível em favorecido, categoria, memo, tag e valor, com navegação direta para a conta/mês do registro. |
+| `NavModule.settings` | `SettingsView` | [`settings_view.dart`](../../lib/ui/views/settings_view.dart) | Central de Ajustes: tela inicial, widgets e filtros do dashboard, ordenação, densidade, estilo Glass/Flat, 6 paletas, zoom, Moedas & Cotações (*Corrigir Passados*) e chave Gemini BYOK. |
+| *(Gate Web)* | `AuthView` | [`auth_view.dart`](../../lib/ui/views/auth_view.dart) | Autenticação Web PWA: login, criação de conta, recuperação de senha com código de 6 dígitos e acesso opcional ao modo local no navegador. |
 
 ### 10.2 Modais Especializados (16 Arquivos em `lib/ui/modals/`)
 
 | Modal | Arquivo | Função |
 | :--- | :--- | :--- |
-| Lançamento (Criar/Editar/Copiar/Câmbio) | [`transaction_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/transaction_modal.dart) | Inclui `_TransactionCreateDialog`, `_TransactionEditDialog`, `_TransactionCopyDialog`, `_CrossCurrencyTransferBox`, `_ForeignTransactionRateBox` e verificação de limite (`checkBudgetExceeded`). |
-| Cadastro e Edição de Contas | [`account_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/account_modal.dart) | Configuração de tipo, moeda, saldo inicial, `CardConfig` (`closeDay`, `dueDay`, `pay`), negócio (`PF`/`PJ`), logo bancário e `walletAliases`. |
-| Filtro Multiconta / Negócio | [`account_multi_select_filter.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/account_multi_select_filter.dart) | Seleção múltipla de contas e agrupamentos por negócio para Relatórios, Fluxo de Caixa e Vencimentos. |
-| Edição em Massa | [`batch_edit_transactions_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/batch_edit_transactions_modal.dart) | Aplicação seletiva de alterações em lote sobre os registros marcados na tela consolidada. |
-| Exclusão em Lote por Período/Conta | [`batch_delete_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/batch_delete_modal.dart) | Pré-visualização de impacto (`BatchDeletePreview`), backup preventivo automático e limpeza em lote. |
-| Drill-Down de Categoria/Célula | [`category_drill_down_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/category_drill_down_modal.dart) | Detalhamento de lançamentos por categoria/mês/ano/tudo com filtro de conciliação e exportação CSV. |
-| Conta OpenMoney Cloud & Sync | [`cloud_account_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/cloud_account_modal.dart) | Login, 2FA, troca de e-mail/senha, alternância entre múltiplas contas salvas, restauração de backups da nuvem, troca Local ↔ Cloud e ajuda Sync v2. |
-| Central CSV & QIF | [`csv_qif_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/csv_qif_modal.dart) | Importação e exportação de transações e categorias em CSV/QIF. |
-| Importador de Recibos OCR + IA | [`receipt_ocr_import_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/receipt_ocr_import_modal.dart) | Conferência em lote em Split View com OCR local + Gemini BYOK e arquivamento em `processados/`. |
-| Importador Apple Wallet | [`wallet_import_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/wallet_import_modal.dart) | Revisão de transações extraídas do Apple Wallet com aprendizado de `walletAliases`. |
-| Inbox do Coletor Mobile | [`mobile_inbox_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/mobile_inbox_modal.dart) | Importação e conferência de `openmoney_inbox.json` exportado pelo Coletor Mobile PWA. |
-| Histórico de Backups | [`backups_history_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/backups_history_modal.dart) | Listagem, criação manual e restauração de snapshots `.zip` locais. |
-| Logs de Auditoria | [`audit_logs_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/audit_logs_modal.dart) | Consulta aos últimos eventos registrados localmente (`*.log`) e no D1 (`user_audit_logs`). |
-| Boas-Vindas & Gerenciador de Arquivo | [`welcome_database_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/welcome_database_modal.dart) | Onboarding de primeira execução (criar base local, abrir `.json` existente ou conectar ao OpenMoney Cloud). |
-| Ajuda Integrada | [`help_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/help_modal.dart) | Leitor do `README.md` com renderização de blocos Markdown estruturados via `HelpManager`. |
-| Sobre o OpenMoney | [`about_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/modals/about_modal.dart) | Exibe versão semântica, número de build, links e créditos. |
+| Lançamento (Criar/Editar/Copiar/Câmbio) | [`transaction_modal.dart`](../../lib/ui/modals/transaction_modal.dart) | Inclui `_TransactionCreateDialog`, `_TransactionEditDialog`, `_TransactionCopyDialog`, `_CrossCurrencyTransferBox`, `_ForeignTransactionRateBox` e verificação de limite (`checkBudgetExceeded`). |
+| Cadastro e Edição de Contas | [`account_modal.dart`](../../lib/ui/modals/account_modal.dart) | Configuração de tipo, moeda, saldo inicial, `CardConfig` (`closeDay`, `dueDay`, `pay`), negócio (`PF`/`PJ`), logo bancário e `walletAliases`. |
+| Filtro Multiconta / Negócio | [`account_multi_select_filter.dart`](../../lib/ui/modals/account_multi_select_filter.dart) | Seleção múltipla de contas e agrupamentos por negócio para Relatórios, Fluxo de Caixa e Vencimentos. |
+| Edição em Massa | [`batch_edit_transactions_modal.dart`](../../lib/ui/modals/batch_edit_transactions_modal.dart) | Aplicação seletiva de alterações em lote sobre os registros marcados na tela consolidada. |
+| Exclusão em Lote por Período/Conta | [`batch_delete_modal.dart`](../../lib/ui/modals/batch_delete_modal.dart) | Pré-visualização de impacto (`BatchDeletePreview`), backup preventivo automático e limpeza em lote. |
+| Drill-Down de Categoria/Célula | [`category_drill_down_modal.dart`](../../lib/ui/modals/category_drill_down_modal.dart) | Detalhamento de lançamentos por categoria/mês/ano/tudo com filtro de conciliação e exportação CSV. |
+| Conta OpenMoney Cloud & Sync | [`cloud_account_modal.dart`](../../lib/ui/modals/cloud_account_modal.dart) | Login, 2FA, troca de e-mail/senha, alternância entre múltiplas contas salvas, restauração de backups da nuvem, troca Local ↔ Cloud e ajuda Sync v2. |
+| Central CSV & QIF | [`csv_qif_modal.dart`](../../lib/ui/modals/csv_qif_modal.dart) | Importação e exportação de transações e categorias em CSV/QIF. |
+| Importador de Recibos OCR + IA | [`receipt_ocr_import_modal.dart`](../../lib/ui/modals/receipt_ocr_import_modal.dart) | Conferência em lote em Split View com OCR local + Gemini BYOK e arquivamento em `processados/`. |
+| Importador Apple Wallet | [`wallet_import_modal.dart`](../../lib/ui/modals/wallet_import_modal.dart) | Revisão de transações extraídas do Apple Wallet com aprendizado de `walletAliases`. |
+| Inbox do Coletor Mobile | [`mobile_inbox_modal.dart`](../../lib/ui/modals/mobile_inbox_modal.dart) | Importação e conferência de `openmoney_inbox.json` exportado pelo Coletor Mobile PWA. |
+| Histórico de Backups | [`backups_history_modal.dart`](../../lib/ui/modals/backups_history_modal.dart) | Listagem, criação manual e restauração de snapshots `.zip` locais. |
+| Logs de Auditoria | [`audit_logs_modal.dart`](../../lib/ui/modals/audit_logs_modal.dart) | Consulta aos últimos eventos registrados localmente (`*.log`) e no D1 (`user_audit_logs`). |
+| Boas-Vindas & Gerenciador de Arquivo | [`welcome_database_modal.dart`](../../lib/ui/modals/welcome_database_modal.dart) | Onboarding de primeira execução (criar base local, abrir `.json` existente ou conectar ao OpenMoney Cloud). |
+| Ajuda Integrada | [`help_modal.dart`](../../lib/ui/modals/help_modal.dart) | Leitor do `README.md` com renderização de blocos Markdown estruturados via `HelpManager`. |
+| Sobre o OpenMoney | [`about_modal.dart`](../../lib/ui/modals/about_modal.dart) | Exibe versão semântica, número de build, links e créditos. |
 
 ### 10.3 Widgets Globais e Serviços
 
-- **Widgets (`lib/ui/widgets/`):** [`datagrid_transaction_table.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/widgets/datagrid_transaction_table.dart), [`command_palette_modal.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/widgets/command_palette_modal.dart), [`category_select_form_field.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/widgets/category_select_form_field.dart), [`tag_input_field.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/widgets/tag_input_field.dart), [`zoom_control_pill.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/widgets/zoom_control_pill.dart), [`csv_export.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/ui/widgets/csv_export.dart).
-- **Serviços (`lib/services/`):** [`sync_engine.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/sync_engine.dart), [`cloud_sync_service.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/cloud_sync_service.dart), [`cash_flow_engine.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/cash_flow_engine.dart), [`currency_rate_service.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/currency_rate_service.dart), [`importers_exporters.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/importers_exporters.dart), [`local_ocr_service.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/local_ocr_service.dart), [`receipt_parser_engine.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/receipt_parser_engine.dart), [`gemini_receipt_service.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/gemini_receipt_service.dart), [`wallet_import_service.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/wallet_import_service.dart), [`shortcut_url_service.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/shortcut_url_service.dart), [`backup_manager.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/backup_manager.dart), [`audit_log_manager.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/audit_log_manager.dart), [`pdf_report_generator.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/pdf_report_generator.dart), [`bank_logo_registry.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/bank_logo_registry.dart), [`help_manager.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/help_manager.dart), [`update_service.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/update_service.dart), [`native_file_picker.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/native_file_picker.dart), [`platform_io.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/platform_io.dart), [`platform_io_native.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/platform_io_native.dart), [`platform_io_web.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/services/platform_io_web.dart).
+- **Widgets (`lib/ui/widgets/`):** [`datagrid_transaction_table.dart`](../../lib/ui/widgets/datagrid_transaction_table.dart), [`command_palette_modal.dart`](../../lib/ui/widgets/command_palette_modal.dart), [`category_select_form_field.dart`](../../lib/ui/widgets/category_select_form_field.dart), [`tag_input_field.dart`](../../lib/ui/widgets/tag_input_field.dart), [`zoom_control_pill.dart`](../../lib/ui/widgets/zoom_control_pill.dart), [`csv_export.dart`](../../lib/ui/widgets/csv_export.dart).
+- **Serviços (`lib/services/`):** [`sync_engine.dart`](../../lib/services/sync_engine.dart), [`cloud_sync_service.dart`](../../lib/services/cloud_sync_service.dart), [`cash_flow_engine.dart`](../../lib/services/cash_flow_engine.dart), [`currency_rate_service.dart`](../../lib/services/currency_rate_service.dart), [`importers_exporters.dart`](../../lib/services/importers_exporters.dart), [`local_ocr_service.dart`](../../lib/services/local_ocr_service.dart), [`receipt_parser_engine.dart`](../../lib/services/receipt_parser_engine.dart), [`gemini_receipt_service.dart`](../../lib/services/gemini_receipt_service.dart), [`wallet_import_service.dart`](../../lib/services/wallet_import_service.dart), [`shortcut_url_service.dart`](../../lib/services/shortcut_url_service.dart), [`backup_manager.dart`](../../lib/services/backup_manager.dart), [`audit_log_manager.dart`](../../lib/services/audit_log_manager.dart), [`pdf_report_generator.dart`](../../lib/services/pdf_report_generator.dart), [`bank_logo_registry.dart`](../../lib/services/bank_logo_registry.dart), [`help_manager.dart`](../../lib/services/help_manager.dart), [`update_service.dart`](../../lib/services/update_service.dart), [`native_file_picker.dart`](../../lib/services/native_file_picker.dart), [`platform_io.dart`](../../lib/services/platform_io.dart), [`platform_io_native.dart`](../../lib/services/platform_io_native.dart), [`platform_io_web.dart`](../../lib/services/platform_io_web.dart).
 
 ### 10.4 Atalhos de Teclado Globais (`CallbackShortcuts` em `app_shell.dart`)
 

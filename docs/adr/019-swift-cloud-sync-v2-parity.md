@@ -4,6 +4,10 @@
 **Data:** 12 de Novembro de 2026  
 **Contexto:** Ecossistema OpenMoney Multi-Stack (`OpenMoneySwift` e `OpenMoneyFlutter`)
 
+
+> [!NOTE]
+> **Contexto Histórico (`v2.5.0`):** Este ADR registra uma decisão tomada durante a fase multi-stack (Swift + Flutter). A stack Swift foi oficialmente descontinuada e arquivada na `v2.5.0` ([ADR 029](029-swift-deprecation-and-flutter-single-stack-unification.md)); as regras de negócio e persistência permanecem válidas exclusivamente no **OpenMoney Flutter**.
+
 ---
 
 ## 1. Contexto e Motivação

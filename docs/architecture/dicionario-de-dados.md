@@ -515,7 +515,7 @@ Localizado no diretório de dados da aplicação (`Application Support/OpenMoney
 
 ---
 
-### 4. Carteira de Investimentos (`InvestAsset`, `InvestOperation`, `MarketIndicators`)
+### 3. Carteira de Investimentos (`InvestAsset`, `InvestOperation`, `MarketIndicators`)
 Definidas em `lib/models/investment_models.dart`:
 * **`InvestAsset`**: `id` (`String`), `ticker` (`String`), `name` (`String`), `assetClass` (`stock` | `fii` | `etf` | `bdr` | `fixedIncome` | `tesouro` | `crypto` | `other`), `subType` (`String?`), `accountId` (`String` → `Account.id`), `currency` (`String`, padrão `"BRL"`), `indexer` (`cdi` | `selic` | `ipca` | `prefixado` | `other`), `ratePct` (`double?`), `maturityDate` (`String?`), `liquidity` (`String?`), `taxExempt` (`bool`), `currentPriceCents` (`int?`), `priceUpdatedAt` (`String?`), `manualPrice` (`bool`), `priceSource` (`String?`), `memo` (`String?`), `inactive` (`bool`, padrão `false` — arquiva o ativo sem excluir histórico).
 * **`InvestOperation`**: `id` (`String`), `assetId` (`String` → `InvestAsset.id`), `accountId` (`String` → `Account.id`), `type` (`buy` | `sell` | `dividend` | `jcp` | `fiiYield` | `amortization` | `split` | `inplit` | `bonus` | `initialPosition`), `date` (`YYYY-MM-DD`), `quantity` (`double` — precisão de até 8 casas para criptomoedas; não altera a precisão de 2 casas dos valores monetários), `unitPriceCents` (`int`), `feesCents` (`int`), `taxCents` (`int`, padrão `0` — IR retido na fonte em vendas de Renda Fixa), `totalCents` (`int`), `linkedTxId` (`String?` → `Transaction.id`), `linkedTaxTxId` (`String?` → `Transaction.id` do débito de IR), `memo` (`String`), `createdAt` (`double`).
@@ -524,7 +524,7 @@ Definidas em `lib/models/investment_models.dart`:
 
 ---
 
-### 3. Estruturas em Memória (DTOs da Agenda Financeira)
+### 4. Estruturas em Memória (DTOs da Agenda Financeira)
 Definidas em `lib/models/agenda_models.dart`:
 * `AgendaEntryKind`: Enumeração representando o tipo da pendência (`bill` para conta a pagar, `invoice` para fatura de cartão de crédito, `income` para receita prevista).
 * `AgendaEntry`: Projeção diária para a grade mensal do calendário, consolidando lançamentos (`txs`) e faturas calculadas (`invoiceSummary`).

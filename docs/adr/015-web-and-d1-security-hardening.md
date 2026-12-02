@@ -138,7 +138,7 @@ function isAllowedOrigin(origin) {
 
 ### 2.5. Cabeçalhos HTTP de Segurança Avançados
 
-Os arquivos [`web/_headers`](file:///Users/fabiano/Developer/OpenMoneyFlutter/web/_headers) e [`web-dist/_headers`](file:///Users/fabiano/Developer/OpenMoneyFlutter/web-dist/_headers) foram padronizados com as diretivas:
+Os arquivos [`web/_headers`](../../web/_headers) e [`web-dist/_headers`](../../web-dist/_headers) foram padronizados com as diretivas:
 
 ```http
 # Regras de Cache e Headers HTTP de Segurança para Cloudflare Pages
@@ -160,7 +160,7 @@ Os arquivos [`web/_headers`](file:///Users/fabiano/Developer/OpenMoneyFlutter/we
 
 ### 2.6. Sincronização Integral do Schema D1 (`cloudflare/schema.sql`)
 
-O arquivo oficial [`cloudflare/schema.sql`](file:///Users/fabiano/Developer/OpenMoneyFlutter/cloudflare/schema.sql) foi atualizado para conter a totalidade das **9 tabelas** do ecossistema:
+O arquivo oficial [`cloudflare/schema.sql`](../../cloudflare/schema.sql) foi atualizado para conter a totalidade das **9 tabelas** do ecossistema:
 
 1. `users`: Login, credenciais PBKDF2 e lockout de senha.
 2. `user_databases`: Base principal `openmoney.json` criptografada com AES-256-GCM.

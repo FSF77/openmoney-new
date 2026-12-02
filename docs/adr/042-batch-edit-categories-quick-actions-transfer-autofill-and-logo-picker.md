@@ -1,4 +1,4 @@
-# ADR 030: Indentação de Categorias em Lote, Ações Rápidas no Extrato, Auto-Preenchimento de Transferência e Seletor de Logos
+# ADR 042: Indentação de Categorias em Lote, Ações Rápidas no Extrato, Auto-Preenchimento de Transferência e Seletor de Logos
 
 ## Status
 Aprovado / Implementado

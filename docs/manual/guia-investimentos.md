@@ -1,4 +1,4 @@
-# 📈 Guia Completo da Carteira de Investimentos — OpenMoney
+# Guia do Usuário: Carteira de Investimentos (Ações, FIIs, Renda Fixa, Tesouro e Cripto)
 
 Gerencie sua carteira de **Ações**, **FIIs**, **ETFs**, **BDRs**, **Renda Fixa (CDB, RDB, LC, LCI, LCA, Debêntures, CRI/CRA)**, **Tesouro Direto** e **Criptomoedas** diretamente no OpenMoney (macOS, Windows, Web e Mobile), com cálculo automático de **Preço Médio de Compra e Venda**, **IR Regressivo**, **Proventos** e **Saldo Atualizado da Conta de Investimentos**.
 

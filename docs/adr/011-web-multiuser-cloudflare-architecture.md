@@ -86,7 +86,7 @@ Para eliminar o risco de perda de dados ou sobrescrita cruzada entre múltiplos 
 
 ## 3. Guia Passo a Passo de Ativação 100% pelo Painel da Cloudflare (Sem precisar de `npx` no Mac)
 
-Como o script [publish_release_macos.sh](file:///Users/fabiano/Developer/OpenMoneyFlutter/scripts/publish_release_macos.sh) já compila a versão Web em `web-dist/` e envia automaticamente para o seu GitHub (`FSF77/openmoney-new`), você pode configurar tudo direto pelo navegador no painel da Cloudflare, sem precisar instalar o Node.js/`npx` no Mac:
+Como o script [publish_release_macos.sh](../../scripts/publish_release_macos.sh) já compila a versão Web em `web-dist/` e envia automaticamente para o seu GitHub (`FSF77/openmoney-new`), você pode configurar tudo direto pelo navegador no painel da Cloudflare, sem precisar instalar o Node.js/`npx` no Mac:
 
 ### Passo 1: Criar o Banco de Dados D1 no Painel da Cloudflare
 1. No painel da sua conta Cloudflare, no menu lateral esquerdo, clique em **Workers & Pages > D1 SQL Database**.

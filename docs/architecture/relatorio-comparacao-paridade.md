@@ -2,7 +2,7 @@
 
 > **Versão:** 2.1 (Pós-Ajustes e Paridade 100%)  
 > **Data de Atualização:** 16/11/2026  
-> **Status:** ✅ 100% Paridade Funcional Estrita Atingida  
+> **Status:** 🏛️ Arquivado / Marco Histórico (`v2.5.0` — Stack Swift descontinuada conforme [ADR 029](../adr/029-swift-deprecation-and-flutter-single-stack-unification.md))  
 > **Escopo:** Comparativo arquitetural e funcional detalhado entre OpenMoneySwift e OpenMoneyFlutter  
 
 > [!NOTE]
@@ -75,12 +75,12 @@ Ambas as stacks operam sobre a mesma base de dados JSON (`openmoney.json`), deve
 
 ### 5.1. Versão Padrão do Schema (`Database.init`)
 - **Situação Anterior:** O construtor padrão de base de dados vazia no Swift inicializava `v: 6`, enquanto o Flutter utilizava `v: 7`.
-- **Ajuste Realizado:** O construtor padrão do `Database` em [Models.swift](file:///Users/fabiano/Developer/OpenMoneySwift/Sources/OpenMoney/Models.swift#L480) foi unificado para `v: 7`.
+- **Ajuste Realizado:** O construtor padrão do `Database` em `OpenMoneySwift/Sources/OpenMoney/Models.swift` *(legado arquivado)* foi unificado para `v: 7`.
 - **Resultado:** Qualquer nova base criada por qualquer uma das plataformas nasce padronizada no Schema `v: 7`.
 
 ### 5.2. Vigência de Faturas (`isVigenteInvoice`)
 - **Situação Anterior:** O Flutter não possuía essa função e utilizava uma comparação direta de chave de texto, resultando em faturas normais sendo marcadas indevidamente como vencidas.
-- **Ajuste Realizado:** Implementada a função [`isVigenteInvoice`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/models/openmoney_models.dart#L442) no Flutter, reproduzindo exatamente a lógica do Swift:
+- **Ajuste Realizado:** Implementada a função [`isVigenteInvoice`](../../lib/models/openmoney_models.dart#L442) no Flutter, reproduzindo exatamente a lógica do Swift:
   1. Verifica se a chave corresponde ao ciclo em aberto para o dia de hoje (`invoiceKey == currentOpenKey`).
   2. Obtém as datas de fechamento e vencimento (sejam personalizadas em `account.invoices` ou calculadas por `invDates`).
   3. Reconhece como vigente a fatura cujo corte já passou mas cujo vencimento ainda não expirou (`closeDate <= today && dueDate >= today`).

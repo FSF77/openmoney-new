@@ -6,6 +6,10 @@
 **Data de Resolução:** 31/10/2026  
 **Autores:** Equipe OpenMoney (Engenharia Swift & Flutter)  
 
+
+> [!NOTE]
+> **Contexto Histórico (`v2.5.0`):** Este ADR registra uma decisão tomada durante a fase multi-stack (Swift + Flutter). A stack Swift foi oficialmente descontinuada e arquivada na `v2.5.0` ([ADR 029](029-swift-deprecation-and-flutter-single-stack-unification.md)); as regras de negócio e persistência permanecem válidas exclusivamente no **OpenMoney Flutter**.
+
 ---
 
 ## 1. Contexto Histórico do Problema
@@ -48,7 +52,7 @@ v:1 (2023) ──► v:2 (2024) ──► v:3 (2024) ──► v:4 (2025) ──
 
 A divergência foi formalmente encerrada através da decisão unânime documentada no [ADR 001](./001-schema-v7-adoption.md):
 
-1. **O Swift teve seu construtor padrão atualizado para `v: 7`** em [Models.swift](file:///Users/fabiano/Developer/OpenMoneySwift/Sources/OpenMoney/Models.swift#L480).
+1. **O Swift teve seu construtor padrão atualizado para `v: 7`** em `OpenMoneySwift/Sources/OpenMoney/Models.swift` *(legado arquivado)*.
 2. O Flutter manteve `schemaVersion: 7` como padrão único.
 3. Ambas as plataformas passaram a carregar, migrar e salvar bases exclusivamente no Schema `v: 7`.
 

@@ -83,7 +83,7 @@ Esta seção consolida as regras fundamentais que regem o cálculo, a integridad
 - **Conciliação e Visualização Isolada por Fatura (`Conciliado (Fatura)` e Sobreposição)**:
   - No extrato do cartão, os saldos **`Conciliado (Fatura)`** e **`Previsto (Fatura)`** isolam os lançamentos por competência (`ik`), evitando que compras já conciliadas da próxima fatura (ex.: **jan/27**) somem no saldo da fatura fechada em aberto (ex.: **dez/26**).
   - Durante a janela de sobreposição (fatura fechada aguardando pagamento até o vencimento + próximo ciclo aberto), o cabeçalho exibe selos de status (**`FECHADA`**, **`ABERTA`**, **`VENCIDA`**, **`LIQUIDADA`**) com atalho em 1 clique entre as duas faturas, e a barra lateral exibe o saldo da fatura fechada acompanhado de **`Próx: ...`** com o valor já **conciliado** da fatura seguinte.
-- **Seleção Manual de Fatura (Override)**: Embora o sistema calcule a fatura padrão com base no ciclo de fechamento/vencimento, o usuário pode **escolher manualmente outra fatura** para qualquer lançamento (ex.: postergar ou antecipar uma compra de fechamento tardio). Essa opção está disponível tanto no macOS quanto no iOS/iPadOS, na barra de inserção e na edição do lançamento.
+- **Seleção Manual de Fatura (Override)**: Embora o sistema calcule a fatura padrão com base no ciclo de fechamento/vencimento, o usuário pode **escolher manualmente outra fatura** para qualquer lançamento (ex.: postergar ou antecipar uma compra de fechamento tardio). Essa opção está disponível em todas as plataformas (Desktop, Web e Mobile), na barra rápida de inserção e no modal de edição do lançamento.
 - **Pagamento Parcial e Adiantamento de Fatura**:
   - O usuário pode registrar pagamentos totais ou parciais em qualquer data antes ou depois do vencimento (ex.: fatura de R$ 1.000 em Novembro com vencimento em 03/11; pagamento de R$ 500 no dia 15/10).
   - **Abatimento Automático no Vencimento**: A rotina automática de conciliação de faturas (`syncCards`) monitora todos os pagamentos parciais e despesas vinculadas à chave da fatura (`ik`). No vencimento, o sistema gera o agendamento de cobrança cobrando **apenas o saldo remanescente**.
@@ -94,48 +94,54 @@ Esta seção consolida as regras fundamentais que regem o cálculo, a integridad
   - A coluna **Fatura** exporta a competência oficial de vencimento no formato amigável `MM/AAAA` (ex.: `11/2026`) e reconhece esse formato durante a importação.
 
 ### 3. Edição, Cópia e Migração de Lançamentos entre Contas
-- **Copiar Lançamento como Novo (`TransactionCopySheet`)**:
-  - **Ícone e Acesso**: Botão dedicado de cópia com ícone Apple SF Symbol `doc.on.doc` posicionado ao lado dos botões de Editar (`pencil`) e Excluir (`trash`) em cada linha de lançamento no macOS, nas ações de deslizar a linha (`swipeActions`) e no menu de contexto (botão direito) no macOS e iOS.
+- **Copiar Lançamento como Novo**:
+  - **Ícone e Acesso**: Botão dedicado de cópia posicionado ao lado dos botões de Editar e Excluir em cada linha de lançamento no Desktop/Web, nas ações de deslizar a linha e no menu de contexto no Mobile.
   - **Dados Pré-preenchidos**: Traz preenchidos automaticamente a descrição (com remoção inteligente de sufixos de parcelas anteriores `(x/y)`), a categoria ou transferência correspondente, a nota/observação e o valor original.
   - **Data Atual Automática**: O campo de data é inicializado por padrão com a **data atual (hoje)**, permitindo alteração rápida via seletor de data caso desejado.
   - **Flexibilidade Total de Conta e Fatura**: Permite selecionar qualquer conta ativa do sistema. Ao selecionar uma conta de cartão de crédito, o sistema calcula e associa automaticamente a fatura correspondente ao período da data selecionada.
   - **Definição de Repetição (Novo Lançamento Completo)**: Permite escolher livremente se a nova movimentação será um lançamento **Único**, **Recorrente** (com periodicidade diária, semanal, mensal ou anual, com ou sem data de término) ou **Parcelado** (de 2x a 120x).
   - **Integridade do Registro Original**: Executa `store.addTransaction(...)`, gerando identificadores e séries 100% novas, sem alterar em nada o lançamento de origem.
   - **Regra de Exceção para Faturas Automáticas**: Lançamentos automáticos gerados pelo sistema para fechamento/pagamento de faturas de cartão (`tx.auto == true`) não exibem a opção de copiar.
-- **Mover Lançamento de Conta**: Na tela de edição de lançamentos (`TransactionEditSheet`), é possível alterar a conta do lançamento (`selectedAccId`).
+- **Mover Lançamento de Conta**: Na tela de edição de lançamentos (`TransactionModal`), é possível alterar a conta do lançamento.
 - **Adequação Automática de Cartão de Crédito**:
   - Ao mover uma compra para um cartão de crédito, o sistema calcula e associa a chave da fatura correspondente (`ik`), permitindo ajuste manual.
   - Ao mover de um cartão para uma conta corrente ou dinheiro, a associação de fatura é removida (`ik = nil`).
-- **Séries Recorrentes e Parceladas**: Caso o lançamento faça parte de um parcelamento ou recorrência e a edição seja aplicada para lançamentos futuros (`scope == .forward`), todas as parcelas futuras não conciliadas são transferidas para a nova conta de destino.
+- **Séries Recorrentes e Parceladas**: Caso o lançamento faça parte de um parcelamento ou recorrência e a edição seja aplicada para lançamentos futuros (`forward`), todas as parcelas futuras não conciliadas são transferidas para a nova conta de destino.
 - **Transferências**: Ao mover uma perna de uma transferência para outra conta, a contraparte par da transferência tem sua referência (`peer`) e sua descrição atualizadas de forma atômica e consistente.
 
 ### 4. Confirmações de Exclusão (Prevenção de Perda Acidental)
-- **Lançamentos Avulsos**: Ao clicar na lixeira (macOS) ou deslizar para excluir (iOS), o sistema exige confirmação com os dados do lançamento (beneficiário, valor e data).
+- **Lançamentos Avulsos**: Ao clicar na lixeira (Desktop/Web) ou deslizar/tocar para excluir (Mobile), o sistema exige confirmação com os dados do lançamento (beneficiário, valor e data).
 - **Lançamentos em Série (Parcelados / Recorrentes)**: Abre o diálogo de escopo para escolha entre excluir apenas o lançamento selecionado ou todos os futuros da série (lançamentos já conciliados nunca são excluídos).
 - **Exclusão de Lançamentos em Lote (Por Período e/ou Conta)**:
-  - Rotina acessível diretamente na barra de menus do macOS em **Lançamentos › Excluir Lançamentos em Lote...** e **Arquivo › Excluir Lançamentos por Período / Conta...** (e na aba Base no iOS).
+  - Rotina acessível diretamente na barra lateral em **Módulos › Excluir Lançamentos** (e na seleção múltipla em **Lançamentos Gerais**).
   - **Escopo Flexível de Contas**: Permite executar a limpeza em uma conta individual ou em todas as contas da base de dados simultaneamente.
   - **Escopo Flexível de Período**: Suporta remoção de "Todo o Histórico" ou de um "Período Específico" delimitado por Data Inicial e Data Final (com botões de atalho: Ano Atual, Ano Anterior, Mês Atual, Últimos 12M e Até Hoje).
   - **Preservação Estrita de Contas e Categorias**: Contas cadastradas, seus tipos, saldos iniciais de abertura (`opening`), categorias, subcategorias, regras de recorrência e limites de gastos planejados são **100% preservados**. Apenas as movimentações de lançamentos selecionadas são excluídas.
   - **Tratamento de Transferências Vinculadas**: Opção configurável para excluir automaticamente a contrapartida de transferências em outras contas (evitando lançamentos órfãos) ou desvincular a contrapartida mantendo-a avulsa.
-  - **Aviso Obrigatório de Risco e Confirmação**: Apresenta painel visual de alerta de ação definitiva, com resumo estatístico ao vivo (*live preview* de quantidade de lançamentos, receitas, despesas, saldo líquido e contas impactadas). Exige confirmação explícita via checkbox antes de liberar o botão de exclusão.
-  - **Geração Compulsória de Arquivo de Backup**: Antes de efetivar qualquer remoção, o sistema obriga a exportação de uma cópia de segurança em `.zip` através do `NSSavePanel` (e grava cópia de contingência compactada com carimbo de data/hora em `~/Library/Application Support/OpenMoney/Backups/`). Caso o usuário cancele o diálogo de backup, **a exclusão é abortada imediatamente**.
+  - **Aviso Obrigatório de Risco e Confirmação**: Apresenta painel visual de alerta de ação definitiva, com resumo estatístico ao vivo (*live preview* de quantidade de lançamentos, receitas, despesas, saldo líquido e contas impactadas). Exige confirmação explícita antes de liberar o botão de exclusão.
+  - **Geração Compulsória de Arquivo de Backup**: Antes de efetivar qualquer remoção, o sistema gera automaticamente um backup de segurança em `.zip` (via `BackupManager` / seletor nativo de arquivos `NativeFilePicker`). Caso o usuário cancele o salvamento quando solicitado, **a exclusão é abortada imediatamente**.
   - **Recálculo Atômico dos Módulos**: Após a exclusão, as faturas de cartão de crédito (`syncCards`), índices em memória ($O(1)$) e relatórios são recalculados instantaneamente.
 - **Categorias Sem Uso**: Categorias sem lançamentos vinculados exigem confirmação explícita antes de serem removidas.
 - **Categorias Em Uso**: Categorias que possuam lançamentos vinculados não podem ser excluídas diretamente; o sistema exige a indicação de uma categoria de substituição para reclassificar os registros.
 
 ### 5. Hierarquia de Planejamento e Responsividade
-- **Ordem Unificada do Módulo Planejamento**: Em ambas as plataformas (macOS e iOS), a ordem oficial é:
-  1. **Fluxo de Caixa**
-  2. **Relatórios**
-  3. **Limite de Gastos**
-  4. **Categorias**
-- **Menu da Barra Superior (macOS)**: O módulo Planejamento conta com menu dedicado na barra de menus do macOS (`CommandMenu("Planejamento")`), com atalhos diretos (`Cmd + Option + 1` para Fluxo de Caixa, `Cmd + Option + 2` para Relatórios, `Cmd + Option + 3` para Limite de Gastos, `Cmd + Option + 4` para Categorias e `Cmd + Shift + F` para Pesquisar em Toda a Base).
-- **Escala Visual Responsiva**: Telas com grandes matrizes de dados (como Fluxo de Caixa e Limite de Gastos Anual) são calibradas para exibição nítida a 100% em resoluções Full HD (1920x1080) e, em telas ou janelas menores, adaptam sua escala visual proporcionalmente (escala adaptativa até 60%) para exibir todos os 12 meses simultaneamente sem cortes horizontais.
+- **Ordem Unificada do Módulo Planejamento**: Em todas as plataformas (Desktop, Web e Mobile), a barra lateral e navegação organizam os módulos em:
+  1. **Lançamentos** (Consolidado)
+  2. **Agenda Financeira**
+  3. **Contas a Pagar & Receber**
+  4. **Compras Parceladas**
+  5. **Fluxo de Caixa**
+  6. **Relatórios**
+  7. **Gráficos**
+  8. **Previsões**
+  9. **Limite de Gastos**
+  10. **Pesquisa Global**
+- **Atalhos de Teclado no Desktop**: Acesso rápido via `Cmd/Ctrl + Option + 1` (Fluxo de Caixa), `2` (Relatórios), `3` (Limite de Gastos), `4` (Categorias), `5` (Contas a Pagar e Receber) e `Cmd/Ctrl + Shift + F` (Pesquisa Global).
+- **Escala Visual Responsiva**: Telas com grandes matrizes de dados (como Fluxo de Caixa e Limite de Gastos Anual) são calibradas para exibição nítida a 100% em resoluções Full HD (1920x1080) e, em telas ou janelas menores, adaptam sua escala visual proporcionalmente para exibir todos os 12 meses sem cortes horizontais.
 
 ### 6. Relatórios vs. Fluxo de Caixa (Tratamento de Transferências e Categorias)
 - **Filtro Estrito nos Relatórios Mensais/Anuais de Receitas/Despesas**:
-  - Transferências entre contas (`xfer != nil` ou `peer != nil`) e lançamentos de categorias com a opção "Considerar nos Relatórios" desmarcada (incluindo categorias padrão de transferência como `"Transferencias (C)"` e `"Transferencias (D)"`) **não aparecem nem são somados** nos totais de receitas e despesas da tela de Relatórios (`ReportsView` no macOS e `iOSReportsTab` no iOS).
+  - Transferências entre contas (`xfer != null` ou `peer != null`) e lançamentos de categorias com a opção "Considerar nos Relatórios" desmarcada (incluindo categorias padrão de transferência como `"Transferencias (C)"` e `"Transferencias (D)"`) **não aparecem nem são somados** nos totais de receitas e despesas da tela de Relatórios (`ReportsView`).
   - Cada categoria possui no seu cadastro/edição a opção configurável **"Considerar nos relatórios"** (`includeInReports`). Categorias fora dos relatórios recebem o badge visual `"OCULTA DE RELATÓRIOS"`.
   - **Filtro de Contas e Negócios nos Relatórios**: A tela de Relatórios conta com o mesmo seletor de contas, permitindo escolher "Todas as Contas" (padrão), selecionar múltiplas contas por checkbox ou filtrar por Negócio (ex.: **PF** ou **PJ**), mantendo a integridade na impressão e exportação em PDF.
   - **Filtro de Status de Conciliação (Auditoria vs. Previsão)**: Alternância entre "Todos os Lançamentos", "Apenas Conciliados" (para auditoria estrita de contas efetivadas) e "Apenas Pendentes" (para projeções). O filtro replica rigorosamente na visualização na tela, no drill-down e no PDF/Impressão.
@@ -170,14 +176,14 @@ Esta seção consolida as regras fundamentais que regem o cálculo, a integridad
 - **Apuração por Categoria em Todas as Contas**: Para cada categoria com previsão, o sistema consolida todos os gastos já realizados no mês em **todas as contas** ativas (excluindo outras previsões e transferências).
 - **Abatimento Determinístico sem Dedução Duplicada**: O valor gasto é subtraído do teto da previsão. A base original é memorizada de forma transparente na nota (`[Previsão base: R$ X,XX]`), permitindo acionar o botão quantas vezes for necessário ao longo do mês à medida que novas compras entrarem, recalculando sempre a partir do teto inicial sem duplicar reduções.
 - **Retenção de Previsão Esgotada (Valor Zerado sem Exclusão)**: Se as despesas da categoria atingirem ou superarem o teto previsto (saldo remanescente $\le 0$), a previsão **não é excluída**: seu valor passa a **R$ 0,00**, recebendo a tag **ESGOTADA** para preservar o histórico contábil e permitir restauração de teto a qualquer momento.
-- **Painel Resumo Visual com Design Liquid Glass (`PredictionsAdjustSummarySheet`)**: Apresenta modal translúcido com cards de resumo (total economizado/abatido, quantidade de previsões ajustadas, mantidas e esgotadas), decomposição visual da conta (`Base − Gastos = Saldo`) e badges de status semânticos (verde para ajustadas, vermelho para esgotadas e cinza para mantidas).
+- **Painel Resumo Visual (`PredictionsAdjustSummaryDialog`)**: Apresenta modal com cards de resumo (total economizado/abatido, quantidade de previsões ajustadas, mantidas e esgotadas), data da previsão (`dd/mm/aaaa`), decomposição visual da conta (`Base − Gastos = Saldo`) e badges de status semânticos (verde para ajustadas, vermelho para esgotadas e cinza para mantidas).
 
 ### 10. Governança, Integridade e Política de Retenção de Backups
 - **Eliminação Definitiva do `.bak` Não-Versionado**: O antigo arquivo `openmoney.json.bak` mantido solto na pasta da base foi descontinuado. Por ser sobrescrito cegamente a cada *debounce* de 350ms, ele oferecia falsa sensação de segurança, não guardava histórico temporal e poluía pastas sincronizadas (iCloud Drive, Dropbox, Google Drive, OneDrive).
 - **Snapshot Diário Automático em `.zip`**: Ao abrir o aplicativo ou no primeiro salvamento do dia, o motor `BackupManager` gera uma cópia completa dos dados compactada em formato `.zip` universal (`openmoney-backup-YYYY-MM-DD.zip`), gerando uma redução de ~85% a 90% no tamanho em disco.
 - **Janela de Retenção Mínima de 7 Dias**: O sistema mantém o histórico diário de pelo menos 7 dias corridos. Cópias mais antigas que 7 dias são expurgadas automaticamente (`pruneBackups`).
 - **Salvaguarda de Quantidade Mínima de Snapshots**: Para proteger usuários que utilizam o app em intervalos esporádicos (ex.: uma vez por semana ou a cada quinzena), a rotina de limpeza **nunca apaga backups se houver 7 ou menos arquivos na pasta**, assegurando a existência permanente de no mínimo 7 pontos de restauração no tempo.
-- **Isolamento de Diretório**: Todos os backups automáticos e programados residem na pasta dedicada do aplicativo (`~/Library/Application Support/OpenMoney/Backups/`), mantendo a pasta da base de trabalho limpa e livre de ruídos.
+- **Isolamento de Diretório**: Todos os backups automáticos e programados residem na pasta dedicada do aplicativo (`~/Library/Application Support/OpenMoneyNew/Backups/` no macOS ou `%APPDATA%\OpenMoneyNew\Backups\` no Windows), mantendo a pasta da base de trabalho limpa e livre de ruídos.
 - **Restauração Universal Transparente**: O sistema aceita indistintamente tanto arquivos `.zip` quanto `.json` antigos. Ao restaurar um `.zip`, o arquivo é descompactado e validado em memória antes de substituir a base ativa.
 
 ### 11. Ordenação Cronológica Intra-Dia Estável
@@ -187,19 +193,17 @@ Esta seção consolida as regras fundamentais que regem o cálculo, a integridad
 
 ### 12. Inicialização Segura contra Perda de Base (Arquivo Não Localizado)
 - **Eliminação de Abertura Silenciosa ou Equivalente Arbitrária**: Caso o arquivo configurado não seja localizado no caminho registrado ao abrir o app (ex.: pendrive desconectado, volume de rede indisponível ou arquivo renomeado), o aplicativo **não cria um banco vazio silenciosamente nem procura por arquivos equivalentes arbitrários**.
-- **Painel de Resgate e Escolha Explícita (`MissingDatabaseSheet`)**: Apresenta tela informativa com o caminho anterior e oferece botões rápidos para "Localizar Arquivo...", "Escolher dos Recentes..." ou "Criar Nova Base...".
+- **Painel de Resgate e Escolha Explícita**: Apresenta tela informativa com o caminho anterior e oferece botões rápidos para abrir outra base existente, escolher dos arquivos recentes ou criar nova base local / conectar ao OpenMoney Cloud.
 
-### 13. Menu Arquivo: Lista dos Últimos Arquivos Abertos ("Abrir Recente")
-- **Histórico de Bases Recentes**: O menu **Arquivo › Abrir Recente** mantém registro dos últimos 10 arquivos abertos com indicação visual (`✓`) da base atualmente ativa.
-- **Segurança de Acesso no macOS**: Utiliza Security-Scoped Bookmarks para assegurar permissão persistente de leitura/escrita em diretórios externos e nuvens.
-- **Comando de Limpeza**: Opção para limpar o histórico do menu e do sistema operacional com 1 clique.
+### 13. Histórico de Bases Locais Recentes
+- **Histórico de Bases Recentes**: O modal de **Base de Dados Local** mantém registro dos últimos arquivos `.json` abertos com indicação da base atualmente ativa e botões para abrir ou remover itens do histórico.
 
-### 14. Lembretes de Vencimento, Notificações Nativas e Conciliação (Contas a Pagar & Receber)
-- **Central Executiva de Vencimentos (`DueBillsView` / `iOSDueBillsTab`)**:
-  - Nova tela dedicada com design Liquid Glass acessível diretamente pelo menu lateral do macOS (com badge de pendências dinâmico), na aba *Vencimentos* do iOS, pelo menu **Planejamento › Contas a Pagar e Receber...** (`Cmd + Option + 5`) ou através do banner inteligente de lembrete dentro dos extratos.
+### 14. Lembretes de Vencimento e Conciliação (Contas a Pagar & Receber)
+- **Central Executiva de Vencimentos (`DueBillsView`)**:
+  - Tela dedicada acessível diretamente pelo menu lateral (com badge de pendências dinâmico), pelo atalho `Cmd/Ctrl + Option + 5`, pela **Agenda Financeira** ou através do banner inteligente de lembrete dentro dos extratos.
   - **Parâmetro Configurável de Antecedência (Padrão: 3 dias)**:
-    - O usuário pode configurar a janela temporal de alerta: **1 dia**, **2 dias**, **3 dias (padrão oficial)**, **5 dias**, **7 dias**, **10 dias**, **15 dias** ou **30 dias**.
-    - O valor é persistido nas preferências do sistema (`UserDefaults`), aplicando-se imediatamente aos filtros, contadores da barra lateral, badges de ícone e agendamento de notificações.
+    - O usuário pode configurar a janela temporal de alerta (de 1 a 60 dias, padrão oficial **3 dias**) em **Ajustes & Personalização**.
+    - O valor é persistido nas preferências (`config.json` / `localStorage`), aplicando-se imediatamente aos filtros, contadores da barra lateral e card do Dashboard.
   - **Classificação Temporal por Urgência**:
     - **Atrasadas / Vencidas** ($\Delta d < 0$ e `rec == false`): badge vermelho de alta prioridade `ATRASADO` informando a quantidade de dias decorridos.
     - **Vencendo Hoje** ($\Delta d == 0$ e `rec == false`): badge laranja de ação prioritária `HOJE`.
@@ -209,26 +213,14 @@ Esta seção consolida as regras fundamentais que regem o cálculo, a integridad
     - **Contas a Receber** ($amt > 0$): Total consolidado em centavos e contagem de créditos pendentes de compensação.
     - **Saldo Projetado Líquido**: Resultado líquido previsto ($\sum Receitas - \sum Despesas$) na janela temporal ativa.
   - **Barra de Controles & Filtros Otimizada**:
-    - Rótulos desacoplados (`Exibir:`, `Tipo:` e `Conta:`) com layout horizontal protegido contra quebra de texto, permitindo alternar rapidamente entre *Todas as Pendências*, *Atrasadas*, *Vencendo Hoje* e a *Janela Ativa*, além de filtrar por conta bancária específica.
-  - **Coluna de Data sem Quebra de Linha**:
-    - Largura dimensionada para `135pt` mantendo a data (`DD/MM/AAAA`) e o dia da semana (`· qui`) em linha única e legibilidade máxima.
+    - Filtros combináveis por janela/urgência (*Todas as Pendências*, *Atrasadas*, *Vencendo Hoje* e *Janela Ativa*), tipo (*Pagar* / *Receber*) e seleção múltipla de contas.
   - **Conciliação em 1 Clique e Auditoria em Lote**:
-    - Botão circular de conciliação integrado em cada linha. Clicar alterna o status de conciliação bancária (`rec = true`), sincronizando a perna espelhada se for transferência e removendo o item da lista de pendências com animação suave.
+    - Botão circular de conciliação integrado em cada linha. Clicar alterna o status de conciliação bancária (`rec = true`), sincronizando a perna espelhada se for transferência e removendo o item da lista de pendências.
     - Botão *"Conciliar Todas da Janela"* com confirmação de segurança para conciliação em lote.
   - **Navegação com Foco no Registro**:
-    - Botão *"Ver"* em cada linha que direciona diretamente para o extrato da conta, ajusta o mês correspondente, rola até o lançamento e aplica o realce luminoso temporário.
-- **Notificações Nativas do Sistema Operacional (macOS e iOS)**:
-  - **100% Local, Offline e Soberano**: Implementado via `UserNotifications.framework` da Apple (`NotificationManager.swift`), sem telemetria, conexões externas nem dependência de servidores na nuvem.
-  - **Resumo Inteligente Diário Matinal (Anti-Spam)**:
-    - Agendamento diário automático às 08:30 da manhã consolidando compromissos que vencem na janela (ex.: *"Você tem 2 contas a pagar (R$ 450,00) e 1 a receber (R$ 1.200,00) nos próximos 3 dias"*).
-  - **Badge Dinâmico no Ícone do App / Dock**:
-    - No macOS: Exibe a quantidade de lançamentos pendentes no Dock (`NSApplication.shared.dockTile.badgeLabel`).
-    - No iOS: Atualiza o badge numérico na tela de início (`UNUserNotificationCenter.setBadgeCount`).
-    - Ao conciliar todos os compromissos da janela, o badge é removido automaticamente.
-  - **Botão de Teste Imediato**:
-    - Botão *"Testar Notificação"* na barra de controles que solicita autorização do sistema se ainda não concedida e emite um alerta sonoro e visual de teste em 1.5s.
+    - Botão *"Ver"* em cada linha que direciona diretamente para o extrato da conta, ajusta o mês correspondente, rola até o lançamento e aplica o realce visual temporário.
 - **Banner Inteligente de Lembrete no Extrato da Conta**:
-  - Ao entrar em qualquer conta corrente ou cartão com compromissos pendentes de conciliação vencendo na janela ativa, um banner translúcido em vidro líquido surge logo acima da tabela com resumo financeiro e atalho direto *"Ver e Conciliar"*.
+  - Ao entrar em qualquer conta corrente ou cartão com compromissos pendentes de conciliação vencendo na janela ativa, um banner translúcido surge logo acima da tabela com resumo financeiro e atalho direto *"Ver e Conciliar"*.
 
 ### 15. Exportação e Importação CSV com Rastreabilidade de Fatura de Cartão e Status de Contas
 - **Colunas no CSV**: A exportação padrão inclui `"Data";"Conta";"Descrição";"Categoria";"Nota";"Valor";"Conciliado";"Fatura";"Conta Favorita";"Conta Ativa"`.
@@ -238,42 +230,13 @@ Esta seção consolida as regras fundamentais que regem o cálculo, a integridad
 - **Mapeamento Flexível na Importação**: Reconhece automaticamente cabeçalhos de fatura (`fatura`, `invoice`, `competencia`, `ciclo`) e vincula os lançamentos à chave correta (`tx.ik`), preservando o histórico de compras de cartão com total compatibilidade retroativa para arquivos antigos.
 
 ### 16. Impressão e Exportação em PDF A4 de Fatura de Cartão de Crédito e Extrato Mensal da Conta
-- **Fatura de Cartão de Crédito em PDF (`CardInvoicePrintPageView` / `CardInvoicePDFGenerator`)**:
-  - **Finalidade e Ergonomia**: Criado para facilitar a conferência minuciosa e a conciliação linha a linha entre os lançamentos registrados no OpenMoney e a fatura bancária emitida pela administradora do cartão.
-  - **Acesso no Cabeçalho e Telas**: Disponível no cabeçalho dos lançamentos da conta de cartão através do botão dedicado `[Fatura PDF ▾]` (ao lado de *"Pagar Restante / Parcial..."*), na tela de pagamento de fatura (`InvoicePaymentSheet`) e no menu de ações no iOS.
-  - **Abrangência por Fatura**: Filtra e consolida todos os lançamentos que pertencem ao ciclo da fatura em aberto/selecionada (`ik == chave` ou data pertencente ao ciclo de fechamento `closeDay`), independentemente da data de calendário do lançamento (ex.: compras efetuadas em outubro que vencem na fatura de novembro).
-  - **Cabeçalho Executivo Completo**: Nome da conta de cartão de crédito, competência da fatura (ex.: *Outubro de 2026*), dia/data exata de fechamento (`closeDate`), data de vencimento (`dueDate`), conta vinculada para débito automático/pagamento (`payAccountName`), carimbo temporal de emissão (*Emitido em DD/MM/AAAA às HH:mm*) e numeração de páginas (*Página X de Y*).
-  - **Cards KPI de Resumo Financeiro**:
-    - **Total Compras / Encargos**: Somatório das compras e despesas do ciclo em centavos.
-    - **Pagamentos / Créditos**: Somatório de todos os pagamentos e adiantamentos realizados para a fatura.
-    - **Saldo a Pagar**: Saldo remanescente exato em aberto (em vermelho se pendente ou verde se zerado).
-    - **Situação da Fatura**: Indicador semântico de status (*LIQUIDADA*, *PAGO PARCIAL* ou *EM ABERTO*).
-  - **Tabela Analítica Otimizada (Layout Amplo e Sem Cortes)**:
-    - **Ícone de Conciliação Antes da Data**: Posicionado na primeira coluna (`✓` ou `—`) com largura de 20pt, sem poluição de rótulos de texto no cabeçalho. O cabeçalho exibe apenas o ícone `✓`, maximizando a largura disponível para os dados.
-    - **Data em Linha Única**: Coluna com largura fixa de 58pt no padrão `DD/MM/AAAA`.
-    - **Descrição com Segunda Linha para Notas/Observações**: Coluna ampla de 270pt para Favorecido e Parcelas `(x/y)`. Quando o lançamento possui observação (`memo`), ela é exibida em uma segunda linha subordinada (tamanho 7.2pt em cinza secundário) logo abaixo da descrição, eliminando colunas extras e garantindo espaço integral para o nome da despesa sem qualquer corte de texto.
-    - **Categoria Ampla**: Coluna generosa de 115pt sem truncamento de categorias ou subcategorias.
-    - **Valor Sem "R$" e em Linha Única**: Coluna de 87pt alinhada à direita exibindo apenas o valor numérico formatado (`1.250,00` ou `+ 1.250,00`), eliminando quebras de linha indesejadas e garantindo legibilidade imediata com precisão contábil.
-  - **Barra de Fechamento**: Resumo no rodapé com contagem total de lançamentos, total de despesas, créditos e saldo a pagar.
-- **Extrato Mensal da Conta em PDF (`AccountStatementPrintPageView` / `AccountStatementPDFGenerator`)**:
-  - **Finalidade e Abrangência**: Atende a todas as demais contas do sistema (Conta Corrente, Poupança, Investimentos, Dinheiro em Carteira, etc.).
-  - **Acesso no Cabeçalho e Menus**: Botão dedicado `[Extrato PDF ▾]` ao lado de `[CSV / QIF ▾]` no cabeçalho da conta no macOS, itens correspondentes dentro do menu de exportação e menu de impressão/compartilhamento na barra superior do iOS.
-  - **Governança de Saldos Obrigatória**:
-    - **Saldo Inicial Real (`openingReal`)**: Posição consolidada de abertura do mês com lançamentos já compensados.
-    - **Saldo Inicial Previsto (`openingPred`)**: Posição projetada de abertura considerando compromissos agendados.
-    - **Total de Entradas (`+`)**: Somatório de todas as receitas, créditos e transferências recebidas no mês.
-    - **Total de Saídas (`−`)**: Somatório de todas as despesas, débitos e transferências enviadas no mês.
-    - **Saldo Final Real**: Posição líquida real de encerramento do mês.
-    - **Saldo Final Previsto**: Posição projetada de encerramento considerando todos os compromissos do mês.
-  - **Saldo Acumulado por Quebra Diária em Uma Linha**:
-    - Elimina a coluna lateral de saldo acumulado que comprimia as demais colunas horizontalmente.
-    - As transações fluem organizadas por dia com as colunas otimizadas (`[✓] | DATA | DESCRIÇÃO (com nota na 2ª linha) | CATEGORIA | VALOR`).
-    - Ao final de cada dia com movimentações, uma barra horizontal de quebra diária exibe o **Saldo Real do dia** (e o **Previsto**, caso divirja do real), mantendo o extrato limpo, arejado e fácil de auditar contra o extrato do banco.
-  - **Barra de Fechamento**: Consolidação com total de movimentações, total de créditos, total de débitos, resultado líquido do mês e saldo final real.
-- **Mecanismo de Geração Vetorial e Paginação Inteligente**:
-  - **Suporte Multi-Páginas Sem Cortes**: Utiliza particionamento automático de lançamentos em blocos (`chunkList`), dimensionando a primeira página com cabeçalho expandido e KPIs (até 18-20 itens) e páginas subsequentes com mini-cabeçalho compacto (até 26 itens), garantindo aproveitamento estético de 100% da folha A4 padrão sem estouros de margem ou quebras de valor.
-  - **Impressão Nativa**: Integração com `NSPrintOperation` e `PDFDocument` no macOS com suporte a diálogo padrão de impressão, impressoras físicas, AirPrint e spool do sistema, e `UIPrintInteractionController` no iOS.
-  - **Exportação Direta em Arquivo PDF**: Gravação de arquivo `.pdf` vetorial limpo com `NSSavePanel` no macOS e `ShareLink` com `PDFExportItem` (`Transferable`) no iOS.
+- **Fatura de Cartão de Crédito e Extrato Mensal em PDF (`pdf_report_generator.dart`)**:
+  - **Finalidade e Ergonomia**: Criado para facilitar a conferência minuciosa e a conciliação linha a linha entre os lançamentos registrados no OpenMoney e o extrato ou fatura emitida pelo banco.
+  - **Acesso no Cabeçalho e Telas**: Disponível no cabeçalho dos lançamentos (botão de PDF) e na barra de ações de cada conta ou de **Lançamentos Gerais**.
+  - **Abrangência por Fatura**: Filtra e consolida todos os lançamentos pertencentes ao ciclo da fatura selecionada (`ik`), independentemente da data de calendário da compra.
+  - **Cabeçalho Executivo e KPIs**: Nome da conta/cartão, competência, datas de fechamento/vencimento, conta de débito vinculada, carimbo de emissão, numeração de páginas, totais de compras/créditos, saldo a pagar e status (*LIQUIDADA*, *PAGO PARCIAL* ou *EM ABERTO*).
+  - **Extrato Mensal com Governança de Saldos e Quebra Diária**: Exibe Saldo Inicial (Real/Previsto), Entradas, Saídas, Saldo Final e barra horizontal de fechamento diário ao final de cada dia com movimentações.
+  - **Paginação Vetorial Multi-Páginas**: Geração vetorial limpa em folha A4 (`595 x 842 pt`) com suporte a salvamento direto via `NativeFilePicker` no Desktop e compartilhamento/download no Web e Mobile.
 
 ### 17. OpenMoney Coletor Mobile (PWA), Reconhecimento Ótico (OCR) e Importação Segura
 - **Arquitetura Desacoplada de Entrada Rápida ("Append-Only Inbox")**:
@@ -311,12 +274,12 @@ Esta seção consolida as regras fundamentais que regem o cálculo, a integridad
   2. *Nível 2 (Sinônimos Bancários & Token Scorer)*: Algoritmo heurístico que remove ruídos (`Mastercard`, `Visa`, `Cartão`, `Crédito`) e reconhece sinônimos (`UV` $\leftrightarrow$ `Ultravioleta`, `Amex` $\leftrightarrow$ `American Express`, `Carbon` $\leftrightarrow$ `C6 Crédito`), com desempate de categorias (evita associar cartões Platinum a UV).
   3. *Nível 3 (Memória Habitual do Estabelecimento — `lastAcc`)*: Grava e reutiliza a última conta utilizada para aquele mesmo favorecido.
   4. *Nível 4 (Fallback)*: Conta favorita ativa (★) ou primeira conta ativa.
-- **Importação Nativa no macOS com Janela de Revisão Visual (`Cmd + Option + M`)**:
-  - Disponível no menu **Importar > Lançamentos do Celular (openmoney_inbox.json)...** com o atalho oficial **`Cmd + Option + M`** (mantendo `Cmd + Shift + M` reservado para Mover Base).
+- **Importação no Desktop com Janela de Revisão Visual (`Cmd/Ctrl + Option + M`)**:
+  - Disponível em **Módulos › Importação / Exportação** com o atalho oficial **`Cmd/Ctrl + Option + M`**.
   - **Prevenção Rigorosa de Duplicidades**: Transações já existentes na base são detectadas por assinatura única (conta, data, favorecido, valor e categoria) e identificador, sendo ignoradas automaticamente para evitar lançamentos repetidos.
   - **Associação Automática de Cartão de Crédito**: Para contas do tipo cartão de crédito, o sistema calcula dinamicamente a competência da fatura (`ik`) com base na data do lançamento e no fechamento do cartão.
   - **Auto-Cadastro de Categorias Inéditas**: Novas categorias utilizadas no celular são registradas automaticamente na árvore de categorias da base.
-  - **Janela Modal de Revisão (`MobileInboxImportSummarySheet`)**: Exibe painel detalhado em Liquid Glass com contagem de importações, total de despesas, total de receitas, duplicados ignorados e a lista linha a linha de cada item adicionado com data, conta, favorecido, categoria e valor formatado.
+  - **Janela Modal de Revisão**: Exibe painel detalhado com contagem de importações, total de despesas, total de receitas, duplicados ignorados e a lista linha a linha de cada item adicionado com data, conta, favorecido, categoria e valor formatado.
 
 ### 18. Importação Inteligente de Comprovantes via OCR Nativo e IA Multimodal (ADR 007)
 - **Varredura em Lote de Documentos Fiscais**: Seleção de pasta com recibos em PDF, PNG, JPG, JPEG e HEIC.
@@ -410,8 +373,8 @@ O script executa `git pull origin main`, compila `flutter build windows --releas
     - **Já Pago** (adiantamentos e pagamentos parciais realizados).
     - **Saldo a Pagar** / Status **LIQUIDADA** (verde esmeralda).
     - Datas exatas de fechamento, vencimento e conta de débito vinculada.
-- **Botão "Pagar / Adiantar..." (`InvoicePaymentSheet`)**:
-  - Interface dedicada no macOS e iOS para efetuar pagamentos integrais ou adiantamentos parciais em qualquer data.
+- **Botão "Pagar / Adiantar..."**:
+  - Interface dedicada para efetuar pagamentos integrais ou adiantamentos parciais em qualquer data.
   - Atalho instantâneo **"Preencher Saldo Restante"**.
   - Seleção da conta de débito e data do pagamento.
 - **Abatimento Automático no Vencimento**:
@@ -420,40 +383,37 @@ O script executa `git pull origin main`, compila `flutter build windows --releas
 - **Seleção Manual de Fatura (Override)**:
   - Seletor de fatura presente tanto na barra rápida de inserção quanto na edição do lançamento.
   - Permite alocar compras para faturas anteriores ou futuras (com indicação da fatura padrão calculada pelo fechamento).
-- **Identificação Visual**: Tag roxa com o mês da fatura (`Fatura Mês/Ano`) em cada linha de lançamento de cartão no macOS e iOS.
+- **Identificação Visual**: Tag destacada com o mês da fatura (`Fatura Mês/Ano`) em cada linha de lançamento de cartão.
 
 ### 3. Livro-Caixa e Tabela de Lançamentos Inteligente
 - **Autocompletar Preditivo de Beneficiário com Classificação Automática**:
   - Ao digitar os primeiros caracteres do beneficiário, o OpenMoney busca no histórico e exibe sugestões contextuais.
   - **Classificação Imediata**: Ao selecionar a sugestão (via clique, toque ou tecla `Enter`), o sistema preenche automaticamente a **última categoria** e o **tipo** (Despesa/Receita) utilizados para aquele beneficiário.
-  - **macOS**: Sugestões flutuantes integradas à barra de inserção com navegação por teclado.
-  - **iOS**: Carrossel horizontal de chips de sugestão tátil logo abaixo do campo.
 - **Mover Lançamento de Conta**:
-  - Na tela de edição de lançamentos (`TransactionEditSheet`), é possível selecionar uma nova conta de destino.
+  - Na tela de edição de lançamentos (`TransactionModal`), é possível selecionar uma nova conta de destino.
   - Conversão inteligente de faturas de cartão e propagação atômica para séries recorrentes, parcelamentos futuros e transferências.
 - **Agrupamento Cronológico Dia a Dia**:
   - Extrato agrupado por data com indicação do dia da semana (ex: `15/10/2026 · Qui`).
   - Fechamento diário com indicação do saldo real e previsto acumulado ao final de cada dia.
-- **Colunas Redimensionáveis no macOS**: Divisores arrastáveis entre as colunas (**Data**, **Descrição/Beneficiário**, **Categoria**, **Nota** e **Valor**) com salvamento do layout.
-- **Conciliação Bancária Interativa**: Botão circular de conciliação com estilo Liquid Glass para alternar entre pendente e conciliado com 1 clique/toque.
+- **Modo Lista Diária e Modo Datagrid**: Alternância entre agrupamento por dia e tabela contínua com logotipo da conta, tags sutis de metadados e ações ao passar o mouse.
+- **Conciliação Bancária Interativa**: Botão circular de conciliação para alternar entre pendente e conciliado com 1 clique/toque.
 - **Ações Rápidas em Cada Linha (Editar, Copiar e Excluir)**:
-  - Botão de **Editar** (`pencil`): abre o modal de alteração do registro e escopo de séries.
-  - Botão de **Copiar** (`doc.on.doc`): duplica o lançamento abrindo a tela de cópia com data atual, campos pré-preenchidos e liberdade para trocar conta, valor e modo (recorrente/parcelado).
-  - Botão de **Excluir** (`trash`): remove o lançamento mediante confirmação de segurança.
+  - Botão de **Editar**: abre o modal de alteração do registro e escopo de séries.
+  - Botão de **Copiar**: duplica o lançamento abrindo a tela de cópia com data atual, campos pré-preenchidos e liberdade para trocar conta, valor e modo (recorrente/parcelado).
+  - Botão de **Excluir**: remove o lançamento mediante confirmação de segurança.
 - **Confirmação Nativa de Exclusão**: Diálogo de segurança exibindo descrição, valor e data antes de excluir lançamentos avulsos.
-- **Busca e Filtro em Tempo Real**: Barra de busca instantânea filtrando por beneficiário, categoria ou anotações na velocidade da digitação no mês corrente.
-- **Navegação Rápida entre Meses e Seletor Direto de Ano/Mês (`MonthYearQuickPicker`)**:
-  - Além da navegação sequencial com setas (`‹` e `›`), o cabeçalho do mês é interativo (`calendar` + `chevron.down`).
-  - Permite abrir popover com controle de anos (stepper `‹ Ano ›`, menu com anos existentes na base de dados) e grade com os 12 meses (Jan a Dez).
-  - Salto imediato de múltiplos anos ou meses com 1 clique (ex: voltar de 2026 para 2020), além de botão de retorno rápido para o mês atual (*Hoje*).
+- **Busca e Filtro em Tempo Real**: Barra de busca instantânea filtrando por beneficiário, categoria, tag ou anotações na velocidade da digitação no mês corrente.
+- **Navegação Rápida entre Meses e Seletor Direto de Ano/Mês**:
+  - Além da navegação sequencial com setas (`‹` e `›`), o cabeçalho do mês é interativo.
+  - Permite abrir popover com controle de anos, grade com os 12 meses (Jan a Dez) e botão de retorno rápido para o mês atual (*Hoje*).
 - **Rodapé Mensal Flutuante**: Indicadores de total de receitas, despesas e saldo líquido do mês selecionado.
-- **Rotina de Exclusão de Lançamentos em Lote (Barra de Menus macOS e Base iOS)**:
-  - Menu **Lançamentos › Excluir Lançamentos em Lote...** e Menu **Arquivo › Excluir Lançamentos por Período / Conta...**.
+- **Rotina de Exclusão de Lançamentos em Lote**:
+  - Acessível em **Módulos › Excluir Lançamentos** (ou pela seleção múltipla na tela **Lançamentos**).
   - Permite expurgar movimentações de uma conta específica ou de todas as contas simultaneamente.
   - Suporta seleção entre "Todo o Histórico" ou intervalo personalizado com data inicial e final (com atalhos: Ano Atual, Ano Anterior, Mês Atual, Últimos 12M e Até Hoje).
   - Preserva estritamente as contas, seus saldos de abertura e todas as categorias e subcategorias cadastradas.
   - Alerta de risco em tempo real com estatísticas de impacto financeiro (*live preview*) e confirmação obrigatória.
-  - **Backup Prévio Obrigatório**: Exportação compulsória de arquivo JSON da base completa via `NSSavePanel` antes de efetuar a exclusão (se cancelado o backup, a exclusão é abortada).
+  - **Backup Prévio Obrigatório**: Geração compulsória de cópia de segurança em `.zip` antes de efetuar a exclusão (se cancelado o backup, a exclusão é abortada).
   - Recálculo dinâmico automático de conciliações e faturas de cartão de crédito (`syncCards`).
 - **Ajuste Inteligente de Previsões Orçamentárias ("Ajustar Previsões")**:
   - **Botão na Barra do Mês e Tela de Previsões**: Localizado estrategicamente ao lado do filtro e da busca rápida no cabeçalho do extrato e na tela dedicada de Previsões.
@@ -521,17 +481,16 @@ O script executa `git pull origin main`, compila `flutter build windows --releas
   - Indicador visual com badge `"OCULTA DE RELATÓRIOS"` para categorias configuradas para não pontuar nos relatórios analíticos.
 - **Prevenção de Lançamentos Órfãos**:
   - Categorias sem lançamentos exigem confirmação explícita antes de serem excluídas.
-  - Categorias em uso não podem ser excluídas diretamente; o sistema abre a modal de substituição (`CategoryDeleteSheet`) para reclassificar todos os lançamentos para outra categoria.
+  - Categorias em uso não podem ser excluídas diretamente; o sistema abre o modal de substituição para reclassificar todos os lançamentos para outra categoria.
 - **Importação e Exportação Estruturada em CSV**:
   - **Exportação com Padrão Hierárquico**: Gera arquivo CSV contendo `"Tipo"`, `"Categoria Principal"`, `"Subcategoria"` e a coluna combinada `"Categoria Completa"` formatada com o símbolo `"›"` (ex.: `"Alimentação › Bares e Restaurantes"`, `"Transportes › Combustível"`).
   - **Importação Resiliente**: Detecção automática de delimitadores (`;`, `,`, tab), suporte a formatos combinados com separadores (`›`, `>`, `/`), criação automática da categoria-pai e prevenção contra duplicatas.
-  - Acesso direto por botões dedicados no cabeçalho da tela no macOS e no menu de ações no iOS.
 - **Destaque Visual ao Passar o Mouse (*Hover Highlight*)**:
-  - Feedback visual ergonômico idêntico ao extrato do livro-caixa: ao passar o mouse sobre qualquer linha de categoria ou subcategoria, a linha inteira recebe um fundo translúcido sutil (`Color.primary.opacity(0.04)` / 4% de opacidade) com cantos arredondados de 6px e transição fluida de 120ms.
-- **Grid de Detalhamento dos Lançamentos por Categoria (`CategoryTransactionsDetailSheet`)**:
+  - Feedback visual ergonômico idêntico ao extrato do livro-caixa: ao passar o mouse sobre qualquer linha de categoria ou subcategoria, a linha inteira recebe um fundo translúcido sutil com cantos arredondados e transição fluida.
+- **Grid de Detalhamento dos Lançamentos por Categoria (`CategoryDrillDownDialog`)**:
   - Botão dedicado **"Lançamentos"** e pílula interativa de contagem em cada linha de categoria e subcategoria.
-  - Modal com grid completo e estruturado contendo: **Conta** (com ícone específico de banco ou cartão de crédito), **Data** (formatada `DD/MM/AAAA` monoespaçada), **Descrição/Favorecido** (com tags de recorrência e fatura), **Categoria Completa**, **Nota/Observação** e **Valor** (colorido em verde para receitas e vermelho para despesas).
-  - **Filtro de busca em tempo real**, ordenação por data, valor e descrição, atalho de duplo clique para editar o lançamento diretamente e **exportação em CSV** da relação exibida.
+  - Modal com grid completo e estruturado contendo: **Conta** (com logotipo oficial), **Data** (formatada `DD/MM/AAAA` monoespaçada), **Descrição/Favorecido** (com tags de recorrência e fatura), **Categoria Completa**, **Nota/Observação** e **Valor** (colorido em verde para receitas e vermelho para despesas).
+  - **Filtro de busca em tempo real**, filtro rápido de conciliação, ordenação por data, valor e descrição, atalho para editar o lançamento diretamente e **exportação em CSV** da relação exibida.
 
 ### 8. Planejamento Financeiro: Limite de Gastos Mensal e Alerta Preventivo de Orçamento
 - **Metas e Tetos de Gastos por Categoria**: Definição de limites mensais por categoria de despesa em moeda base.
@@ -580,33 +539,30 @@ O script executa `git pull origin main`, compila `flutter build windows --releas
 
 ### 10. Relatórios e Análise Mensal
 - **Exclusão de Transferências e Categorias Neutras**: Não exibe e não soma nos totais de receitas e despesas transferências entre contas e categorias marcadas como fora dos relatórios (ex.: "Transferencias (C)", "Transferencias (D)").
-- **Navegação de Mês com Seletor Rápido (`MonthYearQuickPicker`)**:
-  - Cabeçalho interativo com ícone de calendário e indicador de expansão (`calendar` e `chevron.down`) ao lado dos botões sequenciais de anterior (‹) e próximo (›), além do atalho "Hoje".
-  - Popover de salto temporal em 2 cliques: seletor de anos (‹, ›, atalhos "Ano Anterior" / "Próximo" e menu suspenso com anos presentes no banco de dados), grade 4x3 dos 12 meses (com iluminação do mês selecionado e mês corrente) e botão "Mês Atual (Hoje)".
-  - Disponível e sincronizado tanto no macOS (`ReportsView`) quanto no iOS (`iOSReportsTab`).
-- **Cards de Métricas Liquid Glass**: Receitas, Despesas, Saldo Líquido do Mês e **Taxa de Poupança** (*Savings Rate* percentual).
+- **Navegação de Mês com Seletor Rápido**:
+  - Cabeçalho interativo com ícone de calendário ao lado dos botões sequenciais de anterior (`‹`) e próximo (`›`), além do atalho "Hoje".
+  - Popover de salto temporal em 2 cliques: seletor de anos, grade 4x3 dos 12 meses e botão "Mês Atual (Hoje)".
+  - Disponível em todas as plataformas (Desktop, Web e Mobile) em `ReportsView`.
+- **Cards de Métricas**: Receitas, Despesas, Saldo Líquido do Mês e **Taxa de Poupança** (*Savings Rate* percentual).
 - **Distribuição Gráfica por Categoria**: Gráfico de barras proporcional com ranking e percentual de participação de cada categoria e subcategoria no total do mês.
 - **Drill-down Interativo por Categoria e Subcategoria**:
-  - **Clique Direto para Detalhar**: Ao clicar na linha de qualquer categoria principal ou subcategoria nas listas de Receitas ou Despesas (com realce ao passar o mouse e cursor de mão no macOS, e toque com `chevron.right` no iOS), o sistema abre instantaneamente a janela modal com todos os lançamentos que compõem aquele valor.
+  - **Clique Direto para Detalhar**: Ao clicar na linha de qualquer categoria principal ou subcategoria nas listas de Receitas ou Despesas, o sistema abre instantaneamente a janela modal com todos os lançamentos que compõem aquele valor.
   - **Filtro Contextual do Mês**: Abre automaticamente pré-filtrado para o mês ativo analisado no relatório (assegurando que o total bata no centavo com a barra de progresso), incluindo seletor rápido no cabeçalho para alternar entre o mês em questão e o histórico completo (*Todos os períodos*).
   - **Granularidade Precisa**: Clicar na categoria principal detalha todos os lançamentos dela e de suas subcategorias; clicar na subcategoria foca estritamente nos lançamentos específicos daquela subcategoria.
-  - **Auditoria e Ações Rápidas**: Visualização de Conta, Data, Descrição, Categoria, Nota e Valor, com busca instantânea, ordenação, atalho de duplo clique para editar o lançamento e botão de exportação em CSV do extrato da categoria.
-- **Impressão e Exportação em PDF Adaptada em 1 Página (`MonthlyReportPrintView` / `MonthlyReportPDFGenerator`)**:
-  - **Menu e Atalhos de Impressão**: Menu "Imprimir / PDF" na barra superior do relatório no macOS com atalho global `Cmd + P`, item no menu Arquivo/Exportar, e botão na barra de navegação/rodapé no iOS.
-  - **Impressão Nativa**: Diálogo padrão de impressão do macOS (`NSPrintOperation`) com suporte completo a impressoras físicas, AirPrint e "Salvar como PDF...", e `UIPrintInteractionController` no iOS.
-  - **Exportação Direta em PDF**: Geração vetorial direta de arquivo `.pdf` via `NSSavePanel` no macOS e `ShareLink` (Salvar em Arquivos, AirDrop, etc.) no iOS.
-  - **Design Calibrado para 1 Página A4**: Layout executivo profissional (595 x 842 pt) com cabeçalho oficial OpenMoney com data/hora de emissão, cards KPI de resumo financeiro, distribuição lado a lado em 2 colunas (Receitas à esquerda, Despesas à direita) com barras de participação percentual e condensação adaptativa de subcategorias e categorias excedentes, barra de saldo líquido final e rodapé de autenticação, garantindo adaptação perfeita em 1 página única.
+  - **Auditoria e Ações Rápidas**: Visualização de Conta, Data, Descrição, Categoria, Nota e Valor, com busca instantânea, filtro de conciliação, ordenação, edição direta e botão de exportação em CSV.
+- **Impressão e Exportação em PDF Adaptada em 1 Página (`pdf_report_generator.dart`)**:
+  - **Acesso Rápido**: Botão compacto de PDF na barra superior do relatório com suporte a salvamento direto via `NativeFilePicker` (Desktop) ou compartilhamento/download (Web e Mobile).
+  - **Design Calibrado para 1 Página A4**: Layout executivo profissional (595 x 842 pt) com cabeçalho oficial OpenMoney com data/hora de emissão, cards KPI de resumo financeiro, distribuição lado a lado em 2 colunas (Receitas à esquerda, Despesas à direita) com barras de participação percentual, barra de saldo líquido final e rodapé de autenticação.
 
-### 11. Central de Importação e Exportação (CSV e QIF — Microsoft Money 99)
-- **Central de Importação/Exportação CSV (`CSVImportExportSheet`)**:
-  - Modal dedicada no macOS (`Cmd + Option + I`) e na aba Base de Dados no iOS.
+### 11. Central de Importação e Exportação (CSV, OFX e QIF — Microsoft Money 99)
+- **Central Unificada (`ImportExportView`)**:
+  - Acessível em **Módulos › Importação / Exportação** (atalho `Cmd/Ctrl + Option + I` no Desktop).
   - Permite escolher a conta de destino (automática pela coluna do CSV ou conta fixa selecionada).
   - **Pré-Verificação e Auto-Criação de Contas**: Examina a coluna de contas antes de importar e cria automaticamente as contas ausentes no cadastro antes de associar os lançamentos, evitando que transações de contas distintas sejam misturadas na mesma conta.
   - **Flag de Controle de Duplicidade** (*Permitir importação de lançamentos duplicados*):
     - **Desativado (Padrão de Segurança)**: Verificação instantânea $O(1)$ por chave única (`conta|data|valor|favorecido`). Ignora transações idênticas já cadastradas e informa no resumo final a quantidade de lançamentos duplicados ignorados.
     - **Ativado**: Permite importar transações idênticas caso o usuário opte por carregar deliberadamente lançamentos com mesma conta, data, valor e favorecido.
-  - Disponível também diretamente no seletor de arquivos do macOS (`NSOpenPanel`) através de checkbox integrada como *accessory view*.
-- **Exportação CSV Universal**: Por conta individual ou de todas as contas consolidadas com filtros de período (todo o período, mês específico ou intervalo personalizado início/fim), cabeçalho padrão, valores BRL e UTF-8 com BOM (compatível com Excel, Numbers e Google Planilhas).
+- **Exportação CSV Universal**: Por conta individual ou de todas as contas consolidadas com filtros de período (todo o período, mês específico ou intervalo personalizado início/fim), cabeçalho padrão (17 colunas multi-moeda + tags + saldo inicial), valores BRL e UTF-8 com BOM (compatível com Excel, Numbers e Google Planilhas).
 - **Importação QIF do Microsoft Money 99 e Quicken**:
   - Suporte completo ao formato `.qif` clássico.
   - Decodificação resiliente com fallback para **Windows CP1252 / Latin-1**, preservando acentos e caracteres especiais originais do Money 99.
@@ -614,60 +570,39 @@ O script executa `git pull origin main`, compila `flutter build windows --releas
   - Identificação e pré-criação automática de contrapartes em transferências entre contas no padrão `[NomeDaConta]`.
   - Relatório pós-importação detalhado com total de transações importadas, duplicatas ignoradas, novas categorias cadastradas e novas contas criadas.
 
-### 12. Gestão da Base de Dados na Barra de Menus (macOS) e Nuvem
-- **Exibição do Nome da Base na Barra de Título e no Cabeçalho**:
-  - A barra superior do aplicativo e a barra de título da janela do macOS exibem dinamicamente o nome do arquivo da base atualmente carregada (ex: `OpenMoney — openmoney.json`), assegurando total transparência sobre qual banco de dados está ativo em tempo real.
-- **Criação de Nova Base de Dados**: Opção **Nova Base de Dados...** (`Cmd + N`) permitindo escolher nome de arquivo e pasta pelo `NSSavePanel` (iCloud, pasta de rede, etc.).
-- **Acesso Completo via Menu Arquivo**:
-  - *Nova Base de Dados...* (`Cmd + N`)
-  - *Abrir Base de Dados...* (`Cmd + O`)
-  - *Abrir Recente* (submenu dinâmico com histórico de até 10 bases)
-  - *Mover Base de Dados (Sincronizar)...* (`Cmd + Shift + M`)
-  - *Central de Importação/Exportação CSV...* (`Cmd + Option + I`)
-  - Menu suspenso *Exportar* (CSV por conta ou consolidado, Categorias em CSV, Relatório Mensal em PDF e Backup Completo ZIP/JSON via `Cmd + Shift + E`).
-  - Menu suspenso *Importar* (Lançamentos em CSV via `Cmd + I`, Categorias em CSV, Arquivos QIF via `Cmd + Shift + Q` e Restaurar Backup ZIP/JSON).
-  - Menu suspenso *Backups de Segurança* (Histórico de Backups via `Cmd + Shift + B`, Criar Backup em ZIP Agora e Revelar Pasta de Backups no Finder).
-  - *Excluir Lançamentos por Período / Conta...* (limpeza em lote segura com backup prévio).
-  - *Revelar Base no Finder*.
-- **Barra Lateral Limpa**: Os botões de gerenciamento de banco de dados foram transferidos para a barra de menus do sistema macOS, garantindo ergonomia e deixando os cartões de Patrimônio Líquido com total destaque visual.
-- **Sincronização Livre na Nuvem**: Suporte nativo para armazenar a base `openmoney.json` no iCloud Drive, Dropbox, Google Drive, OneDrive ou localmente.
+### 12. Gestão da Base de Dados Local e Nuvem
+- **Exibição do Nome da Base e Status Cloud**:
+  - A barra superior e o rodapé da barra lateral exibem dinamicamente o modo ativo (**Local** com nome do arquivo `.json` ou **Online** com e-mail conectado no OpenMoney Cloud).
+- **Gestão Completa na Interface**:
+  - Alternância em 1 clique entre **Modo Local** e **Modo Online (Sync v2)** no rodapé da barra lateral (Desktop).
+  - Criação de nova base local (`openmoney.json`), abertura de base existente via `NativeFilePicker`, histórico de arquivos recentes e gestão de múltiplas contas salvas no OpenMoney Cloud.
+- **Sincronização Livre na Nuvem**: Suporte nativo para armazenar a base `openmoney.json` no iCloud Drive, Dropbox, Google Drive, OneDrive ou sincronizar em tempo real via OpenMoney Cloud.
 - **Gravação Atômica e Limpeza de Resíduos**:
-  - Gravação estritamente atômica utilizando arquivos temporários (`.tmp`) e substituição segura (`replaceItemAt`), imune a falhas de energia ou encerramento inesperado.
-  - Descontinuação do antigo arquivo `openmoney.json.bak` solto, com limpeza automática de arquivos legados da pasta da base.
+  - Gravação estritamente atômica utilizando arquivos temporários (`.tmp.<pid>`) e substituição segura (`renameSync`), imune a falhas de energia ou encerramento inesperado.
+  - Descontinuação do antigo arquivo `openmoney.json.bak` solto.
 - **Arquitetura de Alta Performance ($O(1)$)**:
   - Cache estruturado em memória de lançamentos por conta e por mês.
   - Transição instantânea entre contas e meses, mesmo em bases com mais de **30.000 lançamentos** e arquivos JSON de mais de 5 MB.
-  - Gravação assíncrona em thread secundária com *debounce* de 350ms, eliminando qualquer travamento ou engasgo na interface do usuário.
+  - Gravação assíncrona com *debounce* de 350ms, eliminando qualquer travamento na interface do usuário.
 
 ### 13. Rotina Inteligente de Backups em ZIP com Retenção de 7+ Dias (`BackupManager`)
-- **Fim da Sobrescrita do `.bak`**: Anteriormente, cada alteração no app sobrescrevia cegamente o `.bak` da pasta local em apenas 350 milissegundos, impedindo a recuperação de erros cometidos minutos ou dias antes. A nova arquitetura isola o histórico em snapshots versionados e imutáveis.
+- **Fim da Sobrescrita do `.bak`**: O histórico é isolado em snapshots versionados e imutáveis.
 - **Compressão Máxima em `.zip` (Economia de ~85% a 90%)**:
-  - O JSON da base de dados é altamente redundante em termos de chaves textuais. A compactação nativa em ZIP reduz uma base de vários megabytes para poucas centenas de kilobytes.
-  - Gera arquivos compatíveis nativamente com qualquer sistema operacional (macOS, Windows, Linux, iOS).
+  - O JSON da base de dados é compactado nativamente em ZIP, reduzindo uma base de vários megabytes para poucas centenas de kilobytes, compatível com qualquer sistema operacional.
 - **Pasta Isolada e Protegida**:
-  - Localização padrão: `~/Library/Application Support/OpenMoney/Backups/`.
-  - A pasta de trabalho da base ativa (seja no iCloud Drive, Documentos ou Dropbox) permanece 100% limpa, sem poluição de arquivos temporários ou backups intermediários.
-- **Geração Automática de Snapshot Diário**:
-  - No primeiro salvamento do dia ou ao inicializar o aplicativo, o sistema gera automaticamente uma cópia de segurança nomeada no formato:
-    ```
-    openmoney-backup-YYYY-MM-DD.zip
-    ```
-  - Executado em thread secundária assíncrona (`Task.detached(priority: .utility)`), sem impactar o desempenho ou a taxa de quadros (60 fps) da interface gráfica.
-- **Política de Retenção de 7 Dias com Salvaguarda de Quantidade**:
-  - Rotina automática de expurgo (`pruneBackups`): analisa os arquivos compactados e remove os backups mais antigos que 7 dias corridos.
-  - **Trava de Segurança Inviolável**: O expurgo só é executado se existirem **mais de 7 backups** na pasta. Se o usuário ficar dias ou semanas sem abrir o OpenMoney, os últimos snapshots são integralmente preservados, garantindo sempre no mínimo uma semana completa de pontos de restauração.
+  - Localização padrão: `~/Library/Application Support/OpenMoneyNew/Backups/` (macOS) ou `%APPDATA%\OpenMoneyNew\Backups\` (Windows).
+  - A pasta de trabalho da base ativa (seja no iCloud Drive, Documentos ou Dropbox) permanece 100% limpa.
+- **Geração Automática de Snapshot Diário (até 4 por dia)**:
+  - Ao inicializar o app ou após alterações relevantes, o sistema gera cópias de segurança compactadas (`openmoney-backup-YYYY-MM-DD.zip` ou `openmoney-cloud-[email]-backup-[YYYY-MM-DD].zip`) em segundo plano sem impactar a fluidez da interface.
+- **Política de Retenção de 7+ Dias com Salvaguarda de Quantidade**:
+  - Rotina automática de expurgo (`pruneBackups`): analisa os arquivos compactados e remove apenas backups antigos além da janela mínima, preservando sempre o mínimo de pontos de restauração mesmo em uso esporádico.
 - **Backups Pontuais com Timestamp**:
   - Snapshots com carimbo de segundo (`YYYY-MM-DD_HHmmss`) gerados automaticamente antes de operações sensíveis (como exclusão de lançamentos em lote) e sob demanda manual pelo usuário.
-- **Janela Modal de Histórico de Backups (`Cmd + Shift + B`)**:
-  - Acessível pelo atalho global `Cmd + Shift + B` ou pelo menu *Arquivo › Backups de Segurança › Histórico de Backups (Últimos 7 Dias)...*.
-  - Exibe a lista cronológica decrescente dos arquivos `.zip` com ícones Apple SF Symbol `doc.zipper`.
-  - Informações detalhadas de cada ponto: nome do arquivo, data e hora de criação e tamanho compactado em KB/MB.
-  - Botão **Restaurar**: diálogo de confirmação com 1 clique para restaurar a base e recarregar os dados instantaneamente.
-  - Botão **Criar Backup Agora**: gera um snapshot manual imediato.
-  - Botão **Revelar Pasta no Finder**: abre diretamente o diretório de backups no macOS.
+- **Modal de Histórico de Backups (`Cmd/Ctrl + Shift + B`)**:
+  - Acessível pelo atalho ou em **Módulos › Backups de Segurança**.
+  - Exibe a lista cronológica decrescente dos arquivos `.zip` com nome do arquivo, data/hora e tamanho compactado, além dos botões **Restaurar**, **Criar Backup Agora** e **Abrir Pasta de Backups**.
 - **Restauração Universal (ZIP e JSON)**:
-  - O painel de restauração suporta arquivos `.zip` e `.json`.
-  - Ao selecionar um arquivo `.zip`, o motor extrai o banco em sandbox temporária, valida a integridade da estrutura `Database` e aplica a migração e conciliação atômica.
+  - O painel de restauração suporta arquivos `.zip` e `.json`. Ao restaurar no Modo Online, a base restaurada é validada e sincronizada para a nuvem com atualização imediata dos demais dispositivos.
 
 ### 14. Experiência Multiplataforma e Usabilidade
 - **Menu Planejamento na Barra Superior do macOS**:
@@ -748,37 +683,38 @@ O script executa `git pull origin main`, compila `flutter build windows --releas
 
 ### 18. Dashboard Geral e Cockpit Executivo (`DashboardOverviewView`)
 - **Cockpit Central de Saúde Financeira**:
-  - Grid responsivo de 1 a 3 colunas calibrado com alinhamento superior (`GridRow(alignment: .top)`).
+  - Grid responsivo de 1 a 3 colunas alinhadas pelo topo.
   - Reordenação interativa dos cards com botões de navegação lateral (`←` e `→`).
   - Saudação temporal adaptativa no cabeçalho e data extensa.
-- **Cards Integrados no macOS e iOS**:
+- **Cards Integrados (Desktop, Web e Mobile)**:
   1. **Patrimônio Consolidado**: 3 blocos proporcionais (Saldo Real, Previsto no Mês e Previsto no Ano), com modo de privacidade estritamente isolado (botão de olho).
-  2. **Contas**: Saldos bancários ativos (excluindo cartões) com detalhamento de **Saldo Real** e **Previsto do Mês**, sem botões manuais de reordenação na linha (seguindo estritamente a hierarquia da barra lateral) e com filtro de saldo zero.
-  3. **Faturas de Cartão de Crédito**: Exibição individual dos cartões com indicação explícita do **Valor Total** da fatura aberta e do **Valor Atual** (consolidado/conciliado até o momento), além das datas de fechamento e vencimento.
-  4. **Radar de Vencimentos**: Lançamentos próximos com quitação rápida em 1 clique (`toggleReconciled`) e atalho para o extrato.
-  5. **Gastos por Categoria**: Top 5 categorias do mês atual (`fmtMonthShort` no padrão amigável `nov/26`), com exclusão rigorosa de transferências e total real de despesas.
-  6. **Ações Rápidas**: Grade de chips direcionando para os módulos do sistema.
+  2. **Contas**: Saldos bancários ativos (excluindo cartões e investimentos/poupança) com detalhamento de **Saldo Real** e **Previsto do Mês**, seguindo estritamente a hierarquia da barra lateral e com filtro de saldo zero.
+  3. **Investimentos & Poupança**: Consolida contas de Investimento, Poupança, Caixinha e Cofrinhos (com valor atualizado de carteira + caixa livre).
+  4. **Faturas de Cartão de Crédito**: Exibição individual dos cartões com indicação do **Valor da Fatura** e do **Conciliado**, além das datas de fechamento e vencimento.
+  5. **A Pagar & A Receber (Radar de Vencimentos)**: Lançamentos próximos com quitação rápida em 1 clique e atalho para o extrato.
+  6. **Gastos por Categoria**: Top 5 categorias do mês atual (`nov/26`), com exclusão rigorosa de transferências e total real de despesas.
+  7. **Ações Rápidas**: Grade de chips direcionando para os módulos do sistema.
 
 ### 19. Central de Ajustes & Personalização (`SettingsView`)
 - **Painel Centralizado de Parâmetros**:
   - **Inicialização**: Abertura padrão no Dashboard Geral, na Última Conta ou em uma Conta Específica (`startupView`).
   - **Dashboard**: Ativação/desativação de cada widget, filtro de contas ativas, ocultação de contas com saldo R$ 0,00 e antecedência em dias do radar.
-  - **Lançamentos & Extratos**: Direção padrão da ordenação cronológica por data (Crescente ou Decrescente).
-  - **Aparência e Tipografia**: Zoom e escala tipográfica.
-  - **IA Gemini**: Configuração de chave de API BYOK para reconhecimento de comprovantes.
-  - **Integridade da Base**: Informações de versão, build e schema `v: 7`.
+  - **Lançamentos & Extratos**: Direção padrão da ordenação cronológica por data (Crescente ou Decrescente) e exibição da barra rápida inline.
+  - **Aparência e Tipografia**: Tema Claro/Escuro, 6 paletas de destaque, *Liquid Glass* vs. *Flat Clean*, modo *Mini Rail* e escala tipográfica.
+  - **IA, MCP & Segurança**: Configuração de provedores de IA (BYOK/Cloud/Prompt Bridge), Servidor MCP / tokens OAuth, Passkeys e bloqueio biométrico.
+  - **Integridade da Base**: Informações de versão CalVer, build e schema `v: 7`.
 
 ### 20. Reorganização dos Módulos e Ordenação por Data com 1 Clique
 - **Barra Lateral Otimizada**:
   - Dashboard Geral posicionado no topo, logo acima de "+ Novo Lançamento".
   - Botão "+ Novo Lançamento" com texto alinhado à esquerda.
-  - Nova seção **MÓDULOS** colapsável: 1. Categorias e Subcategorias; 2. Ajustes & Personalização; 3. Gestão de Contas Bancárias; 4. Backups de Segurança; 5. Logs de Alterações; 6. Importação / Exportação; 7. Excluir Lançamentos.
+  - Seções colapsáveis **PLANEJAMENTO** e **MÓDULOS** (Categorias, Tags, Favorecidos, Ajustes & Personalização, Gestão de Contas, Backups de Segurança, Logs de Alterações, Importação / Exportação, Cloud & Sincronização, Excluir Lançamentos).
 - **Ordenação por Data nos Extratos**:
-  - No extrato da conta, clique no cabeçalho **"DIA"** para alternar a ordem entre crescente e decrescente, com indicação visual por seta (`arrow.up` / `arrow.down`).
+  - No extrato da conta, clique no cabeçalho **"DIA"** para alternar a ordem entre crescente e decrescente, com indicação visual por seta (`↑` / `↓`).
   - No Extrato Geral Consolidado, botão dedicado de ordenação na barra superior.
   - Matemática dos saldos diários e fechamentos rigorosamente preservada.
 - **Navegação Mobile / Telas Compactas**:
-  - Abertura direta no Dashboard Geral em telas estreitas, eliminação da tela inicial legada, botão Dashboard na barra superior e botão circular compacto com `+` no cabeçalho.
+  - Abertura direta no Dashboard Geral em telas estreitas, botão Dashboard na barra superior e botão circular compacto com `+` no cabeçalho.
 
 ### 21. Sistema de Tags (`#tags`), Filtros Combináveis e Edição em Massa
 - **Tela Dedicada de Tags**: Acessível no menu lateral abaixo de Categorias (e em `Mais > Tags` no iOS), com botão `+` / `Nova Tag`, busca, contagem de lançamentos, renomeação em massa, exclusão e **drill-down ao clicar na linha** reutilizando a tela de detalhamento de lançamentos das Categorias.
@@ -858,7 +794,9 @@ OpenMoneyFlutter/
 │   ├── main.dart                    # Entry point, atalhos de URL, tema e bootstrap síncrono
 │   ├── models/
 │   │   ├── openmoney_models.dart    # Modelos canônicos Schema v: 7, faturas (ik) e serialização JSON
-│   │   └── prediction_models.dart   # Estruturas de controle e abatimento de previsões
+│   │   ├── prediction_models.dart   # Estruturas de controle e abatimento de previsões
+│   │   ├── investment_models.dart   # Ativos, operações, planos de aporte e indicadores de mercado
+│   │   └── agenda_models.dart       # Modelos e totalizadores da Agenda Financeira
 │   ├── store/
 │   │   └── money_store.dart         # MoneyStore (estado global híbrido Local/Cloud, índices O(1), regras contábeis)
 │   ├── services/
@@ -866,25 +804,37 @@ OpenMoneyFlutter/
 │   │   ├── cloud_sync_service.dart  # Cliente REST Cloudflare (Auth 2FA, snapshots Gzip, backups na nuvem, logs D1)
 │   │   ├── cash_flow_engine.dart    # Motor matricial de Fluxo de Caixa (diário, mensal, trimestral, semestral, anual)
 │   │   ├── ofx_reconciliation_service.dart # Parser OFX 1.x/2.x e motor de conciliação bancária e de faturas
-│   │   ├── importers_exporters.dart # Importação/Exportação CSV (17 colunas), QIF (Money 99) e Coletor Mobile
+│   │   ├── importers_exporters.dart # Importação/Exportação CSV (17 colunas + contas), QIF (Money 99) e Coletor Mobile
+│   │   ├── investment_engine.dart   # Motor de Preço Médio, lucro realizado, IR regressivo e proventos
+│   │   ├── investment_quote_service.dart # Cotações online (B3/Exterior, BCB CDI/Selic/IPCA e Cripto)
+│   │   ├── b3_import_service.dart   # Importação de planilhas B3 (.xlsx/.csv)
+│   │   ├── ai_assistant_service.dart # Assistente IA multi-provedor (Gemini, OpenRouter, Claude, ChatGPT, Apple Intelligence)
+│   │   ├── financial_insights_engine.dart # Motor determinístico local para análise de gastos e faturas
+│   │   ├── analytics_engine.dart    # Cálculos do Dashboard de Gráficos (fl_chart)
+│   │   ├── agenda_engine.dart       # Motor de projeção da Agenda / Calendário Financeiro
+│   │   ├── passkey_auth_service.dart # Autenticação sem senha via Passkeys / WebAuthn / FIDO2
+│   │   ├── biometric_service.dart   # Bloqueio biométrico opcional (Touch ID, Face ID, Windows Hello)
 │   │   ├── backup_manager.dart      # Backups automáticos em ZIP (até 4 snapshots diários, retenção de 7+ dias)
-│   │   ├── pdf_report_generator.dart # Geração vetorial de Faturas, Extratos e Relatórios em PDF A4
+│   │   ├── pdf_report_generator.dart # Geração vetorial de Faturas, Extratos, Investimentos e Relatórios em PDF A4
 │   │   ├── currency_rate_service.dart # Cotações multi-moeda (AwesomeAPI + histórico PTAX Banco Central)
 │   │   ├── local_ocr_service.dart   # OCR nativo local (Apple Vision/PDFKit no macOS e Windows.Media.Ocr)
 │   │   ├── gemini_receipt_service.dart # Extração multimodal de comprovantes via Google Gemini Flash (BYOK)
+│   │   ├── date_validator.dart      # Máscara automática, validação estrita de calendário e janela temporal
+│   │   ├── math_expression_evaluator.dart # Avaliação aritmética inline nos campos de valor
+│   │   ├── category_icon_registry.dart # Registro de ícones vetoriais e cores semânticas das categorias
 │   │   ├── audit_log_manager.dart   # Registro e sincronização de logs de auditoria
 │   │   ├── help_manager.dart        # Leitor e indexador dinâmico do README.md para a Ajuda integrada
 │   │   └── update_service.dart      # Auto-Update in-place com verificação SHA-256 para macOS e Windows
 │   └── ui/
 │       ├── app_shell.dart           # Shell responsivo Desktop/Web/Mobile, barra lateral, Mini Rail e menus
 │       ├── theme/                   # Design System Liquid Glass / Flat Clean e 6 paletas de destaque
-│       ├── views/                   # Telas principais (Dashboard, Extrato, Lançamentos, Fluxo de Caixa, Relatórios, etc.)
+│       ├── views/                   # Telas principais (Dashboard, Extrato, Lançamentos, Investimentos, Gráficos, etc.)
 │       ├── modals/                  # Modais de lançamento, conciliação OFX, ajustes, conta Cloud, edição em lote, etc.
 │       └── widgets/                 # Componentes visuais reutilizáveis
-├── functions/api/[[route]].js       # Backend Cloudflare Pages Functions (API REST, Auth, D1, Anti-Wipe Guard)
+├── functions/api/[[route]].js       # Backend Cloudflare Pages Functions (API REST, Auth, MCP/OAuth, D1, Anti-Wipe Guard)
 ├── cloudflare/sync-worker/          # Cloudflare Worker & Durable Object (UserSyncRoom WebSocket realtime)
 ├── coletor/                         # OpenMoney Coletor Mobile PWA (entrada rápida offline + scanner OCR)
-├── docs/                            # Documentação oficial (ADRs 001-038, Arquitetura, Dicionário de Dados e Manuais)
+├── docs/                            # Documentação oficial (ADRs 001-042, Arquitetura, Dicionário de Dados e Manuais)
 ├── scripts/                         # Scripts automatizados de build e publicação (macOS, Windows e Web)
 └── test/                            # Suíte de testes automatizados de regras contábeis e sincronização
 ```
@@ -910,23 +860,24 @@ OpenMoneyFlutter/
 
 ### Guias e Manuais do Usuário (`docs/manual/`)
 - [❓ Perguntas Frequentes (FAQ Completo do OpenMoney)](docs/manual/faq.md)
+- [Guia do Usuário: Boas-Vindas e Primeiros Passos](docs/manual/guia-boas-vindas.md)
 - [Guia do Usuário: Agenda e Calendário Financeiro](docs/manual/guia-agenda-financeira.md)
+- [Guia do Usuário: Assistente Financeira com IA (Gemini, Claude, ChatGPT, Apple Intelligence e Siri)](docs/manual/guia-assistente-ia.md)
 - [Guia do Usuário: Atualizações do Sistema, Versionamento por Data (CalVer) e Releases](docs/manual/guia-atualizacao-e-versionamento.md)
 - [Guia do Usuário: Preenchimento Automático (Autofill), Chaves-senha (Passkeys) e Bloqueio Biométrico](docs/manual/guia-autofill-passkeys-e-biometria.md)
-- [Guia do Usuário: Assistente Financeira com IA (Gemini, Claude, ChatGPT, Apple Intelligence e Siri)](docs/manual/guia-assistente-ia.md)
-- [Guia do Usuário: Servidor MCP Remoto & Agentes de IA Externos (ChatGPT, Claude, Gemini, Cursor e LM Studio)](docs/manual/guia-servidor-mcp-e-ia.md)
-- [Guia do Usuário: Boas-Vindas e Primeiros Passos](docs/manual/guia-boas-vindas.md)
+- [Guia do Usuário: Carteira de Investimentos (Ações, FIIs, Renda Fixa, Tesouro e Cripto)](docs/manual/guia-investimentos.md)
+- [Guia do Usuário: Catálogo e Seletor de Favorecidos](docs/manual/guia-favorecidos.md)
 - [Guia do Usuário: Conciliação Bancária e de Faturas via Extrato OFX](docs/manual/guia-conciliacao-bancaria-ofx.md)
+- [Guia do Usuário: Contas Multi-Moeda, Câmbio e Cotações Históricas](docs/manual/guia-multi-moeda-e-cambio.md)
 - [Guia do Usuário: Dashboard Geral, Cockpit e Central de Personalização](docs/manual/guia-dashboard-e-personalizacao.md)
 - [Guia do Usuário: Filtros Avançados e Edição em Massa (Lote)](docs/manual/guia-edicao-em-massa.md)
 - [Guia do Usuário: Gestão e Acompanhamento de Previsões Orçamentárias](docs/manual/guia-gestao-de-previsoes.md)
-- [Guia do Usuário: Carteira de Investimentos (Ações, FIIs, Renda Fixa, Tesouro e Cripto)](docs/manual/guia-investimentos.md)
+- [Guia do Usuário: Importação e Exportação (CSV, OFX e Contas)](docs/manual/guia-importacao-e-exportacao-csv-ofx.md)
 - [Guia do Usuário: Lançamentos Parcelados e Transferências Recorrentes](docs/manual/guia-lancamentos-e-transferencias-recorrentes.md)
 - [Guia do Usuário: Limite de Gastos e Alerta Preventivo de Orçamento](docs/manual/guia-limite-de-gastos-e-alertas.md)
-- [Guia do Usuário: Contas Multi-Moeda, Câmbio e Cotações Históricas](docs/manual/guia-multi-moeda-e-cambio.md)
+- [Guia do Usuário: Servidor MCP Remoto & Agentes de IA Externos (ChatGPT, Claude, Gemini, Cursor e LM Studio)](docs/manual/guia-servidor-mcp-e-ia.md)
 - [Guia do Usuário: Sincronização em Tempo Real (OpenMoney Cloud — Sync v2)](docs/manual/guia-sincronizacao-cloud.md)
 - [Guia do Usuário: Sistema de Tags (`#tags`)](docs/manual/guia-tags.md)
-- [Guia do Usuário: Catálogo e Seletor de Favorecidos](docs/manual/guia-favorecidos.md)
 
 ### Decisões de Arquitetura (`docs/adr/`)
 - [ADR 001: Adoção do Schema v: 7 como Padrão Unificado Multi-Stack](docs/adr/001-schema-v7-adoption.md)
@@ -969,7 +920,8 @@ OpenMoneyFlutter/
 - [ADR 038: Adoção do Padrão de Versionamento por Data (CalVer YYYY.M.D+BUILD) e Automação de Releases](docs/adr/038-calver-date-versioning-and-release-automation.md)
 - [ADR 039: Módulo Unificado de Carteira de Investimentos](docs/adr/039-investment-portfolio-management.md)
 - [ADR 040: Ícones Vetoriais, Cores Semânticas e Herança Visual nas Categorias](docs/adr/040-category-icons-and-visual-taxonomy.md)
-- [ADR 041: Catálogo de Favorecidos, Seletor Pesquisável e Limpeza de Parcelas](docs/adr/041-catalogo-e-seletor-de-favorecidos.md)
+- [ADR 041: Catálogo de Favorecidos, Seletor Pesquisável e Limpeza de Parcelas](docs/adr/041-payees-catalog-and-searchable-selector.md)
+- [ADR 042: Indentação de Categorias em Lote, Ações Rápidas no Extrato, Auto-Preenchimento de Transferência e Seletor de Logos](docs/adr/042-batch-edit-categories-quick-actions-transfer-autofill-and-logo-picker.md)
 
 ---
 

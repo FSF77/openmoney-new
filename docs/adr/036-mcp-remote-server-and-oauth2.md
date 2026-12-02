@@ -1,4 +1,4 @@
-# ADR 036 — Servidor MCP Remoto (Streamable HTTP), OAuth 2.1, PKCE S256 e Isolamento de Segurança
+# ADR 036: Servidor MCP Remoto (Streamable HTTP), OAuth 2.1, PKCE S256 e Isolamento de Segurança
 
 ## Status
 Aprovado e Implementado (Novembro/2026).

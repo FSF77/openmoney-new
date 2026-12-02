@@ -111,7 +111,7 @@ Para proteger a integridade histórica dos relatórios e do fluxo de caixa, o Op
 - **Grupos recolhíveis:** clique no título de **Favoritas**, **Contas Ativas** ou **Contas Inativas** para recolher/expandir; o estado é salvo automaticamente.
 - **Reordenação:** arraste e solte ou use o menu de contexto para reordenar suas contas; a mesma ordem é respeitada no Dashboard.
 - **Negócio (`PF`/`PJ`):** associe contas a entidades de negócio para filtrar Fluxo de Caixa e Relatórios separadamente.
-- **Logos Bancários:** escolha o logotipo oficial do banco/instituição com busca rápida por nome ([ADR 030](../adr/030-batch-edit-categories-quick-actions-transfer-autofill-and-logo-picker.md)).
+- **Logos Bancários:** escolha o logotipo oficial do banco/instituição com busca rápida por nome ([ADR 042](../adr/042-batch-edit-categories-quick-actions-transfer-autofill-and-logo-picker.md)).
 
 ### Como personalizar a aparência, o Dashboard e os extratos?
 Abra **Ajustes & Personalização** (`Cmd + ,` no Mac / `Ctrl + ,` no Windows) — veja todos os detalhes no [Guia do Dashboard e Personalização](guia-dashboard-e-personalizacao.md):
@@ -223,7 +223,7 @@ Tags são etiquetas transversais (ex.: `#Viagem`, `#Reembolso`, `#Trabalho`) que
 - **Gerenciamento:** na tela **Tags**, clicar em uma tag abre todos os lançamentos vinculados; você também pode renomear ou excluir tags em massa.
 
 ### Como funciona o catálogo de Favorecidos?
-O campo **Favorecido / Descrição** é um seletor pesquisável onde você pode buscar estabelecimentos existentes ou criar um novo em 1 clique diretamente do formulário ([Guia de Favorecidos](guia-favorecidos.md) e [ADR 041](../adr/041-catalogo-e-seletor-de-favorecidos.md)):
+O campo **Favorecido / Descrição** é um seletor pesquisável onde você pode buscar estabelecimentos existentes ou criar um novo em 1 clique diretamente do formulário ([Guia de Favorecidos](guia-favorecidos.md) e [ADR 041](../adr/041-payees-catalog-and-searchable-selector.md)):
 - **Filtro e ordenação inteligentes:** ao lançar uma **Despesa** (ou **Receita**), o seletor exibe apenas favorecidos compatíveis com aquele tipo, ordenados de **A–Z** com os que têm mais de 5 lançamentos primeiro.
 - **Tela Favorecidos:** exibe todos os favorecidos, a quantidade de lançamentos vinculados e permite abrir os lançamentos, renomear ou excluir.
 - **Exclusão segura:** se houver lançamentos vinculados, o app solicita um favorecido substituto para mover os registros antes de concluir a exclusão (apenas o nome do favorecido é alterado; a categoria nunca muda).
@@ -375,7 +375,7 @@ O **Coletor Mobile** ([coletor/](https://fsf77.github.io/openmoney-new/coletor/)
 **Sim.** O Sync v2 mantém cache local isolado em disco (`cloud_cache/`) e uma fila offline resiliente (**Outbox**). Você continua lançando normalmente sem internet e tudo é sincronizado automaticamente assim que a conexão retorna.
 
 ### Posso salvar minha base local no iCloud Drive, Dropbox, Google Drive ou OneDrive?
-**Sim.** Basta salvar ou mover (`Cmd + Shift + M`) seu arquivo `openmoney.json` para a pasta sincronizada desejada. No macOS, o OpenMoney usa *Security-Scoped Bookmarks* para manter permissão persistente de acesso e lista as últimas 10 bases abertas em **Arquivo › Abrir Recente**. *(Dica: evite abrir e editar o mesmo arquivo local simultaneamente em dois computadores ao mesmo tempo; para uso simultâneo multi-dispositivo, prefira o Modo Online Sync v2).*
+**Sim.** Basta salvar seu arquivo `openmoney.json` na pasta sincronizada desejada e selecioná-lo pelo modal **Base de Dados Local**. No macOS/Windows, o OpenMoney registra o histórico das últimas bases abertas para acesso rápido em 1 clique. *(Dica: evite abrir e editar o mesmo arquivo local simultaneamente em dois computadores ao mesmo tempo; para uso simultâneo multi-dispositivo, prefira o Modo Online Sync v2).*
 
 ### Como alterar meu e-mail da conta Cloud ou excluir minha base/conta com segurança?
 - **Alterar e-mail:** em **Cloud & Sincronização › Configurações da Conta**, informe o novo e-mail e valide o código de 6 dígitos enviado para ele.

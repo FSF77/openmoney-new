@@ -10,7 +10,7 @@
 
 ## 1. Problema Original
 
-Durante a auditoria técnica, identificou-se que o cliente **Flutter** não possuía a implementação da função [`isVigenteInvoice`](file:///Users/fabiano/Developer/OpenMoneySwift/Sources/OpenMoney/Models.swift#L851), que existia no cliente **Swift**.
+Durante a auditoria técnica, identificou-se que o cliente **Flutter** não possuía a implementação da função ``isVigenteInvoice`` (`OpenMoneySwift/Sources/OpenMoney/Models.swift` — *legado arquivado*), que existia no cliente **Swift**.
 
 ### Impacto do Problema Antes do Ajuste:
 - O Flutter utilizava uma comparação simplória de chaves de texto (`invoiceKey == currentOpenKey`), desconsiderando a janela entre o dia de fechamento e o dia de vencimento da fatura.
@@ -97,13 +97,13 @@ bool isVigenteInvoice(
 }
 ```
 
-Além disso, todas as chamadas em [`dueBillItems`](file:///Users/fabiano/Developer/OpenMoneyFlutter/lib/store/money_store.dart) e rotinas de contas a pagar foram atualizadas para utilizar `isVigenteInvoice`.
+Além disso, todas as chamadas em [`dueBillItems`](../../lib/store/money_store.dart) e rotinas de contas a pagar foram atualizadas para utilizar `isVigenteInvoice`.
 
 ---
 
 ## 5. Validação e Testes Automatizados
 
-A correção foi coberta por testes unitários dedicados em [`test/parity_audit_fixes_test.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/test/parity_audit_fixes_test.dart):
+A correção foi coberta por testes unitários dedicados em [`test/parity_audit_fixes_test.dart`](../../test/parity_audit_fixes_test.dart):
 
 - Teste de ciclo em aberto: retorno `true`.
 - Teste de fatura fechada antes do vencimento (janela de pagamento): retorno `true`.

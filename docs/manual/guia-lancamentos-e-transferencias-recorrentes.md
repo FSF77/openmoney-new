@@ -1,4 +1,4 @@
-# Guia: Lançamentos e Transferências Recorrentes
+# Guia do Usuário: Lançamentos Parcelados e Transferências Recorrentes
 
 Este guia explica como funcionam os lançamentos recorrentes no **OpenMoney**, com foco especial na configuração, projeção e gerenciamento de **Transferências Recorrentes** entre contas.
 

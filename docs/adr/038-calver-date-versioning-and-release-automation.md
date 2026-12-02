@@ -1,4 +1,4 @@
-# ADR 038 — Adoção do Padrão de Versionamento por Data (CalVer `YYYY.M.D+BUILD`) e Automação de Releases
+# ADR 038: Adoção do Padrão de Versionamento por Data (CalVer `YYYY.M.D+BUILD`) e Automação de Releases
 
 ## Status
 Aprovado e Implementado (Novembro/2026).

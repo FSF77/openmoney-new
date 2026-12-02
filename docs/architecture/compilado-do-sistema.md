@@ -44,17 +44,19 @@ Referência completa no [Dicionário de Dados Completo](dicionario-de-dados.md).
 - `recs`: regras de recorrência (`RecurrenceRule`).
 - `budgets`: mapa `CategoryItem.path → Int` (teto mensal em centavos).
 - `comments`: mapa `periodId → String` com anotações da linha *Saldo Final Acumulado* no Fluxo de Caixa (omitido quando vazio).
-- `predMode`: `"month"` (padrão) ou `"invoice"` (regime de abatimento de previsões).
+- `predMode`: `"month"` (padrão) ou `"invoice"` (regime de abatimento de previsões); `predMonths`: janela de meses (`1`, `2`, `3`, `6`, `12`).
 - `baseCurrency`: código ISO da moeda padrão de consolidação (`"BRL"` por padrão).
 - `rates`: mapa `currencyCode → CurrencyRateInfo` (`rate`, `updatedAt`, `manual`, `source`).
 - `tags`: catálogo global de etiquetas personalizadas (`List<String>`, omitido quando vazio).
+- `payees`: catálogo global de favorecidos/estabelecimentos (`List<String>`, omitido quando vazio).
+- `investAssets`, `investOps`, `investPlans`, `investIndicators`: ativos, operações, planos de aporte mensal e indicadores macroeconômicos (`CDI`/`Selic`/`IPCA`) da Carteira de Investimentos.
 
 ### 2.3 Estruturas Principais
-- **`Account`:** `id`, `name`, `type`, `opening`, `card` (`CardConfig?`), `invoices` (`[String: InvoiceInfo]?`), `inactive`, `favorite`, `business`, `bankCode`, `agency`, `accountNumber`, `comments`, `minBalance`, `logo`, `currency`.
+- **`Account`:** `id`, `name`, `type`, `opening`, `card` (`CardConfig?`), `invoices` (`Map<String, InvoiceInfo>?`), `inactive`, `favorite`, `business`, `bankCode`, `agency`, `accountNumber`, `comments`, `minBalance`, `logo`, `currency`.
 - **`CardConfig` & `InvoiceInfo`:** `closeDay` (`1..31`), `dueDay` (`1..31`), `pay` (ID da conta corrente de débito); `InvoiceInfo` registra overrides manuais (`close`, `due`, `pay`, `manual`).
-- **`Transaction`:** `id`, `acc`, `peer`, `date` (`YYYY-MM-DD`), `payee`, `cat`, `memo`, `amt` (centavos inteiros com sinal), `rec`, `xfer`, `auto`, `card`, `ik` (`YYYY-MM`), `inv` (`inv:{cardId}:{ik}`), `plan`, `pn`, `pt`, `recId`, `recFreq`, `recSeq`, `createdAt`, `rate` (`moeda da conta → BRL`), `tags`.
+- **`Transaction`:** `id`, `acc`, `peer`, `date` (`YYYY-MM-DD`), `payee`, `cat`, `memo`, `amt` (centavos inteiros com sinal), `rec`, `xfer`, `auto`, `card`, `ik` (`YYYY-MM`), `inv` (`inv:{cardId}:{ik}`), `plan`, `pn`, `pt`, `recId`, `recFreq`, `recSeq`, `createdAt`, `rate` (`moeda da conta → BRL`), `tags`, `investOpId`.
 - **`RecurrenceRule`:** `id`, `acc`, `peer`, `start`, `freq` (`daily`, `weekly`, `biweekly`, `monthly`, `bimonthly`, `quarterly`, `semiannual`, `yearly`), `payee`, `cat`, `memo`, `amt`, `nextSeq`, `end` (nulo = tempo indeterminado).
-- **`CategoryItem`:** `name`, `parent`, `type` (`"Despesa"` / `"Receita"`), `includeInReports`, `blocked` (oculta de novos lançamentos preservando histórico; bloqueio do pai propaga para subcategorias). Separador canônico: `SEP = " › "`.
+- **`CategoryItem`:** `name`, `parent`, `type` (`"Despesa"` / `"Receita"`), `includeInReports`, `blocked` (oculta de novos lançamentos preservando histórico; bloqueio do pai propaga para subcategorias), `icon`, `color` (herança visual de ícones e cores). Separador canônico: `SEP = " › "`.
 
 ### 2.4 Persistência Local de Sincronização e Cache (`Sync v2`)
 - **Flutter Desktop / Mobile:** metadados leves (`seq`, `outbox`) em `sync_kv_store.json`; snapshots por usuário isolados em `cloud_cache/<key>.json` via escrita atômica (`.tmp.<pid>` + `renameSync`); credenciais/preferências em `config.json` (na Web, tudo utiliza `window.localStorage`).
@@ -111,7 +113,7 @@ Referência completa no [Dicionário de Dados Completo](dicionario-de-dados.md).
 - Materialização sob demanda ao avançar no calendário e suporte integral a **Transferências Recorrentes** espelhadas.
 
 ### 3.7 Relatórios Analíticos vs. Fluxo de Caixa
-- **Relatórios Mensais/Anuais (`ReportsView` / `iOSReportsTab`):** excluem estritamente transferências entre contas (`xfer != nil || peer != nil`), transações automáticas de fatura (`auto == true`) e categorias com `includeInReports == false`. Suportam filtros por contas/negócios, status de conciliação e **Tag** (`#tag`).
+- **Relatórios Mensais/Anuais (`ReportsView`):** excluem estritamente transferências entre contas (`xfer != null || peer != null`), transações automáticas de fatura (`auto == true`) e categorias com `includeInReports == false`. Suportam filtros por contas/negócios, status de conciliação e **Tag** (`#tag`).
 - **Fluxo de Caixa Matricial (`CashFlowEngine`):** apura rigorosamente $\text{Saldo Anterior Acumulado} + \text{Rendimento} - \text{Despesas} = \text{Saldo Final Acumulado}$, suprimindo apenas transferências internas *entre as contas incluídas no filtro ativo* (para conciliar corretamente grupos ou contas individuais) e suportando anotações por período (`comments`).
 
 ### 3.8 Verificação Ativa de Limite de Gastos (`checkBudgetExceeded`)
@@ -135,18 +137,28 @@ Referência completa no [Dicionário de Dados Completo](dicionario-de-dados.md).
 ## 4. Funcionalidades Detalhadas por Módulo
 
 - **Dashboard Geral (`DashboardOverviewView`):** grid responsivo (1 a 3 colunas alinhadas pelo topo) com reordenação por setas e ativação configurável dos cards: **Patrimônio Consolidado** (privacidade isolada por card), **Contas Bancárias**, **Investimentos & Poupança**, **A Pagar**, **A Receber**, **Faturas de Cartão** (total + conciliado), **Gastos por Categoria** e **Ações Rápidas**.
-- **Extrato da Conta (`AccountLedger`):** barra rápida configurável (pode ser ocultada em *Ajustes*, exibindo botão circular `+` no cabeçalho), autocompletar preditivo de favorecidos, seletor rápido de mês/ano (`MonthYearQuickPicker`), alternância **Lista Diária vs. Datagrid**, ordenação crescente/decrescente pelo cabeçalho **DIA**, conciliação em 1 clique e geração de **Fatura PDF** / **Extrato PDF** em A4.
-- **Lançamentos Consolidados (`AllTransactionsView` / `iOSTransactionsTab`):** visão unificada de todas as contas com filtro temporal **Dia (padrão Hoje) / Mês / Ano**, toggle **Por Data do Lançamento vs. Por Fatura/Pagamento**, filtros combináveis (**Conta**, **Categoria**, **Tag**, **Tipo**, **Conciliação**, **Busca**), seleção múltipla e edição/exclusão em lote, cabeçalho recolhível no mobile, cards de valores com escala automática (`FittedBox`), conta e descrição em linhas separadas no mobile e exportação CSV/PDF.
+- **Dashboard de Gráficos (`ChartsDashboardView` — ADR 035):** análises visuais interativas com `fl_chart` (evolução patrimonial, comparativo receita × despesa, pizza/barras por categoria e tendências).
+- **Extrato da Conta (`AccountLedgerView`):** barra rápida configurável (com seletor de fatura no cartão — ADR 028; quando oculta, exibe 3 ações rápidas **− Despesa**, **+ Receita** e **⇄ Transferência** — ADR 042), autocompletar preditivo de favorecidos filtrável por tipo e janela configurável (ADR 032, ADR 034), seletor rápido de mês/ano, alternância **Lista Diária vs. Datagrid**, ordenação crescente/decrescente pelo cabeçalho **DIA**, máscara automática de data e mini calculadora nos campos de valor (ADR 033, ADR 034), conciliação em 1 clique e geração de **Fatura PDF** / **Extrato PDF** em A4.
+- **Lançamentos Consolidados (`AllTransactionsView`):** visão unificada de todas as contas com filtro temporal **Dia (padrão Hoje) / Mês / Ano**, toggle **Por Data do Lançamento vs. Por Fatura/Pagamento**, filtros combináveis (**Conta**, **Categoria**, **Tag**, **Tipo**, **Conciliação**, **Busca**), seleção múltipla e edição/exclusão em lote (`BatchEditTransactionsModal`), cabeçalho recolhível no mobile, cards de valores com escala automática (`FittedBox`), conta e descrição em linhas separadas no mobile e exportação CSV/PDF.
+- **Agenda Financeira (`AgendaView`):** calendário mensal e visão cronológica unificada de contas a pagar, faturas de cartão e receitas previstas (`AgendaEngine`).
+- **Carteira de Investimentos (`InvestmentsView` — ADR 039):** gestão multi-corretora de Ações, FIIs, ETFs, BDRs, Renda Fixa, Tesouro Direto e Criptomoedas com Preço Médio, lucro realizado, proventos, tabela regressiva automática de IR, cotações online (`InvestmentQuoteService`), importação B3 (`.xlsx`/`.csv`), planos de aporte mensal (`InvestContributionPlan`) e exportação PDF/CSV.
 - **Pesquisa Global (`Cmd + Shift + F`):** busca simultânea em descrição, categoria, observação, tag e valor com navegação direta ao registro e destaque visual.
-- **Contas a Pagar & Receber (`DueBillsView` / `NotificationManager`) e Compras Parceladas (`InstallmentsView`):** janela configurável (padrão 3 dias), classificação (`ATRASADO`, `HOJE`, `EM X DIAS`, `PARCELA X/Y`), cards KPI com escala automática e listagem mobile estruturada em 3 linhas (Badge + Conta, Descrição completa e Vencimento + Categoria).
-- **Categorias & Tags (`CategoriesView`, `TagsView`):** árvore de 2 níveis, bloqueio de categorias, prevenção de exclusão em uso com substituição assistida, catálogo de `#tags` com renomeação/exclusão em massa e modal de detalhamento unificado (`CategoryTransactionsDetailSheet` / `CategoryDrillDownDialog`) com filtro de conciliação e botão compacto de CSV (ADR 023 e ADR 024).
+- **Contas a Pagar & Receber (`DueBillsView`) e Compras Parceladas (`InstallmentsView`):** janela configurável (padrão 3 dias), classificação (`ATRASADO`, `HOJE`, `EM X DIAS`, `PARCELA X/Y`), cards KPI com escala automática e listagem mobile estruturada em 3 linhas.
+- **Categorias, Tags & Favorecidos (`CategoriesView`, `TagsView`, `PayeesView`):** árvore de 2 níveis com ícones vetoriais e cores semânticas herdáveis (ADR 040), bloqueio de categorias, prevenção de exclusão em uso com substituição assistida, catálogo de `#tags` (ADR 023), catálogo de favorecidos com seletor pesquisável (ADR 041) e modal de detalhamento unificado (`CategoryDrillDownDialog`) com filtro de conciliação e botão compacto de CSV (ADR 024).
 - **Fluxo de Caixa (`CashFlowView`) & Relatórios (`ReportsView`):** escalas diária/mensal/trimestral/semestral/anual, filtro multiconta e por Negócio (`PF`/`PJ`), filtros recolhíveis no mobile em Relatórios (com cabeçalho limpo exibindo apenas a moeda), comentários por período, exportação CSV UTF-8 com BOM e PDF mensal/anual em 1 página A4.
-- **Importação & Exportação (CSV, QIF, OCR & Coletor Mobile):**
-  - Central CSV (`17 colunas` com suporte a faturas `MM/AAAA`, tags, status de contas e multi-moeda) e QIF (Money 99 / CP1252) com pré-criação/inferência automática de contas e controle de duplicidade.
+- **Importação, Exportação & Conciliação Bancária (CSV, QIF, OFX, OCR & Coletor Mobile):**
+  - Central CSV (lançamentos com saldo inicial e 17 colunas multi-moeda + exportação/importação completa de cadastro de contas — ADR 033) e QIF (Money 99 / CP1252) com pré-criação/inferência automática de contas e controle de duplicidade.
+  - **Conciliação Bancária e de Faturas via OFX/QFX (`OfxReconciliationService` — ADR 027):** pareamento automático por valor, data e descrição para extratos bancários e faturas de cartão.
   - Importação em lote de recibos via OCR nativo (`Apple Vision` / `PDFKit` no macOS e `Windows.Media.Ocr` no Windows) + **Google Gemini Flash Multimodal (BYOK)** com conferência em Split View e arquivamento em `processados/`.
   - **OpenMoney Coletor PWA** (`https://fsf77.github.io/openmoney-new/coletor/`): entrada offline no celular, OCR local em WebAssembly, resolução de contas em 4 níveis para Atalhos do iOS / Apple Wallet e importação revisada via `openmoney_inbox.json` (`Cmd + Option + M`).
-- **Central de Ajustes & Personalização (`SettingsView`):** tela inicial, widgets e filtros do dashboard, ordenação padrão, exibição da barra inline, aparência/paletas, zoom, densidade, *Moedas & Cotações* (incluindo *Corrigir Passados*) e chave Gemini BYOK.
-- **Backups (`BackupManager`), Logs (`AuditLogManager`) e Auto-Update:** backups diários `.zip` locais (7+ dias) + 15 dias na nuvem, logs sincronizados em `user_audit_logs` (30 dias) e atualização automática pela internet no Desktop.
+- **Assistente Financeira com IA (`AIAssistantService` — ADR 030) & Servidor MCP Remoto (ADR 036):**
+  - Painel Copilot (`Cmd/Ctrl + J`) com motor determinístico local (`FinancialInsightsEngine`) + provedores Gemini, OpenRouter, Claude, ChatGPT, Apple Intelligence (`FoundationModels`) e Siri (`AppIntents`).
+  - Servidor MCP remoto sobre Streamable HTTP (`/api/mcp`) com autodescoberta OAuth 2.1 + PKCE `S256` e tokens Bearer (`opm_live_...`) com hash `SHA-256` para ChatGPT, Claude, Gemini, Cursor e LM Studio.
+- **Segurança, Passkeys, Biometria & Testes (`ADR 031`, `ADR 037`):**
+  - Login sem senha com Chaves-senha (Passkeys / WebAuthn / FIDO2), ponte Desktop ↔ Navegador e bloqueio biométrico opcional (Touch ID, Face ID, Windows Hello, Biometria Android).
+  - Isolamento estrito de armazenamento em testes (`Zero-Impact Guard` via `FLUTTER_TEST`).
+- **Central de Ajustes & Personalização (`SettingsView`):** tela inicial, widgets e filtros do dashboard, ordenação padrão, exibição da barra inline, aparência/paletas, seletor de logos com busca persistente (ADR 042), zoom, densidade, *Moedas & Cotações* (incluindo *Corrigir Passados*) e configurações de IA/MCP/Biometria.
+- **Backups (`BackupManager`), Logs (`AuditLogManager`) e Auto-Update (`UpdateService`):** backups diários `.zip` locais (até 4/dia, retenção 7+ dias) + snapshots na nuvem, logs sincronizados em `user_audit_logs` (30 dias) e atualização automática com verificação `SHA-256` no Desktop.
 
 ---
 

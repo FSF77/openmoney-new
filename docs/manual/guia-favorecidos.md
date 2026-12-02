@@ -44,4 +44,4 @@ O módulo de **Favorecidos** transforma o antigo campo de texto livre **Favoreci
 - **Performance e Filtros:** `MoneyStore.rebuildIndexes()` pré-calcula em $O(1)$ o catálogo `allPayees`, nomes normalizados e contagens por tipo (`payeesForType(isExpense: ...)`). O seletor usa `exactPayeeLastCategory()` (match exato, sem *fuzzy match*) e ordena de **A–Z** priorizando `> 5` lançamentos.
 - **Parcelas:** `MoneyStore.migrate()` limpa sufixos `(X/Y)` de `Transaction.payee` mantendo/extraindo `pn` e `pt` estruturados (`extractInstallmentFromPayee`, protegido contra datas no meio da descrição).
 - **Auditoria:** Operações registradas com `AuditEntity.payee` (`create`, `update`, `delete`).
-- **Referências:** [ADR 041](../adr/041-catalogo-e-seletor-de-favorecidos.md) • [Dicionário de Dados](../architecture/dicionario-de-dados.md).
+- **Referências:** [ADR 041](../adr/041-payees-catalog-and-searchable-selector.md) • [Dicionário de Dados](../architecture/dicionario-de-dados.md).

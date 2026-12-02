@@ -80,4 +80,4 @@ A implementação segue **paridade funcional estrita** entre **Swift (macOS & iO
 
 - **Swift macOS:** `swift build` concluído com sucesso (`exit code 0`).
 - **Swift iOS:** `xcodebuild -project OpenMoney.xcodeproj -scheme OpenMoney -sdk iphonesimulator -configuration Debug CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build` (`** BUILD SUCCEEDED **`).
-- **Flutter:** `flutter analyze` com 0 erros; `flutter test` com **86 testes passando**, incluindo a suíte dedicada [`tags_and_batch_edit_test.dart`](file:///Users/fabiano/Developer/OpenMoneyFlutter/test/tags_and_batch_edit_test.dart).
+- **Flutter:** `flutter analyze` com 0 erros; `flutter test` com **86 testes passando**, incluindo a suíte dedicada [`tags_and_batch_edit_test.dart`](../../test/tags_and_batch_edit_test.dart).

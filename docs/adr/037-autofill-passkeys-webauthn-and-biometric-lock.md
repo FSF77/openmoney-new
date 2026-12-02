@@ -1,4 +1,4 @@
-# ADR 037 — Preenchimento Automático (Autofill), Chaves-senha (Passkeys / WebAuthn / FIDO2) e Bloqueio Biométrico
+# ADR 037: Preenchimento Automático (Autofill), Chaves-senha (Passkeys / WebAuthn / FIDO2) e Bloqueio Biométrico
 
 ## Status
 Aprovado e Implementado (Novembro/2026).

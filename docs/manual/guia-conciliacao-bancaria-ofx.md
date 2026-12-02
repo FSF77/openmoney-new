@@ -1,4 +1,4 @@
-# Guia de Conciliação Bancária e Faturas via OFX
+# Guia do Usuário: Conciliação Bancária e de Faturas via OFX
 
 O **OpenMoney** oferece uma rotina completa de **Conciliação Bancária e de Faturas de Cartão de Crédito** usando arquivos **`.ofx` / `.qfx`** exportados diretamente do aplicativo ou internet banking do seu banco (em **macOS**, **Windows**, **Web**, **iOS** e **Android**).
 

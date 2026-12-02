@@ -45,6 +45,12 @@ Este documento registra as diretrizes, repositório oficial, versionamento e flu
      2. Exemplos práticos de comandos, prompts e casos reais de uso do dia a dia.
      3. Gestão prática de acessos, segurança na visão do usuário e FAQ de dúvidas comuns.
      4. Detalhamento técnico, arquitetura, fluxos RFCs, APIs e especificações internas apenas nas seções finais, servindo como complemento para desenvolvedores e administradores.
+   - **Regras de Padronização de Arquivos, Títulos e Links (`docs/` e `README.md`):**
+     - **ADRs (`docs/adr/`):** nome no padrão `NNN-slug-em-ingles-kebab-case.md` (numeração sequencial estrita sem duplicações — sempre verificar o último `NNN` existente antes de criar um novo ADR); título `H1` obrigatório `# ADR NNN: <Título em Português>` (sempre dois-pontos `:`, nunca travessão `—`).
+     - **Manuais (`docs/manual/`):** nome no padrão `guia-<tema-em-portugues-kebab-case>.md` (exceto `faq.md`); título `H1` obrigatório `# Guia do Usuário: <Tema>` (sem emojis soltos no `H1`).
+     - **Arquitetura (`docs/architecture/`):** nome em `kebab-case` em português (`dicionario-de-dados.md`, `compilado-do-sistema.md`, `diagrama-arquitetura-flutter.md`, etc.).
+     - **Links Obrigatórios (GitHub-Safe):** nunca usar caminhos absolutos `file:///Users/...` dentro de arquivos `.md`; utilizar sempre **caminhos relativos** (`../../lib/...`, `../adr/...`, `docs/manual/...`) para funcionar tanto no GitHub quanto no IDE. Referências à antiga stack Swift descontinuada na `v2.5.0` devem ser apenas textuais em código (ex.: `` `OpenMoneySwift/...` *(legado arquivado)* ``), nunca links quebrados.
+     - **Checklist Compulsório de Índice:** todo arquivo criado ou renomeado em `docs/` deve ser imediatamente indexado no `README.md` (seção *Documentação Oficial do Ecossistema*), com `0` links quebrados.
 
 ---
 

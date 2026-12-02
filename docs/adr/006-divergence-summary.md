@@ -6,6 +6,10 @@
 **Escopo:** OpenMoneySwift vs OpenMoneyFlutter  
 **Decisores:** Tech Lead / Arquitetura OpenMoney  
 
+
+> [!NOTE]
+> **Contexto Histórico (`v2.5.0`):** Este ADR registra uma decisão tomada durante a fase multi-stack (Swift + Flutter). A stack Swift foi oficialmente descontinuada e arquivada na `v2.5.0` ([ADR 029](029-swift-deprecation-and-flutter-single-stack-unification.md)); as regras de negócio e persistência permanecem válidas exclusivamente no **OpenMoney Flutter**.
+
 ---
 
 ## 1. Visão Executiva
@@ -52,7 +56,7 @@ Antes das intervenções, estimava-se a equivalência funcional global em **~87%
    - Testada a criação de banco vazio: arquivo gerado diretamente com `"v": 7`.
 
 2. **Repositório Flutter (`OpenMoneyFlutter`):**
-   - Criação da suite de testes [parity_audit_fixes_test.dart](file:///Users/fabiano/Developer/OpenMoneyFlutter/test/parity_audit_fixes_test.dart).
+   - Criação da suite de testes [parity_audit_fixes_test.dart](../../test/parity_audit_fixes_test.dart).
    - Execução de testes automatizados com `flutter test`:
      ```
      00:03 +26: All tests passed!

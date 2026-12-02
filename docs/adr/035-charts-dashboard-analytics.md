@@ -1,4 +1,4 @@
-# ADR 035 — Dashboard de Gráficos (Analytics) com `fl_chart`
+# ADR 035: Dashboard de Gráficos (Analytics) com `fl_chart`
 
 ## Contexto
 O app possuía tabelas contábeis (Fluxo de Caixa, Relatórios) e o Dashboard Geral (saldos imediatos), mas carecia de uma visão analítica interativa com KPIs modernos e dinâmica visual de gestão financeira pessoal.

@@ -1,4 +1,4 @@
-# 📅 Guia do Usuário: Agenda / Calendário Financeiro
+# Guia do Usuário: Agenda e Calendário Financeiro
 
 A **Agenda Financeira** junta suas contas a pagar, faturas de cartão de crédito e receitas previstas em uma única visão diária do mês. Assim você enxerga, dia a dia, tudo o que vem pela frente sem surpresas no saldo.
 
