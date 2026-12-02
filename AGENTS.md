@@ -69,7 +69,7 @@ Este documento registra as diretrizes, repositório oficial, versionamento e flu
   ```
   *(Exemplo: `./scripts/publish_release_macos.sh "Notas da versão..."` — a versão assume automaticamente a data do dia `YYYY.M.D`, ou pode ser informada opcionalmente como `./scripts/publish_release_macos.sh 2026.11.24 "Notas da versão..."`)*
 - **Comportamento automatizado:**
-  1. Incrementa o build no `pubspec.yaml` (`+1`), sincroniza `lib/services/update_service.dart`, `version.json` e atualiza a seção de downloads no `README.md` com a nova versão compilada para macOS e Web.
+  1. Promove automaticamente `## [Não Publicado]` do `CHANGELOG.md` para `## [YYYY.M.D]` (via `scripts/promote_changelog.py`) e usa seus itens como `"notes"` no `version.json` caso nenhum comentário manual seja informado; incrementa o build no `pubspec.yaml` (`+1`), sincroniza `lib/services/update_service.dart`, `version.json` e atualiza a seção de downloads no `README.md` com a nova versão compilada para macOS e Web.
   2. Compila o binário macOS release (`flutter build macos --release`) e a versão Web (`web-dist/`).
   3. No repositório ([`FSF77/openmoney-new`](https://github.com/FSF77/openmoney-new)): commita os arquivos (incluindo `README.md` e `docs/`), gera o pacote `.zip`, atualiza a tag `v${VERSION}` e faz `git push origin main`.
 

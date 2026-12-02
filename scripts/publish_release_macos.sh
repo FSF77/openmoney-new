@@ -22,6 +22,8 @@ for arg in "$@"; do
             echo ""
             echo "Padrão CalVer automático (YYYY.M.D+BUILD):"
             echo "  Se nenhuma VERSÃO for informada, utiliza automaticamente a data de hoje ($(date "+%Y.%-m.%-d"))."
+            echo "  O script promove automaticamente a seção [Não Publicado] do CHANGELOG.md"
+            echo "  e usa seus itens como notas da versão quando nenhum comentário for passado."
             echo ""
             echo "Exemplos:"
             echo "  ./scripts/publish_release_macos.sh"
@@ -71,7 +73,17 @@ sed -i '' "s/^version: .*/version: ${VERSION}+${BUILD_NUM}/g" "${ROOT_DIR}/pubsp
 sed -i '' "s/static const String fallbackVersion = '.*';/static const String fallbackVersion = '${VERSION}';/g" "${ROOT_DIR}/lib/services/update_service.dart"
 sed -i '' "s/static const int fallbackBuild = [0-9]*;/static const int fallbackBuild = ${BUILD_NUM};/g" "${ROOT_DIR}/lib/services/update_service.dart"
 
-if [ -z "$RELEASE_NOTES" ]; then
+RELEASE_DATE_HEADER=$(date "+%d/%m/%Y")
+AUTO_NOTES=$(python3 "${SCRIPT_DIR}/promote_changelog.py" \
+    --changelog "${ROOT_DIR}/CHANGELOG.md" \
+    --version "${VERSION}" \
+    --build "${BUILD_NUM}" \
+    --date "${RELEASE_DATE_HEADER}" \
+    --notes "${RELEASE_NOTES}" 2>/dev/null || true)
+
+if [ -n "$AUTO_NOTES" ]; then
+    NOTES="$AUTO_NOTES"
+elif [ -z "$RELEASE_NOTES" ]; then
     NOTES="OpenMoney Flutter v${VERSION} (Build ${BUILD_NUM}) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad."
 else
     NOTES="$RELEASE_NOTES"
