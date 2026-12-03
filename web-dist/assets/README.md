@@ -15,9 +15,9 @@
 
 | Plataforma | Versão | Pacote / Instalador | Tamanho | Data |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **macOS** | **v2026.12.1** (Build 206) | [⬇️ Baixar OpenMoney-macOS-2026.12.1.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.1.zip) | ~13 MB | 01/12/2026 |
-| 🪟 **Windows** | **v2026.12.1** (Build 206) | [⬇️ Baixar OpenMoney-Windows-2026.12.1.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.1.zip) | ~14 MB | 01/12/2026 |
-| 🌐 **Web** | **v2026.12.1** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 01/12/2026 |
+| 🍏 **macOS** | **v2026.12.2** (Build 207) | [⬇️ Baixar OpenMoney-macOS-2026.12.2.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.2.zip) | ~13 MB | 02/12/2026 |
+| 🪟 **Windows** | **v2026.12.2** (Build 207) | [⬇️ Baixar OpenMoney-Windows-2026.12.2.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.2.zip) | ~14 MB | 02/12/2026 |
+| 🌐 **Web** | **v2026.12.2** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 02/12/2026 |
 ### ⚡ Instalação Rápida via Terminal / PowerShell
 
 - **macOS** (Terminal):
@@ -798,7 +798,15 @@ OpenMoneyFlutter/
 │   │   ├── investment_models.dart   # Ativos, operações, planos de aporte e indicadores de mercado
 │   │   └── agenda_models.dart       # Modelos e totalizadores da Agenda Financeira
 │   ├── store/
-│   │   └── money_store.dart         # MoneyStore (estado global híbrido Local/Cloud, índices O(1), regras contábeis)
+│   │   ├── money_store.dart         # MoneyStore (estado global híbrido Local/Cloud, índices O(1), boot/save)
+│   │   ├── money_store_accounts.dart       # Consultas, saldos, contas, cartões e faturas
+│   │   ├── money_store_cloud_backup.dart   # Cloud Sync v2, troca Local ↔ Cloud e backups ZIP
+│   │   ├── money_store_investments.dart    # Carteira de investimentos e planos de aporte mensal
+│   │   ├── money_store_planning.dart       # Orçamento, previsões inteligentes e contas a pagar/receber
+│   │   ├── money_store_preferences.dart    # Persistência de config.json, tema, IA, privacidade e UI
+│   │   ├── money_store_reports_io.dart     # Relatório mensal, importadores/exportadores e busca global
+│   │   ├── money_store_taxonomy.dart       # Categorias, tags, edição em massa e catálogo de favorecidos
+│   │   └── money_store_transactions.dart   # Ações de lançamentos, transferências, parcelas e recorrências
 │   ├── services/
 │   │   ├── sync_engine.dart         # Motor Sync v2 granular por registro, outbox offline, WebSocket e Anti-Wipe
 │   │   ├── cloud_sync_service.dart  # Cliente REST Cloudflare (Auth 2FA, snapshots Gzip, backups na nuvem, logs D1)
@@ -851,6 +859,8 @@ OpenMoneyFlutter/
 ---
 
 ## 📚 Documentação Oficial do Ecossistema (`docs/`)
+
+- [📋 Histórico de Versões (CHANGELOG.md)](CHANGELOG.md)
 
 ### Arquitetura e Dados (`docs/architecture/`)
 - [Compilado de Engenharia, Regras de Negócio e Funcionalidades](docs/architecture/compilado-do-sistema.md)
