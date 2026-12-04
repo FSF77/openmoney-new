@@ -1,29 +1,29 @@
 {
-  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.4",
-  "web": {
-    "version": "2026.12.4",
-    "build": 210,
-    "releaseDate": "04/12/2026"
-  },
-  "build": 210,
-  "notes": "Detalhamento de Lançamentos (Categorias, Favorecidos e Tags): o filtro de status do modal de detalhes (CategoryDrillDownModal) agora inicia por padrão em \"Apenas conciliados\", mantendo a opção de alternar para \"Todos\" ou \"Não conciliados\" (e respeitando o filtro explícito quando aberto a partir de Relatórios ou Fluxo de Caixa).",
-  "releaseDate": "04/12/2026",
-  "windows": {
-    "build": 209,
-    "version": "2026.12.3",
-    "sizeMb": 14,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.3.zip",
-    "sha256": "7bc0e52e3380302146aaf75a714e6faed87af1971281c6b226970cb196eab1ab",
-    "releaseDate": "03/12/2026"
-  },
-  "macos": {
-    "version": "2026.12.4",
-    "build": 210,
-    "releaseDate": "04/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.4.zip",
-    "sha256": "3150c5e5e850a1313d7ef712824f3d37940271127d4cf4ce0456cdc942ca23f0",
-    "sizeMb": 13
-  },
-  "title": "OpenMoney Flutter v2026.12.4"
+    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
+    "version":  "2026.12.4",
+    "web":  {
+                "version":  "2026.12.4",
+                "build":  210,
+                "releaseDate":  "04/12/2026"
+            },
+    "build":  210,
+    "notes":  "Detalhamento de Lançamentos (Categorias, Favorecidos e Tags): o filtro de status do modal de detalhes (CategoryDrillDownModal) agora inicia por padrão em \"Apenas conciliados\", mantendo a opção de alternar para \"Todos\" ou \"Não conciliados\" (e respeitando o filtro explícito quando aberto a partir de Relatórios ou Fluxo de Caixa).",
+    "releaseDate":  "04/12/2026",
+    "windows":  {
+                    "build":  210,
+                    "version":  "2026.12.4",
+                    "sizeMb":  14,
+                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.4.zip",
+                    "sha256":  "a5b3355376adca8b714e5245a7c79bd3e679515f743bb8e38f56d0ef9812cd3b",
+                    "releaseDate":  "04/12/2026"
+                },
+    "macos":  {
+                  "version":  "2026.12.4",
+                  "build":  210,
+                  "releaseDate":  "04/12/2026",
+                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.4.zip",
+                  "sha256":  "3150c5e5e850a1313d7ef712824f3d37940271127d4cf4ce0456cdc942ca23f0",
+                  "sizeMb":  13
+              },
+    "title":  "OpenMoney Flutter v2026.12.4"
 }
