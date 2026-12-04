@@ -23,7 +23,7 @@ Identificaram-se três melhorias visuais e operacionais essenciais:
 ### 2.1. Filtro de Status de Conciliação à Direita da Busca
 - Implementado seletor dropdown (`DropdownButton<CashFlowStatusFilter>` no Flutter / `Picker` no Swift) posicionado à direita do campo de texto `TextField` de busca (entre a busca e a ordenação):
   - **Todos os status:** Exibe o conjunto completo de lançamentos.
-  - **Conciliados:** Filtra rigorosamente transações onde `t.rec == true`.
+  - **Conciliados:** Filtra rigorosamente transações onde `t.rec == true`. *(A partir de 04/12/2026, passou a ser o valor padrão ao abrir o modal sem `statusFilter` explícito — ex.: a partir de Categorias, Favorecidos e Tags —, evitando que previsões ou pendências futuras poluam os totais auditados; telas como Relatórios continuam podendo passar o filtro ativo explicitamente.)*
   - **Não Conciliados:** Filtra rigorosamente transações onde `t.rec == false`.
 - Funciona de forma totalmente reativa recalculando somatórios, contagens e exportação CSV em tempo real.
 

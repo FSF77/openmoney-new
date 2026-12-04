@@ -19,6 +19,13 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.4] — 04/12/2026 (Build 210)
+
+### Alterado
+- **Detalhamento de Lançamentos (Categorias, Favorecidos e Tags):** o filtro de status do modal de detalhes (`CategoryDrillDownModal`) agora inicia por padrão em **"Apenas conciliados"**, mantendo a opção de alternar para *"Todos"* ou *"Não conciliados"* (e respeitando o filtro explícito quando aberto a partir de Relatórios ou Fluxo de Caixa).
+
+---
+
 ## [2026.12.3] — 03/12/2026 (Build 209)
 
 ### Adicionado

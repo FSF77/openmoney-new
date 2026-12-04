@@ -17,7 +17,7 @@ As **Tags** funcionam como etiquetas livres que complementam suas **Categorias e
 2. Clique no botão **`+` / Nova Tag**.
 3. Digite o nome da tag e confirme.
 4. Na listagem de tags você pode:
-   - **Clicar na linha de qualquer tag** para abrir a tela de detalhamento com todos os lançamentos vinculados (mesma tela de auditoria usada em Categorias, com busca, ordenação e exportação CSV).
+   - **Clicar na linha de qualquer tag** para abrir a tela de detalhamento com todos os lançamentos vinculados (mesma tela de auditoria usada em Categorias e Favorecidos, com filtro padrão em **Conciliados** — alterável para *Todos* ou *Não Conciliados* — além de busca, ordenação e exportação CSV).
    - **Renomear** uma tag (atualiza automaticamente o catálogo e todos os lançamentos associados).
    - **Excluir** uma tag (remove do catálogo e desvincula dos lançamentos).
 

@@ -87,7 +87,9 @@ class _CategoryDrillDownDialog extends StatefulWidget {
 
 class _CategoryDrillDownDialogState extends State<_CategoryDrillDownDialog> {
   late CategoryDrillDownScope _scope;
-  CashFlowStatusFilter _statusFilter = CashFlowStatusFilter.all;
+  // Padrão em "Apenas conciliados" para auditoria de categorias, favorecidos e tags
+  // sem poluir o total com previsões/pendências futuras; callers podem sobrescrever via widget.statusFilter.
+  CashFlowStatusFilter _statusFilter = CashFlowStatusFilter.reconciledOnly;
   String _searchQuery = '';
   String _sortField = 'date'; // 'date', 'payee', 'amount'
   bool _sortAsc = false;

@@ -1,29 +1,29 @@
 {
   "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.3",
+  "version": "2026.12.4",
   "web": {
-    "version": "2026.12.3",
+    "version": "2026.12.4",
+    "build": 210,
+    "releaseDate": "04/12/2026"
+  },
+  "build": 210,
+  "notes": "Detalhamento de Lançamentos (Categorias, Favorecidos e Tags): o filtro de status do modal de detalhes (CategoryDrillDownModal) agora inicia por padrão em \"Apenas conciliados\", mantendo a opção de alternar para \"Todos\" ou \"Não conciliados\" (e respeitando o filtro explícito quando aberto a partir de Relatórios ou Fluxo de Caixa).",
+  "releaseDate": "04/12/2026",
+  "windows": {
     "build": 209,
+    "version": "2026.12.3",
+    "sizeMb": 14,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.3.zip",
+    "sha256": "7bc0e52e3380302146aaf75a714e6faed87af1971281c6b226970cb196eab1ab",
     "releaseDate": "03/12/2026"
   },
-  "build": 209,
-  "notes": "Apresentação interativa de 14 slides para novos usuários (docs/apresentacao/openmoney-apresentacao.html). | Base de demonstração fictícia (docs/apresentacao/openmoney-demo.json) e gerador scripts/gerarbasedemo.py, com teste de carga. | Abatimento de Previsões (adjustPredictions): previsões de meses anteriores ao mês atual real que ainda possuam saldo em aberto agora são zeradas automaticamente (R$ 0,00, preservando a base original na nota), evitando que saldos não utilizados de meses encerrados permaneçam projetados no fluxo de caixa.",
-  "releaseDate": "03/12/2026",
-  "windows": {
-    "build": 208,
-    "version": "2026.12.2",
-    "sizeMb": 14,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.2.zip",
-    "sha256": "2fc1c94105b9597d972016e65ae15d6ae7595a3aef154fd32019fdc6460fd03b",
-    "releaseDate": "02/12/2026"
-  },
   "macos": {
-    "version": "2026.12.3",
-    "build": 209,
-    "releaseDate": "03/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.3.zip",
-    "sha256": "2f4d3c1c80bd19b4e14e2255ff9da7c773cec69e2e2f9f63b1413a119a89485c",
+    "version": "2026.12.4",
+    "build": 210,
+    "releaseDate": "04/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.4.zip",
+    "sha256": "3150c5e5e850a1313d7ef712824f3d37940271127d4cf4ce0456cdc942ca23f0",
     "sizeMb": 13
   },
-  "title": "OpenMoney Flutter v2026.12.3"
+  "title": "OpenMoney Flutter v2026.12.4"
 }

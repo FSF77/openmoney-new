@@ -225,6 +225,7 @@ class _CashFlowViewState extends State<CashFlowView> {
       accountFilterIds:
           _selectedAccountIds.isEmpty ? null : _selectedAccountIds,
       dateMode: _dateMode,
+      statusFilter: _statusFilter,
     );
   }
 

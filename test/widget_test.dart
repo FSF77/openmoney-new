@@ -22,6 +22,7 @@ import 'package:openmoney/ui/views/settings_view.dart';
 import 'package:openmoney/ui/modals/account_multi_select_filter.dart';
 import 'package:openmoney/ui/modals/account_modal.dart';
 import 'package:openmoney/ui/modals/batch_edit_transactions_modal.dart';
+import 'package:openmoney/ui/modals/category_drill_down_modal.dart';
 import 'package:openmoney/ui/modals/csv_qif_modal.dart';
 import 'package:openmoney/ui/modals/transaction_modal.dart';
 import 'package:openmoney/ui/widgets/category_select_form_field.dart';
@@ -2882,5 +2883,118 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
     await tester.pumpAndSettle();
     expect(find.text('Conciliar Lançamento'), findsNothing);
     expect(txDone.rec, isFalse);
+  });
+
+  testWidgets('50. CategoryDrillDownModal defaults status filter to reconciledOnly for category, payee, and tag and respects explicit override', (tester) async {
+    final store = MoneyStore(autoBoot: false);
+    final today = todayISO();
+    final futureDate = addDaysDate(today, 10);
+
+    store.addTransaction(
+      accId: 'a1',
+      date: today,
+      payee: 'Supermercado X',
+      catSelection: 'Alimentação › Mercado',
+      memo: 'Compra conciliada',
+      signedAmt: -15000,
+      tags: ['casa'],
+    );
+    store.addTransaction(
+      accId: 'a1',
+      date: futureDate,
+      payee: 'Supermercado X',
+      catSelection: 'Alimentação › Mercado',
+      memo: 'Compra pendente',
+      signedAmt: -8000,
+      tags: ['casa'],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => Column(
+              children: [
+                ElevatedButton(
+                  onPressed: () => showCategoryDrillDownModal(
+                    ctx,
+                    store,
+                    'Alimentação › Mercado',
+                  ),
+                  child: const Text('OpenCat'),
+                ),
+                ElevatedButton(
+                  onPressed: () => showCategoryDrillDownModal(
+                    ctx,
+                    store,
+                    null,
+                    payeeFilter: 'Supermercado X',
+                  ),
+                  child: const Text('OpenPayee'),
+                ),
+                ElevatedButton(
+                  onPressed: () => showCategoryDrillDownModal(
+                    ctx,
+                    store,
+                    null,
+                    tagFilter: 'casa',
+                  ),
+                  child: const Text('OpenTag'),
+                ),
+                ElevatedButton(
+                  onPressed: () => showCategoryDrillDownModal(
+                    ctx,
+                    store,
+                    'Alimentação › Mercado',
+                    statusFilter: CashFlowStatusFilter.all,
+                  ),
+                  child: const Text('OpenAllOverride'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Categoria -> padrão em "Conciliados" (mostra apenas a conciliada)
+    await tester.tap(find.text('OpenCat'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Compra conciliada'), findsOneWidget);
+    expect(find.textContaining('Compra pendente'), findsNothing);
+
+    // Alterna para "Todos os status" no dropdown e verifica que ambas aparecem
+    await tester.tap(find.text('Apenas Conciliados').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Todos os status').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Compra conciliada'), findsOneWidget);
+    expect(find.textContaining('Compra pendente'), findsOneWidget);
+
+    await tester.tap(find.text('Fechar'));
+    await tester.pumpAndSettle();
+
+    // 2. Favorecido -> padrão em "Conciliados"
+    await tester.tap(find.text('OpenPayee'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Compra conciliada'), findsOneWidget);
+    expect(find.textContaining('Compra pendente'), findsNothing);
+    await tester.tap(find.text('Fechar'));
+    await tester.pumpAndSettle();
+
+    // 3. Tag -> padrão em "Conciliados"
+    await tester.tap(find.text('OpenTag'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Compra conciliada'), findsOneWidget);
+    expect(find.textContaining('Compra pendente'), findsNothing);
+    await tester.tap(find.text('Fechar'));
+    await tester.pumpAndSettle();
+
+    // 4. Override explícito com CashFlowStatusFilter.all -> mostra ambas imediatamente
+    await tester.tap(find.text('OpenAllOverride'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Compra conciliada'), findsOneWidget);
+    expect(find.textContaining('Compra pendente'), findsOneWidget);
   });
 }
