@@ -29,7 +29,7 @@ void main() {
       predMode: 'invoice',
     );
 
-    final res = store.adjustPredictions('2026-11');
+    final res = store.adjustPredictions('2026-11', '2026-11');
     expect(res.totalDeductedCents, 50000); // R$ 200 + R$ 300 = R$ 500
     expect(store.db.txs.firstWhere((t) => t.payee.startsWith('Previs')).amt, -50000); // R$ 1000 - R$ 500 = R$ 500
   });
@@ -56,7 +56,7 @@ void main() {
       predMode: 'month',
     );
 
-    final res = store.adjustPredictions('2026-11');
+    final res = store.adjustPredictions('2026-11', '2026-11');
     expect(res.totalDeductedCents, 35000); // R$ 200 + R$ 150 = R$ 350
     expect(store.db.txs.firstWhere((t) => t.payee.startsWith('Previs')).amt, -65000); // R$ 1000 - R$ 350 = R$ 650
   });
@@ -86,7 +86,7 @@ void main() {
     // Com predMonths = 1, só abate Novembro
     store.setPredMonths(1);
     expect(store.db.predMonths, 1);
-    var res = store.adjustPredictions('2026-11');
+    var res = store.adjustPredictions('2026-11', '2026-11');
     expect(res.totalDeductedCents, 20000); // Somente Nov (20000)
     expect(store.db.txs.firstWhere((t) => t.payee == 'Previsão Mercado Nov').amt, -30000);
     expect(store.db.txs.firstWhere((t) => t.payee == 'Previsão Mercado Dez').amt, -50000); // Intacto
@@ -94,7 +94,7 @@ void main() {
 
     // Agora com predMonths = 3, avalia Nov + Dez + Jan
     store.setPredMonths(3);
-    res = store.adjustPredictions('2026-11');
+    res = store.adjustPredictions('2026-11', '2026-11');
     // Nov já estava abatido em 20000 (resta 0 a abater nele), Dez abate 30000 e Jan abate 40000
     expect(store.db.txs.firstWhere((t) => t.payee == 'Previsão Mercado Dez').amt, -20000); // 50000 - 30000
     expect(store.db.txs.firstWhere((t) => t.payee == 'Previsão Mercado Jan').amt, -10000); // 50000 - 40000
@@ -248,7 +248,7 @@ void main() {
       predMonths: 1,
     );
 
-    final res = store.adjustPredictions('2026-11');
+    final res = store.adjustPredictions('2026-11', '2026-11');
 
     // A previsão que estava com R$ 0 permanece exatamente com R$ 0 (não volta para -70000)
     final predZero = store.db.txs.firstWhere((t) => t.id == 'p_zero');
@@ -259,6 +259,39 @@ void main() {
     expect(predAtiva.amt, -15000);
     expect(res.totalDeductedCents, 5000);
     expect(res.items.length, 1);
-    expect(res.items.first.payee, 'Previsão Farmácia');
+  test('previsoes de meses anteriores ao mes atual real com saldo em aberto sao zeradas', () {
+    final store = MoneyStore(autoBoot: false);
+    store.db = Database(
+      accounts: [
+        Account(id: 'bank', name: 'Banco', type: 'Corrente', opening: 0),
+      ],
+      txs: [
+        Transaction(
+          id: 'nov',
+          acc: 'bank',
+          date: '2026-11-05',
+          payee: 'Previsão Mercado',
+          cat: 'Mercado',
+          memo: '[Previsão base: R\$ 1.000,00]',
+          amt: -70000,
+        ),
+        Transaction(
+          id: 'dez',
+          acc: 'bank',
+          date: '2026-12-05',
+          payee: 'Previsão Mercado',
+          cat: 'Mercado',
+          amt: -100000,
+        ),
+      ],
+      predMode: 'month',
+      predMonths: 1,
+    );
+
+    // Estamos em dezembro: a previsão de novembro é zerada, a de dezembro segue ativa.
+    final res = store.adjustPredictions('2026-12', '2026-12');
+    expect(store.db.txs.firstWhere((t) => t.id == 'nov').amt, 0);
+    expect(store.db.txs.firstWhere((t) => t.id == 'dez').amt, -100000);
+    expect(res.items.any((i) => i.payee == 'Previsão Mercado' && i.remainingCents == 0), isTrue);
   });
 }

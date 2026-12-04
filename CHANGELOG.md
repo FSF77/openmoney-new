@@ -19,6 +19,17 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.3] — 03/12/2026 (Build 209)
+
+### Adicionado
+- Apresentação interativa de 14 slides para novos usuários (`docs/apresentacao/openmoney-apresentacao.html`).
+- Base de demonstração fictícia (`docs/apresentacao/openmoney-demo.json`) e gerador `scripts/gerar_base_demo.py`, com teste de carga.
+
+### Alterado
+- **Abatimento de Previsões (`adjustPredictions`)**: previsões de meses anteriores ao mês atual real que ainda possuam saldo em aberto agora são zeradas automaticamente (`R$ 0,00`, preservando a base original na nota), evitando que saldos não utilizados de meses encerrados permaneçam projetados no fluxo de caixa.
+
+---
+
 ## [2026.12.2] — 02/12/2026 (Build 208)
 
 ### Alterado

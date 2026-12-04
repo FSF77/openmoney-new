@@ -1,29 +1,29 @@
 {
-    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
-    "version":  "2026.12.2",
-    "web":  {
-                "version":  "2026.12.2",
-                "build":  208,
-                "releaseDate":  "02/12/2026"
-            },
-    "build":  208,
-    "notes":  "Modularização do lib/store/moneystore.dart (9.416 linhas) em 9 arquivos part + extension organizados por domínio (accounts, cloudbackup, investments, planning, preferences, reportsio, taxonomy, transactions), mantendo um único ChangeNotifier e 100% de compatibilidade com a API pública existente.",
-    "releaseDate":  "02/12/2026",
-    "windows":  {
-                    "build":  208,
-                    "version":  "2026.12.2",
-                    "sizeMb":  14,
-                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.2.zip",
-                    "sha256":  "2fc1c94105b9597d972016e65ae15d6ae7595a3aef154fd32019fdc6460fd03b",
-                    "releaseDate":  "02/12/2026"
-                },
-    "macos":  {
-                  "version":  "2026.12.2",
-                  "build":  208,
-                  "releaseDate":  "02/12/2026",
-                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.2.zip",
-                  "sha256":  "e954d4e41cc94cd155aff75bb2831083a936f4a30a9919119b6df5b5e096c022",
-                  "sizeMb":  13
-              },
-    "title":  "OpenMoney Flutter v2026.12.2"
+  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
+  "version": "2026.12.3",
+  "web": {
+    "version": "2026.12.3",
+    "build": 209,
+    "releaseDate": "03/12/2026"
+  },
+  "build": 209,
+  "notes": "Apresentação interativa de 14 slides para novos usuários (docs/apresentacao/openmoney-apresentacao.html). | Base de demonstração fictícia (docs/apresentacao/openmoney-demo.json) e gerador scripts/gerarbasedemo.py, com teste de carga. | Abatimento de Previsões (adjustPredictions): previsões de meses anteriores ao mês atual real que ainda possuam saldo em aberto agora são zeradas automaticamente (R$ 0,00, preservando a base original na nota), evitando que saldos não utilizados de meses encerrados permaneçam projetados no fluxo de caixa.",
+  "releaseDate": "03/12/2026",
+  "windows": {
+    "build": 208,
+    "version": "2026.12.2",
+    "sizeMb": 14,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.2.zip",
+    "sha256": "2fc1c94105b9597d972016e65ae15d6ae7595a3aef154fd32019fdc6460fd03b",
+    "releaseDate": "02/12/2026"
+  },
+  "macos": {
+    "version": "2026.12.3",
+    "build": 209,
+    "releaseDate": "03/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.3.zip",
+    "sha256": "2f4d3c1c80bd19b4e14e2255ff9da7c773cec69e2e2f9f63b1413a119a89485c",
+    "sizeMb": 13
+  },
+  "title": "OpenMoney Flutter v2026.12.3"
 }

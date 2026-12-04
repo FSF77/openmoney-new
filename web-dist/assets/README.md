@@ -15,8 +15,8 @@
 
 | Plataforma | Versão | Pacote / Instalador | Tamanho | Data |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **macOS** | **v2026.12.2** (Build 207) | [⬇️ Baixar OpenMoney-macOS-2026.12.2.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.2.zip) | ~13 MB | 02/12/2026 |
-| 🪟 **Windows** | **v2026.12.2** (Build 207) | [⬇️ Baixar OpenMoney-Windows-2026.12.2.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.2.zip) | ~14 MB | 02/12/2026 |
+| 🍏 **macOS** | **v2026.12.2** (Build 208) | [⬇️ Baixar OpenMoney-macOS-2026.12.2.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.2.zip) | ~13 MB | 02/12/2026 |
+| 🪟 **Windows** | **v2026.12.2** (Build 208) | [⬇️ Baixar OpenMoney-Windows-2026.12.2.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.2.zip) | ~14 MB | 02/12/2026 |
 | 🌐 **Web** | **v2026.12.2** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 02/12/2026 |
 ### ⚡ Instalação Rápida via Terminal / PowerShell
 
@@ -867,6 +867,10 @@ OpenMoneyFlutter/
 - [Diagrama Completo da Arquitetura OpenMoney Flutter](docs/architecture/diagrama-arquitetura-flutter.md)
 - [Dicionário de Dados Completo (Schema v: 7)](docs/architecture/dicionario-de-dados.md)
 - [Relatório de Comparação Técnica e Paridade Multi-Stack](docs/architecture/relatorio-comparacao-paridade.md)
+
+### Apresentação Comercial (`docs/apresentacao/`)
+- [Apresentação Interativa do OpenMoney (HTML, 14 slides)](docs/apresentacao/openmoney-apresentacao.html)
+- [Base de Demonstração para Prints (`openmoney-demo.json`, gerada por `scripts/gerar_base_demo.py`)](docs/apresentacao/openmoney-demo.json)
 
 ### Guias e Manuais do Usuário (`docs/manual/`)
 - [❓ Perguntas Frequentes (FAQ Completo do OpenMoney)](docs/manual/faq.md)

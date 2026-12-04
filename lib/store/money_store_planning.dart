@@ -169,13 +169,52 @@ extension MoneyStorePlanning on MoneyStore {
     return currentYM;
   }
 
-  PredictionsAdjustResult adjustPredictions([String? targetMonth]) {
+  PredictionsAdjustResult adjustPredictions(
+      [String? targetMonth, String? currentMonth]) {
     final startMonth = (targetMonth != null && targetMonth.trim().isNotEmpty)
         ? targetMonth.trim()
+        : realCurrentMonthYM;
+    final nowYM = (currentMonth != null && currentMonth.trim().isNotEmpty)
+        ? currentMonth.trim()
         : realCurrentMonthYM;
     final invoiceMode = db.predMode == 'invoice';
     final count = db.predMonths > 0 ? db.predMonths : 3;
     final months = List.generate(count, (i) => addMonthsYM(startMonth, i));
+
+    // Previsões de meses anteriores ao mês atual real que ainda tenham saldo em
+    // aberto são zeradas (R$ 0,00): o mês já encerrou e o saldo não utilizado
+    // não deve permanecer projetado no fluxo de caixa.
+    final expiredItems = <String>[];
+    final expiredDetails = <PredictionAdjustItem>[];
+    for (final t in db.txs) {
+      if (t.auto == true || t.amt == 0 || !isPredictionPayee(t.payee)) continue;
+      if (t.date.length < 7 || t.date.substring(0, 7).compareTo(nowYM) >= 0) {
+        continue;
+      }
+      final base = parseBaseFromMemo(t.memo) ?? t.amt.abs();
+      final leftover = t.amt.abs();
+      final accName = accById(t.acc)?.name ?? 'Conta';
+      final cur = accById(t.acc)?.effectiveCurrency ?? baseCurrency;
+      final catLabel =
+          '${t.cat.isEmpty ? 'Sem categoria' : t.cat} • ${fmtMonth(t.date.substring(0, 7))}';
+      t.memo = memoWithBaseTag(t.memo, base);
+      t.amt = 0;
+      expiredItems.add(
+        '• ${t.payee} (${fmtDate(t.date)} • $accName • $catLabel):\n  Mês anterior encerrado: saldo em aberto de ${formatCurrency(leftover, cur)} zerado.',
+      );
+      expiredDetails.add(
+        PredictionAdjustItem(
+          payee: t.payee,
+          date: t.date,
+          accountName: accName,
+          category: catLabel,
+          baseCents: base,
+          spentCents: base - leftover,
+          remainingCents: 0,
+          status: PredictionAdjustStatus.exhausted,
+        ),
+      );
+    }
 
     // Grupos de abatimento: previsões + lançamentos que as abatem
     final groups = <({String cat, List<Transaction> preds, List<Transaction> spent, String label})>[];
@@ -226,7 +265,7 @@ extension MoneyStorePlanning on MoneyStore {
       });
     }
 
-    if (allPredCount == 0) {
+    if (allPredCount == 0 && expiredDetails.isEmpty) {
       final periodLabel = months.length > 1
           ? '${fmtMonth(months.first)} a ${fmtMonth(months.last)}'
           : fmtMonth(startMonth);
@@ -245,9 +284,9 @@ extension MoneyStorePlanning on MoneyStore {
     }
 
     final adjustedItems = <String>[];
-    final exhaustedItems = <String>[];
+    final exhaustedItems = <String>[...expiredItems];
     final unchangedItems = <String>[];
-    final detailedItems = <PredictionAdjustItem>[];
+    final detailedItems = <PredictionAdjustItem>[...expiredDetails];
     int totalDeductedCents = 0;
     final idsToDelete = <String>{};
 

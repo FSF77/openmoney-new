@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>OpenMoney — Apresentação</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#04110d;--g1:#10b981;--g2:#34d399;--g3:#065f46;--ink:#ecfdf5;--mut:#8fb5a6;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--red:#fb7185;--amb:#fbbf24;--blu:#60a5fa}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Inter,Roboto,sans-serif;color:var(--ink)}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;background:var(--bg);overflow:hidden}
+.slide{position:absolute;inset:0;padding:64px 80px;opacity:0;pointer-events:none;transition:opacity .5s,transform .5s;transform:translateX(40px);display:flex;flex-direction:column;
+ background:radial-gradient(900px 500px at 85% -10%,rgba(16,185,129,.28),transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(52,211,153,.14),transparent 60%),var(--bg)}
+.slide.on{opacity:1;pointer-events:auto;transform:none}
+.slide.off{transform:translateX(-40px)}
+.tag{font-size:14px;letter-spacing:.22em;text-transform:uppercase;color:var(--g2);font-weight:700;margin-bottom:14px}
+h1{font-size:84px;line-height:1;font-weight:800;letter-spacing:-.03em}
+h2{font-size:48px;line-height:1.08;font-weight:800;letter-spacing:-.02em;margin-bottom:10px}
+h3{font-size:22px;font-weight:700;margin-bottom:6px}
+p,li{font-size:21px;line-height:1.45;color:#cfe8dd}
+.grad{background:linear-gradient(90deg,var(--g2),#a7f3d0,var(--g1));-webkit-background-clip:text;background-clip:text;color:transparent}
+.row{display:flex;gap:28px}.col{display:flex;flex-direction:column;gap:16px}
+.grow{flex:1}.mid{align-items:center}.center{justify-content:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px;backdrop-filter:blur(12px)}
+.card p{font-size:18px}
+.big{font-size:56px}
+.pill{display:inline-block;padding:6px 14px;border-radius:99px;font-size:15px;font-weight:600;background:rgba(16,185,129,.18);color:var(--g2);border:1px solid rgba(52,211,153,.35);margin:0 8px 8px 0}
+.in{color:var(--g2)}.out{color:var(--red)}.mv{color:var(--blu)}
+.num{font-variant-numeric:tabular-nums;font-weight:700}
+/* animação em etapas */
+.f{opacity:0;transform:translateY(16px);transition:.5s}
+.on .f{opacity:1;transform:none}
+.on .f:nth-child(2){transition-delay:.15s}.on .f:nth-child(3){transition-delay:.3s}.on .f:nth-child(4){transition-delay:.45s}.on .f:nth-child(5){transition-delay:.6s}.on .f:nth-child(6){transition-delay:.75s}
+.shot{display:block;width:100%;height:auto}
+.phoneshot{width:auto;max-height:540px;border-radius:22px;box-shadow:0 30px 70px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.12)}
+.shots{position:relative;aspect-ratio:3440/2148}.shots .shot{position:absolute;inset:0;opacity:0;transition:opacity .45s}.shots .shot.on{opacity:1}
+.tabs{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.tab{all:unset;cursor:pointer;display:block;padding:12px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-size:19px;font-weight:700;color:var(--ink);transition:.25s}
+.tab small{display:block;font-weight:500;font-size:14px;color:var(--mut);margin-top:2px}
+.tab.on{background:rgba(16,185,129,.2);border-color:var(--g2)}
+/* janela de app (mock) */
+.win{background:#0b1d17;border:1px solid var(--line);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(52,211,153,.12);overflow:hidden;font-size:13px}
+.bar{height:30px;background:#0f2820;display:flex;align-items:center;gap:7px;padding:0 12px}
+.bar i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.bar i:nth-child(2){background:#febc2e}.bar i:nth-child(3){background:#28c840}
+.bar b{margin-left:12px;font-weight:600;color:var(--mut);font-size:12px}
+.app{display:flex;height:calc(100% - 30px)}
+.side{width:150px;background:rgba(255,255,255,.03);border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:5px}
+.side div{padding:6px 9px;border-radius:8px;color:var(--mut);font-size:12px}
+.side .a{background:rgba(16,185,129,.2);color:var(--g2);font-weight:700}
+.main{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.kpis{display:flex;gap:10px}
+.kpi{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi b,.ccard .num{white-space:nowrap}.donut{flex:none}.kpi small{display:block;color:var(--mut);font-size:11px}.kpi b{font-size:19px}
+.tbl .r{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px;gap:8px}
+.tbl .r span:first-child{flex:1}
+.chip{font-size:10px;padding:2px 8px;border-radius:99px;background:rgba(96,165,250,.18);color:var(--blu)}
+.chip.g{background:rgba(52,211,153,.18);color:var(--g2)}.chip.a{background:rgba(251,191,36,.18);color:var(--amb)}
+.bars{display:flex;align-items:flex-end;gap:7px;height:90px}
+.bars i{flex:1;background:linear-gradient(180deg,var(--g2),var(--g3));border-radius:5px 5px 0 0;display:block;transform-origin:bottom;transform:scaleY(0);transition:transform .9s .3s}
+.on .bars i{transform:scaleY(1)}
+.meter{height:10px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--g1),var(--g2));width:0;transition:width 1.1s .4s}
+.on .meter i{width:var(--w)}
+.donut{width:120px;height:120px;border-radius:50%;background:conic-gradient(var(--g2) 0 38%,var(--blu) 0 62%,var(--amb) 0 80%,var(--red) 0 100%);display:grid;place-items:center}
+.donut::after{content:"";width:74px;height:74px;border-radius:50%;background:#0b1d17;grid-area:1/1}
+.phone{width:230px;height:470px;border-radius:36px;border:8px solid #1b2f28;background:#0b1d17;padding:16px 12px;box-shadow:0 30px 70px rgba(0,0,0,.6);overflow:hidden}
+.ccard{border-radius:16px;padding:16px;background:linear-gradient(135deg,#059669,#064e3b 70%);position:relative;overflow:hidden}
+.ccard:after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12)}
+.step{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--g1),var(--g3));display:grid;place-items:center;font-weight:800;font-size:22px;flex:none}
+.logo{width:120px;height:120px;border-radius:28px;box-shadow:0 20px 60px rgba(16,185,129,.45)}
+.chat{background:rgba(255,255,255,.07);border-radius:16px 16px 16px 4px;padding:12px 16px;font-size:16px;max-width:520px;color:var(--ink)}
+.chat.me{align-self:flex-end;background:linear-gradient(135deg,var(--g1),var(--g3));border-radius:16px 16px 4px 16px}
+.foot{position:absolute;left:80px;right:80px;bottom:26px;display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+#prog{position:fixed;left:0;top:0;height:4px;background:linear-gradient(90deg,var(--g1),var(--g2));z-index:9;transition:width .4s}
+#hint{position:fixed;right:16px;bottom:12px;color:#ffffff66;font:12px sans-serif;z-index:9}
+.coin{position:absolute;border-radius:50%;background:radial-gradient(circle at 30% 30%,#6ee7b7,#059669);opacity:.18;animation:fl 9s ease-in-out infinite}
+@keyframes fl{50%{transform:translateY(-26px)}}
+@media print{@page{size:1280px 720px;margin:0}html,body{overflow:visible;height:auto;background:#000}#stage{position:static;transform:none!important;width:1280px;height:auto}.slide{position:relative;height:720px;opacity:1!important;transform:none!important;page-break-after:always}.f,.bars i{opacity:1!important;transform:none!important}.meter i{width:var(--w)!important}#prog,#hint{display:none}}
+</style>
+</head>
+<body>
+<div id="prog"></div><div id="hint">← → navegar · F tela cheia · P imprimir/PDF</div>
+<div id="stage">
+
+<!-- 1 CAPA -->
+<section class="slide">
+  <div class="coin" style="width:260px;height:260px;right:90px;top:90px"></div>
+  <div class="coin" style="width:90px;height:90px;right:420px;top:470px;animation-delay:-3s"></div>
+  <div class="coin" style="width:140px;height:140px;right:40px;top:470px;animation-delay:-6s"></div>
+  <div class="col grow center">
+    <img class="logo f" src="openmoney_app_icon.png" alt="OpenMoney">
+    <h1 class="f">Open<span class="grad">Money</span></h1>
+    <p class="f" style="font-size:30px;max-width:760px;color:var(--ink)">Seu dinheiro, <b class="grad">no seu controle</b>.<br>Sem planilha. Sem anúncio. Sem vender seus dados.</p>
+    <div class="f"><span class="pill">macOS</span><span class="pill">Windows</span><span class="pill">Web</span><span class="pill">iPhone</span><span class="pill">Android</span><span class="pill">Open source</span></div>
+  </div>
+</section>
+
+<!-- 2 PROBLEMA -->
+<section class="slide">
+  <div class="tag">O problema</div>
+  <h2>Você sabe <span class="grad">para onde</span> seu dinheiro foi?</h2>
+  <p style="margin-bottom:28px">A maioria das pessoas só descobre no fim do mês — quando já é tarde.</p>
+  <div class="row grow">
+    <div class="card f grow"><div class="big">📉</div><h3>Planilhas quebram</h3><p>Fórmula errada, aba perdida, ninguém atualiza depois de duas semanas.</p></div>
+    <div class="card f grow"><div class="big">🕵️</div><h3>Apps gratuitos têm preço</h3><p>Seu extrato vira produto: telemetria, anúncios, cadastro obrigatório.</p></div>
+    <div class="card f grow"><div class="big">🧩</div><h3>Falta o quadro completo</h3><p>Conta, cartão, investimento e parcelas em lugares diferentes.</p></div>
+  </div>
+  <p class="f" style="margin:26px 0 30px;font-size:26px;color:var(--ink)">O OpenMoney junta <b class="grad">tudo em um lugar só</b> — e os dados são seus.</p>
+</section>
+
+<!-- 3 CONCEITO -->
+<section class="slide">
+  <div class="tag">Nunca usou um app financeiro? Comece aqui</div>
+  <h2>Só existem <span class="grad">3 movimentos</span></h2>
+  <p style="margin-bottom:34px">Todo o sistema é construído sobre três ideias simples. O resto é consequência.</p>
+  <div class="row grow">
+    <div class="card f grow"><div class="big in">⬇</div><h3 class="in">Entrou</h3><p>Receitas: salário, freelas, vendas, rendimentos.</p><div class="num in" style="font-size:30px;margin-top:14px">+ R$ 6.500,00</div></div>
+    <div class="card f grow"><div class="big out">⬆</div><h3 class="out">Saiu</h3><p>Despesas: mercado, aluguel, cartão, lazer.</p><div class="num out" style="font-size:30px;margin-top:14px">− R$ 182,40</div></div>
+    <div class="card f grow"><div class="big mv">⇄</div><h3 class="mv">Mudou de lugar</h3><p>Transferências entre suas contas — não é gasto, nem ganho.</p><div class="num mv" style="font-size:30px;margin-top:14px">R$ 800 · Conta → Poupança</div></div>
+  </div>
+  <p class="f" style="margin:24px 0 30px"><b style="color:var(--ink)">Já usa outro sistema?</b> Seu modelo mental continua valendo: contas, categorias, tags, conciliação e faturas — com rigor de centavos.</p>
+</section>
+
+<!-- 4 DASHBOARD -->
+<section class="slide">
+  <div class="row grow mid">
+    <div style="width:350px">
+      <div class="tag">Dashboard Geral</div>
+      <h2>Seu <span class="grad">cockpit</span> financeiro</h2>
+      <p>Abriu o app, viu tudo: contas, faturas, investimentos, o que vence nos próximos dias e o patrimônio consolidado.</p>
+      <div style="margin-top:20px"><span class="pill">Saldo real × previsto</span><span class="pill">Radar de vencimentos</span><span class="pill">Personalizável</span></div>
+    </div>
+    <div class="grow"><img class="shot f" src="prints/web/04-dashboard.png" alt="Dashboard Geral"></div>
+  </div>
+</section>
+
+<!-- 5 LANCAMENTOS -->
+<section class="slide">
+  <div class="row grow mid">
+    <div style="width:700px"><img class="shot f" src="prints/web/05-lancamentos.png" alt="Lançamentos"></div>
+    <div class="col grow">
+      <div class="tag">Lançamentos</div>
+      <h2>Registrar leva <span class="grad">5 segundos</span></h2>
+      <div class="f"><h3>⚡ Rápido</h3><p>Atalho <b>Novo Lançamento</b> e autocomplete.</p></div>
+      <div class="f"><h3>🔁 Automático</h3><p>Recorrências e parcelas nascem sozinhas.</p></div>
+      <div class="f"><h3>✅ Conciliado</h3><p>Marque o que já bateu com o extrato.</p></div>
+      <div class="f"><h3>🏷️ Organizado</h3><p>Categorias, tags e edição em massa.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 CARTAO -->
+<section class="slide">
+  <div class="row grow mid">
+    <div class="col" style="width:380px">
+      <div class="tag">Cartão de crédito</div>
+      <h2>Fatura <span class="grad">sem surpresa</span></h2>
+      <p>Informe fechamento e vencimento uma vez. O OpenMoney monta cada fatura e mostra em qual mês cada compra cai.</p>
+      <div class="f"><span class="pill">Fecha / Vence</span><span class="pill">Pagar ou adiantar</span><span class="pill">Parcelas futuras</span></div>
+      <p style="font-size:18px">💡 Já mostra o que está comprometido nas próximas faturas.</p>
+    </div>
+    <div class="grow"><img class="shot f" src="prints/web/06-fatura-cartao.png" alt="Fatura do cartão"></div>
+  </div>
+</section>
+
+<!-- 7 PLANEJAMENTO -->
+<section class="slide">
+  <div class="row grow mid">
+    <div class="col" style="width:330px">
+      <div class="tag">Planejamento</div>
+      <h2>Do <span class="grad">"onde foi?"</span> ao <span class="grad">"para onde vai"</span></h2>
+      <div class="tabs f">
+        <button class="tab on" data-i="0">📊 Fluxo de Caixa<small>Entradas, saídas e saldo acumulado</small></button>
+        <button class="tab" data-i="1">🎯 Limite de Gastos<small>Alerta antes de estourar</small></button>
+        <button class="tab" data-i="2">🧮 Previsões<small>Verba mensal por categoria</small></button>
+        <button class="tab" data-i="3">📅 Agenda<small>Contas a pagar e receber</small></button>
+      </div>
+    </div>
+    <div class="grow shots">
+      <img class="shot on" src="prints/web/07a-fluxo-caixa.png" alt="Fluxo de Caixa">
+      <img class="shot" src="prints/web/07b-limites.png" alt="Limite de Gastos">
+      <img class="shot" src="prints/web/07c-previsoes.png" alt="Previsões">
+      <img class="shot" src="prints/web/07d-agenda.png" alt="Agenda">
+    </div>
+  </div>
+</section>
+
+<!-- 8 INVESTIMENTOS -->
+<section class="slide">
+  <div class="row grow mid">
+    <div class="col" style="width:360px">
+      <div class="tag">Investimentos</div>
+      <h2>Patrimônio <span class="grad">completo</span></h2>
+      <div class="f"><p>📈 Ações, FIIs, ETFs, renda fixa, Tesouro e cripto, com <b style="color:var(--ink)">preço médio</b> e proventos.</p></div>
+      <div class="f"><p>🌐 Cotações online e indicadores (CDI, Selic, IPCA).</p></div>
+      <div class="f"><p>🧾 IR regressivo calculado no resgate.</p></div>
+    </div>
+    <div class="grow"><img class="shot f" src="prints/web/08-investimentos.png" alt="Carteira de investimentos"></div>
+  </div>
+</section>
+
+
+<!-- 10 IA -->
+<section class="slide">
+  <div class="row grow mid">
+    <div class="col grow">
+      <div class="tag">Assistente com IA</div>
+      <h2>Converse com <span class="grad">suas finanças</span></h2>
+      <p>Resumo inteligente, raio-X das faturas e lançamento por texto: <i>"Gastei 45,90 no Uber hoje no Nubank"</i>.</p>
+      <p>Conecte Gemini, Claude, ChatGPT ou Siri via servidor <b style="color:var(--ink)">MCP</b> e pergunte em linguagem natural.</p>
+      <div><span class="pill">Você escolhe a IA</span><span class="pill">Chave sua (BYOK)</span><span class="pill">Modo privado</span></div>
+    </div>
+    <img class="shot phoneshot f" src="prints/web/10-assistente-ia.png" alt="Assistente de IA">
+  </div>
+</section>
+
+<!-- 11 SEGURANCA / DADOS -->
+<section class="slide">
+  <div class="tag">Seus dados, suas regras</div>
+  <h2>Offline <span class="grad">ou</span> na nuvem. <span class="grad">Você escolhe.</span></h2>
+  <div class="row grow mid" style="margin:10px 0 36px">
+    <div class="col" style="width:520px">
+      <div class="card f"><h3>💻 Modo Local</h3><p>Um arquivo <code>openmoney.json</code> legível. Sem cadastro, sem telemetria.</p></div>
+      <div class="card f"><h3>☁️ Modo Online</h3><p>Todos os dispositivos em tempo real, com criptografia e backups automáticos.</p></div>
+      <div class="card f"><h3>🛡️ Blindagem</h3><p>Touch ID, passkeys e proteção contra apagar tudo sem querer.</p></div>
+    </div>
+    <div class="grow"><img class="shot f" src="prints/web/11-sync-cloud.png" alt="Cloud e Sincronização"></div>
+  </div>
+</section>
+
+<!-- 12 MULTIPLATAFORMA -->
+<section class="slide">
+  <div class="tag">Em todo lugar</div>
+  <h2>Uma base. <span class="grad">Todas as telas.</span></h2>
+  <div class="row grow mid center" style="gap:34px;margin-bottom:34px">
+    <img class="shot f" src="prints/web/12a-desktop.png" alt="Desktop" style="width:660px">
+    <img class="shot phoneshot f" src="prints/web/12b-mobile.png" alt="Mobile" style="max-height:420px">
+    <div class="col f" style="width:220px"><div class="card"><h3 style="font-size:19px">🌐 Web (PWA)</h3><p>openmoney.app.br</p></div><div class="card"><h3>🎨 Seu estilo</h3><p>Claro/escuro e 6 cores.</p></div></div>
+  </div>
+</section>
+
+<!-- 13 PRIMEIROS PASSOS -->
+<section class="slide">
+  <div class="row grow mid">
+    <div class="col grow">
+      <div class="tag">Primeiros passos</div>
+      <h2>Do zero ao controle em <span class="grad">5 passos</span></h2>
+      <div class="col" style="gap:12px;margin-top:10px">
+        <div class="row mid f"><div class="step">1</div><p><b style="color:var(--ink)">Instale ou abra</b> e escolha Local ou Online.</p></div>
+        <div class="row mid f"><div class="step">2</div><p><b style="color:var(--ink)">Crie suas contas</b>: corrente, carteira, poupança.</p></div>
+        <div class="row mid f"><div class="step">3</div><p><b style="color:var(--ink)">Cadastre os cartões</b> com fechamento e vencimento.</p></div>
+        <div class="row mid f"><div class="step">4</div><p><b style="color:var(--ink)">Lance</b> seus gastos e receitas.</p></div>
+        <div class="row mid f"><div class="step">5</div><p><b style="color:var(--ink)">Defina limites</b> e acompanhe o Dashboard.</p></div>
+      </div>
+    </div>
+    <img class="shot phoneshot f" src="prints/web/13-nova-conta.png" alt="Nova conta" style="max-height:540px">
+  </div>
+</section>
+
+<!-- 14 COMPARATIVO -->
+<section class="slide">
+  <div class="tag">Por que OpenMoney</div>
+  <h2>Feito para quem <span class="grad">leva dinheiro a sério</span></h2>
+  <div class="card f" style="margin-top:20px;padding:10px 24px">
+    <div class="tbl" style="font-size:18px">
+      <div class="r" style="color:var(--mut);font-size:14px"><span></span><span style="flex:.6;text-align:center">Planilha</span><span style="flex:.6;text-align:center">Apps comuns</span><span style="flex:.6;text-align:center;color:var(--g2);font-weight:800">OpenMoney</span></div>
+      <div class="r"><span>Dados só seus (sem telemetria)</span><span style="flex:.6;text-align:center">✅</span><span style="flex:.6;text-align:center">❌</span><span style="flex:.6;text-align:center">✅</span></div>
+      <div class="r"><span>Faturas, parcelas e recorrências</span><span style="flex:.6;text-align:center">⚠️</span><span style="flex:.6;text-align:center">✅</span><span style="flex:.6;text-align:center">✅</span></div>
+      <div class="r"><span>Funciona offline</span><span style="flex:.6;text-align:center">✅</span><span style="flex:.6;text-align:center">⚠️</span><span style="flex:.6;text-align:center">✅</span></div>
+      <div class="r"><span>Sincroniza em tempo real</span><span style="flex:.6;text-align:center">⚠️</span><span style="flex:.6;text-align:center">✅</span><span style="flex:.6;text-align:center">✅</span></div>
+      <div class="r"><span>Investimentos com preço médio e IR</span><span style="flex:.6;text-align:center">⚠️</span><span style="flex:.6;text-align:center">⚠️</span><span style="flex:.6;text-align:center">✅</span></div>
+      <div class="r"><span>IA conversando com seus dados</span><span style="flex:.6;text-align:center">❌</span><span style="flex:.6;text-align:center">⚠️</span><span style="flex:.6;text-align:center">✅</span></div>
+      <div class="r"><span>Código aberto e gratuito</span><span style="flex:.6;text-align:center">—</span><span style="flex:.6;text-align:center">❌</span><span style="flex:.6;text-align:center">✅</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 15 CTA -->
+<section class="slide">
+  <div class="coin" style="width:300px;height:300px;right:70px;top:60px"></div>
+  <div class="col grow center">
+    <img class="logo f" src="openmoney_app_icon.png" alt="" style="width:96px;height:96px;border-radius:22px">
+    <h1 class="f" style="font-size:72px">Comece <span class="grad">hoje</span>.<br>Leva 2 minutos.</h1>
+    <div class="row f" style="margin-top:12px">
+      <div class="card"><h3>🌐 Web</h3><p class="grad" style="font-weight:800">openmoney.app.br</p></div>
+      <div class="card"><h3>🍏 macOS</h3><p style="font-size:15px;font-family:ui-monospace,monospace">curl -fsSL …/install.sh | bash</p></div>
+      <div class="card"><h3>🪟 Windows</h3><p style="font-size:15px;font-family:ui-monospace,monospace">irm …/install.ps1 | iex</p></div>
+    </div>
+    <p class="f" style="font-size:18px">github.com/FSF77/openmoney-new · Manuais e FAQ em <code>docs/manual/</code></p>
+  </div>
+</section>
+
+</div>
+<script>
+const st=document.getElementById('stage'),S=[...document.querySelectorAll('.slide')],pg=document.getElementById('prog');
+let i=Math.min(S.length-1,Math.max(0,parseInt(location.hash.slice(1)||'1')-1));
+function fit(){const k=Math.min(innerWidth/1280,innerHeight/720);st.style.transform=`translate(-50%,-50%) scale(${k})`}
+function show(n){i=Math.max(0,Math.min(S.length-1,n));S.forEach((s,k)=>{s.classList.toggle('on',k===i);s.classList.toggle('off',k<i)});
+ pg.style.width=((i+1)/S.length*100)+'%';location.hash=i+1}
+addEventListener('resize',fit);
+addEventListener('keydown',e=>{
+ if(['ArrowRight','PageDown',' ','Enter'].includes(e.key))show(i+1);
+ else if(['ArrowLeft','PageUp','Backspace'].includes(e.key))show(i-1);
+ else if(e.key==='Home')show(0);else if(e.key==='End')show(S.length-1);
+ else if(e.key==='f'||e.key==='F')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+ else if(e.key==='p'||e.key==='P')print()});
+addEventListener('click',e=>show(e.clientX>innerWidth/2?i+1:i-1));
+let tx=0;addEventListener('touchstart',e=>tx=e.touches[0].clientX);
+addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>50)show(d<0?i+1:i-1)});
+
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();
+ const sl=b.closest('.slide');sl.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
+ sl.querySelectorAll('.shots .shot').forEach((im,k)=>im.classList.toggle('on',k==b.dataset.i))}));
+fit();show(i);
+</script>
+</body>
+</html>
