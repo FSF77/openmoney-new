@@ -3,11 +3,11 @@
   "version": "2026.12.9",
   "web": {
     "version": "2026.12.9",
-    "build": 211,
+    "build": 212,
     "releaseDate": "09/12/2026"
   },
-  "build": 211,
-  "notes": "Sessão Cloud (90 dias + Renovação Silenciosa): validade do token JWT ampliada de 30 para 90 dias, com renovação automática em segundo plano (sliding refresh via POST /api/auth/refresh) ao abrir ou retomar o app quando restarem menos de 60 dias para expiração. | Sincronização Cloud (HTTP 401 e retorno de suspensão): sessões expiradas agora são sinalizadas explicitamente como \"Sessão expirada · Reconectar\" com botão direto Reconectar no modal Cloud e na tela de carregamento (em vez de permanecer em \"Reconectando ao canal em tempo real...\"), interrompendo o loop de retentativas e preservando integralmente o cache local e a fila offline (outbox) sem perda de dados; além disso, o backoff de WebSocket é zerado imediatamente ao retomar o app do segundo plano.",
+  "build": 212,
+  "notes": "OpenMoney Flutter v2026.12.9 (Build 212) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
   "releaseDate": "09/12/2026",
   "windows": {
     "build": 210,
@@ -19,10 +19,10 @@
   },
   "macos": {
     "version": "2026.12.9",
-    "build": 211,
+    "build": 212,
     "releaseDate": "09/12/2026",
     "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.9.zip",
-    "sha256": "dc00c9611aa02a9ce945fe839df583e6b8451108b50186fcec0d36c8f5fa4e67",
+    "sha256": "f55b12a675924387d5a93e23d8b90eb8ec90a972bd6c2dd7abbdf183a667c78b",
     "sizeMb": 13
   },
   "title": "OpenMoney Flutter v2026.12.9"
