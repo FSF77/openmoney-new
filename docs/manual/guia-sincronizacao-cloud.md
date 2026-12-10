@@ -12,7 +12,8 @@ O **OpenMoney Cloud (Sync v2)** foi projetado para que você **nunca precise cli
 - **Suporte Multiplataforma Híbrido:** Operação 100% em tempo real na Web e nos aplicativos de computador (macOS e Windows). No Desktop, você pode alternar facilmente entre bases locais em arquivo (`openmoney.json`) e bases sincronizadas na nuvem.
 - **Sincronização Granular por Registro (Sem Sobrescrita):** Quando você altera um lançamento no celular e outro no computador, apenas os registros afetados são transmitidos e mesclados (`seq` monotônico incremental). Um dispositivo nunca sobrescreve o trabalho do outro.
 - **Tempo Real Automático:** As alterações refletem entre abas e dispositivos conectados de forma instantânea via WebSockets e canais delta.
-- **Fila Offline Inteligente (`Outbox`):** Se a conexão oscilar ou cair, você continua lançando normalmente. As alterações ficam guardadas em fila local segura e são transmitidas sozinhas assim que a internet voltar.
+- **Sessão Contínua de 90 Dias (Renovação Automática):** Ao abrir ou retomar o aplicativo, a sessão Cloud é renovada automaticamente em segundo plano (*sliding refresh*), mantendo você conectado sem precisar digitar a senha novamente. Caso fique mais de 90 dias sem abrir o app, o sistema exibe **"Sessão expirada · Reconectar"** com botão direto para entrar novamente sem perder nenhum dado.
+- **Fila Offline Inteligente (`Outbox`):** Se a conexão oscilar ou cair — ou mesmo se a sessão expirar durante um período offline —, você continua lançando normalmente. As alterações ficam guardadas em fila local segura e são transmitidas sozinhas assim que a internet voltar ou você reconectar sua conta.
 - **Criptografia em Repouso por Usuário (`AES-256-GCM`):** Cada registro e snapshot da base são criptografados com chaves exclusivas derivadas via `HKDF-SHA256` para cada usuário.
 
 ---

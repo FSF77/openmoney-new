@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/models/openmoney_models.dart';
+import '../lib/services/cloud_sync_service.dart';
 import '../lib/services/sync_engine.dart';
 
 void main() {
@@ -229,6 +231,98 @@ void main() {
       expect(dbB.investOps.length, 1);
       expect(dbB.investIndicators?.cdiAnnual, 11.4);
       expect(SyncEngine.computeDiff(baseline: baseB, db: dbB, prefs: prefsB), isEmpty);
+    });
+  });
+
+  group('CloudSyncService — 90-day JWT, Sliding Refresh & 401 Expiry Guard', () {
+    String buildFakeJwt(int expSeconds) {
+      final header = base64Url
+          .encode(utf8.encode(jsonEncode({'alg': 'HS256', 'typ': 'JWT'})))
+          .replaceAll('=', '');
+      final payload = base64Url
+          .encode(utf8.encode(jsonEncode({'sub': 'u1', 'exp': expSeconds})))
+          .replaceAll('=', '');
+      return '$header.$payload.sig';
+    }
+
+    tearDown(() {
+      CloudSyncService.instance.logout();
+    });
+
+    test('parseJwtExpiration extracts UTC DateTime and rejects malformed tokens', () {
+      const expSec = 1800000000;
+      final token = buildFakeJwt(expSec);
+      final parsed = CloudSyncService.parseJwtExpiration(token);
+      expect(parsed, DateTime.fromMillisecondsSinceEpoch(expSec * 1000, isUtc: true));
+
+      expect(CloudSyncService.parseJwtExpiration(''), isNull);
+      expect(CloudSyncService.parseJwtExpiration('not-a-jwt'), isNull);
+      expect(CloudSyncService.parseJwtExpiration('a.!!!.c'), isNull);
+    });
+
+    test('markSessionExpired preserves user context & outbox count and clears on sync/logout', () {
+      final cloud = CloudSyncService.instance;
+      final futureExp = DateTime.now().toUtc().add(const Duration(days: 85)).millisecondsSinceEpoch ~/ 1000;
+      cloud.loadSessionFromConfig({
+        'cloudAuthToken': buildFakeJwt(futureExp),
+        'cloudUserId': 'u_123',
+        'cloudUserEmail': 'user@openmoney.app.br',
+        'cloudUserName': 'Usuário Teste',
+        'cloudRevision': 12,
+      });
+
+      expect(cloud.isAuthenticated, isTrue);
+      expect(cloud.isSessionExpired, isFalse);
+
+      cloud.setSyncEngineStatus(state: CloudSyncState.error, pendingCount: 2);
+      cloud.markSessionExpired();
+
+      expect(cloud.isSessionExpired, isTrue);
+      expect(cloud.isAuthenticated, isTrue);
+      expect(cloud.userId, 'u_123');
+      expect(cloud.userEmail, 'user@openmoney.app.br');
+      expect(cloud.statusLabel, 'Sessão expirada (2 na fila)');
+
+      cloud.setSyncEngineStatus(state: CloudSyncState.error, pendingCount: 0);
+      expect(cloud.statusLabel, 'Sessão expirada · Reconectar');
+
+      cloud.setSyncEngineStatus(state: CloudSyncState.synced, revision: 13);
+      expect(cloud.isSessionExpired, isFalse);
+      expect(cloud.statusLabel, 'Tempo Real (r13)');
+
+      cloud.markSessionExpired();
+      expect(cloud.isSessionExpired, isTrue);
+      cloud.logout();
+      expect(cloud.isSessionExpired, isFalse);
+      expect(cloud.isAuthenticated, isFalse);
+    });
+
+    test('refreshSessionIfNeeded skips network when >60d remain and expires locally when past exp', () async {
+      final cloud = CloudSyncService.instance;
+      final now = DateTime.utc(2026, 12, 9, 12, 0);
+      final exp80d = now.add(const Duration(days: 80)).millisecondsSinceEpoch ~/ 1000;
+
+      cloud.loadSessionFromConfig({
+        'cloudAuthToken': buildFakeJwt(exp80d),
+        'cloudUserId': 'u_refresh',
+        'cloudUserEmail': 'refresh@openmoney.app.br',
+      });
+
+      final skippedOk = await cloud.refreshSessionIfNeeded(now: now);
+      expect(skippedOk, isTrue);
+      expect(cloud.isSessionExpired, isFalse);
+
+      // Token já expirado há 2 dias -> marca expirado localmente sem rede
+      final expPast = now.subtract(const Duration(days: 2)).millisecondsSinceEpoch ~/ 1000;
+      cloud.loadSessionFromConfig({
+        'cloudAuthToken': buildFakeJwt(expPast),
+        'cloudUserId': 'u_refresh',
+        'cloudUserEmail': 'refresh@openmoney.app.br',
+      });
+
+      final expiredOk = await cloud.refreshSessionIfNeeded(now: now);
+      expect(expiredOk, isFalse);
+      expect(cloud.isSessionExpired, isTrue);
     });
   });
 }

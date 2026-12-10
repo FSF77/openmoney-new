@@ -451,7 +451,7 @@ async function signJwt(payload, env) {
   const fullPayload = {
     ...payload,
     iat: nowSec,
-    exp: nowSec + 60 * 60 * 24 * 30, // 30 dias
+    exp: nowSec + 60 * 60 * 24 * 90, // 90 dias
   };
   const signingInput = `${base64UrlEncode(
     JSON.stringify(header)
@@ -6523,6 +6523,51 @@ export async function onRequest(context) {
     );
   }
   const userId = String(claims.sub);
+
+  // ==========================================================================
+  // 2.3.5 POST /api/auth/refresh (Sliding refresh — renova JWT por mais 90 dias)
+  // ==========================================================================
+  if (path === "/api/auth/refresh" && request.method === "POST") {
+    if (claims.isApiToken) {
+      return jsonResponse(
+        { error: "Tokens de API não podem ser renovados por este endpoint." },
+        403,
+        origin
+      );
+    }
+
+    const user = await env.DB.prepare(
+      "SELECT id, email, name FROM users WHERE id = ?1"
+    )
+      .bind(userId)
+      .first();
+
+    if (!user) {
+      return jsonResponse({ error: "Usuário não encontrado." }, 401, origin);
+    }
+
+    const nowIso = new Date().toISOString();
+    env.DB.prepare("UPDATE users SET last_login_at = ?1 WHERE id = ?2")
+      .bind(nowIso, user.id)
+      .run()
+      .catch(() => {});
+
+    const token = await signJwt(
+      { sub: user.id, email: user.email, name: user.name },
+      env
+    );
+
+    return jsonResponse(
+      {
+        ok: true,
+        token,
+        user: { id: user.id, email: user.email, name: user.name },
+        expiresInDays: 90,
+      },
+      200,
+      origin
+    );
+  }
 
   // ==========================================================================
   // 2.4 POST /api/auth/change-email-request (Solicita troca de e-mail autenticado)

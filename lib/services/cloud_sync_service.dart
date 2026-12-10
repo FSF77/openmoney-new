@@ -127,6 +127,8 @@ class CloudSyncService extends ChangeNotifier {
   String? _lastError;
   CloudSyncState _state = CloudSyncState.disconnected;
   int _pendingOutboxCount = 0;
+  bool _sessionExpired = false;
+  bool _isRefreshingSession = false;
   bool _webOfflineGuestMode = false;
   bool _webAuthFlowInProgress = false;
   Future<bool>? _inFlightPush;
@@ -140,6 +142,7 @@ class CloudSyncService extends ChangeNotifier {
   String get userName => _userName;
   int get revision => _revision;
   int get pendingOutboxCount => _pendingOutboxCount;
+  bool get isSessionExpired => _sessionExpired;
   DateTime? get lastSyncedAt => _lastSyncedAt;
   String? get lastError => _lastError;
   CloudSyncState get state => _state;
@@ -148,6 +151,108 @@ class CloudSyncService extends ChangeNotifier {
   bool get isWebAuthFlowInProgress => _webAuthFlowInProgress;
   List<SavedCloudAccount> get savedAccounts =>
       List.unmodifiable(_savedAccounts);
+
+  void markSessionExpired({String? error}) {
+    _sessionExpired = true;
+    _state = CloudSyncState.error;
+    _lastError = error ?? 'Sessão expirada. Reconecte sua conta Cloud.';
+    notifyListeners();
+  }
+
+  /// Decodifica a claim `exp` de um token JWT sem dependências externas.
+  static DateTime? parseJwtExpiration(String token) {
+    final trimmed = token.trim();
+    if (trimmed.isEmpty) return null;
+    final parts = trimmed.split('.');
+    if (parts.length != 3) return null;
+    try {
+      final normalized = base64Url.normalize(parts[1]);
+      final decoded = utf8.decode(base64Url.decode(normalized));
+      final json = jsonDecode(decoded);
+      if (json is! Map<String, dynamic>) return null;
+      final exp = json['exp'];
+      if (exp is num && exp > 0) {
+        return DateTime.fromMillisecondsSinceEpoch(
+          exp.toInt() * 1000,
+          isUtc: true,
+        );
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Renova silenciosamente o JWT quando restarem menos de [renewThreshold] dias.
+  Future<bool> refreshSessionIfNeeded({
+    Duration renewThreshold = const Duration(days: 60),
+    DateTime? now,
+  }) async {
+    if (!isAuthenticated || _sessionExpired || !webIsOnline()) {
+      return false;
+    }
+
+    final exp = parseJwtExpiration(_authToken);
+    final current = (now ?? DateTime.now()).toUtc();
+    if (exp != null) {
+      final remaining = exp.difference(current);
+      if (remaining <= Duration.zero) {
+        markSessionExpired();
+        return false;
+      }
+      if (remaining > renewThreshold) {
+        return true;
+      }
+    }
+
+    if (_isRefreshingSession) return false;
+    _isRefreshingSession = true;
+    try {
+      final reqUserId = _userId;
+      final reqToken = _authToken;
+      final res = await platformHttpRequest(
+        method: 'POST',
+        url: _endpoint('/api/auth/refresh'),
+        headers: _headers(),
+      );
+
+      if (_userId != reqUserId || _authToken != reqToken) {
+        return false;
+      }
+
+      if (res.statusCode == 401) {
+        markSessionExpired();
+        return false;
+      }
+
+      final decoded = _tryDecodeJson(res.body);
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          decoded != null &&
+          decoded['token'] != null &&
+          decoded['token'].toString().isNotEmpty) {
+        _authToken = decoded['token'].toString();
+        final user = decoded['user'];
+        if (user is Map<String, dynamic>) {
+          final email = (user['email'] ?? '').toString().trim();
+          final name = (user['name'] ?? '').toString().trim();
+          if (email.isNotEmpty) _userEmail = email;
+          if (name.isNotEmpty) _userName = name;
+        }
+        _sessionExpired = false;
+        _lastError = null;
+        _upsertCurrentAccountToSavedList();
+        if (kIsWeb) {
+          exportSessionToConfig({});
+        }
+        notifyListeners();
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    } finally {
+      _isRefreshingSession = false;
+    }
+  }
 
   void setWebAuthFlowInProgress(bool value) {
     if (_webAuthFlowInProgress == value) return;
@@ -168,6 +273,7 @@ class CloudSyncService extends ChangeNotifier {
     }
     if (state == CloudSyncState.synced) {
       _lastSyncedAt = DateTime.now();
+      _sessionExpired = false;
       _lastError = null;
       _upsertCurrentAccountToSavedList();
     } else if (error != null && error.isNotEmpty) {
@@ -189,6 +295,11 @@ class CloudSyncService extends ChangeNotifier {
   String get statusLabel {
     if (!isAuthenticated) {
       return _webOfflineGuestMode ? 'Modo Local (Navegador)' : 'Desconectado';
+    }
+    if (_sessionExpired) {
+      return _pendingOutboxCount > 0
+          ? 'Sessão expirada ($_pendingOutboxCount na fila)'
+          : 'Sessão expirada · Reconectar';
     }
     switch (_state) {
       case CloudSyncState.disconnected:
@@ -267,9 +378,11 @@ class CloudSyncService extends ChangeNotifier {
     }
 
     if (isAuthenticated) {
+      _sessionExpired = false;
       _state = CloudSyncState.synced;
       _upsertCurrentAccountToSavedList();
     } else {
+      _sessionExpired = false;
       _state = CloudSyncState.disconnected;
     }
     notifyListeners();
@@ -339,6 +452,7 @@ class CloudSyncService extends ChangeNotifier {
     _lastSyncedAt =
         acc.lastSyncedAt != null ? DateTime.tryParse(acc.lastSyncedAt!) : null;
     _webOfflineGuestMode = false;
+    _sessionExpired = false;
     _state = CloudSyncState.synced;
     _lastError = null;
     exportSessionToConfig({});
@@ -442,6 +556,7 @@ class CloudSyncService extends ChangeNotifier {
         _userName = (user['name'] ?? '').toString();
         _revision = (decoded['revision'] as num?)?.toInt() ?? 0;
         _webOfflineGuestMode = false;
+        _sessionExpired = false;
         _state = CloudSyncState.synced;
         _lastError = null;
         _upsertCurrentAccountToSavedList();
@@ -591,6 +706,7 @@ class CloudSyncService extends ChangeNotifier {
         _userName = (user['name'] ?? '').toString();
         _revision = (decoded['revision'] as num?)?.toInt() ?? 1;
         _webOfflineGuestMode = false;
+        _sessionExpired = false;
         _state = CloudSyncState.synced;
         _lastError = null;
         _upsertCurrentAccountToSavedList();
@@ -783,6 +899,7 @@ class CloudSyncService extends ChangeNotifier {
         _userName = (user['name'] ?? cleanName).toString();
         _revision = (decoded['revision'] as num?)?.toInt() ?? 1;
         _webOfflineGuestMode = false;
+        _sessionExpired = false;
         _state = CloudSyncState.synced;
         _lastError = null;
         _upsertCurrentAccountToSavedList();
@@ -929,6 +1046,7 @@ class CloudSyncService extends ChangeNotifier {
         _userName = (user['name'] ?? '').toString();
         _revision = (decoded['revision'] as num?)?.toInt() ?? 0;
         _webOfflineGuestMode = false;
+        _sessionExpired = false;
         _state = CloudSyncState.synced;
         _lastError = null;
         _upsertCurrentAccountToSavedList();
@@ -963,6 +1081,7 @@ class CloudSyncService extends ChangeNotifier {
     _revision = 0;
     _lastSyncedAt = null;
     _lastError = null;
+    _sessionExpired = false;
     _webOfflineGuestMode = false;
     _state = CloudSyncState.disconnected;
     if (kIsWeb) {
@@ -984,7 +1103,7 @@ class CloudSyncService extends ChangeNotifier {
         },
       );
       if (res.statusCode == 401) {
-        logout();
+        markSessionExpired();
         return null;
       }
       if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -1027,7 +1146,7 @@ class CloudSyncService extends ChangeNotifier {
       }
 
       if (res.statusCode == 401) {
-        logout();
+        markSessionExpired();
         return null;
       }
 
@@ -1349,7 +1468,7 @@ class CloudSyncService extends ChangeNotifier {
       }
 
       if (res.statusCode == 401) {
-        logout();
+        markSessionExpired();
         return false;
       }
 
@@ -1849,6 +1968,7 @@ class CloudSyncService extends ChangeNotifier {
         _userName = (user['name'] ?? '') as String;
         _revision = (decoded['revision'] as num?)?.toInt() ?? 1;
         _webOfflineGuestMode = false;
+        _sessionExpired = false;
         _state = CloudSyncState.synced;
         _lastError = null;
         exportSessionToConfig({});
@@ -1926,6 +2046,7 @@ class CloudSyncService extends ChangeNotifier {
           _userName = (user['name'] ?? '') as String;
           _revision = (decoded['revision'] as num?)?.toInt() ?? 1;
           _webOfflineGuestMode = false;
+          _sessionExpired = false;
           _state = CloudSyncState.synced;
           _lastError = null;
           exportSessionToConfig({});

@@ -19,6 +19,16 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.9] — 09/12/2026 (Build 211)
+
+### Alterado
+- **Sessão Cloud (90 dias + Renovação Silenciosa):** validade do token JWT ampliada de 30 para **90 dias**, com renovação automática em segundo plano (*sliding refresh* via `POST /api/auth/refresh`) ao abrir ou retomar o app quando restarem menos de 60 dias para expiração.
+
+### Corrigido
+- **Sincronização Cloud (`HTTP 401` e retorno de suspensão):** sessões expiradas agora são sinalizadas explicitamente como **"Sessão expirada · Reconectar"** com botão direto **Reconectar** no modal Cloud e na tela de carregamento (em vez de permanecer em `"Reconectando ao canal em tempo real..."`), interrompendo o loop de retentativas e preservando integralmente o cache local e a fila offline (`outbox`) sem perda de dados; além disso, o backoff de WebSocket é zerado imediatamente ao retomar o app do segundo plano.
+
+---
+
 ## [2026.12.4] — 04/12/2026 (Build 210)
 
 ### Alterado

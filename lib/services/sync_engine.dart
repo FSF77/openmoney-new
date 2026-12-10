@@ -568,19 +568,28 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
         notifyListeners();
       },
       onVisibleOrFocus: () {
-        if (CloudSyncService.instance.isAuthenticated) {
+        final cloud = CloudSyncService.instance;
+        if (cloud.isAuthenticated) {
+          _wsFailCount = 0;
+          _nextWsAttemptAt = null;
+          if (cloud.isSessionExpired) {
+            _closeWebSocket();
+            return;
+          }
           if (_lastBackupCheckAt == null ||
               DateTime.now().difference(_lastBackupCheckAt!).inMinutes >= 30) {
             _needsBackupCheck = true;
             _store?.ensureDailyLocalBackup();
           }
+          unawaited(_refreshSessionAndPersist());
           _ensureWebSocket();
           syncNow();
         }
       },
       onBroadcastMessage: (msg) {
-        if (!CloudSyncService.instance.isAuthenticated) return;
-        if (msg.startsWith('sync:${CloudSyncService.instance.userId}:')) {
+        final cloud = CloudSyncService.instance;
+        if (!cloud.isAuthenticated || cloud.isSessionExpired) return;
+        if (msg.startsWith('sync:${cloud.userId}:')) {
           syncNow();
         }
       },
@@ -589,24 +598,51 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     _needsBackupCheck = true;
     _isRunning = true;
     _startTimers();
-    _ensureWebSocket();
-    if (triggerInitialSync) {
-      syncNow(forceFullPull: !_hasLoadedRemoteState);
+    if (!CloudSyncService.instance.isSessionExpired) {
+      unawaited(_refreshSessionAndPersist());
+      _ensureWebSocket();
+      if (triggerInitialSync) {
+        syncNow(forceFullPull: !_hasLoadedRemoteState);
+      }
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _isRunning) {
-      if (CloudSyncService.instance.isAuthenticated) {
+      final cloud = CloudSyncService.instance;
+      if (cloud.isAuthenticated) {
+        _wsFailCount = 0;
+        _nextWsAttemptAt = null;
+        if (cloud.isSessionExpired) {
+          _closeWebSocket();
+          return;
+        }
         if (_lastBackupCheckAt == null ||
             DateTime.now().difference(_lastBackupCheckAt!).inMinutes >= 30) {
           _needsBackupCheck = true;
           _store?.ensureDailyLocalBackup();
         }
+        unawaited(_refreshSessionAndPersist());
         _ensureWebSocket();
         syncNow();
       }
+    }
+  }
+
+  void _closeWebSocket() {
+    _ws?.close();
+    _ws = null;
+    _wsConnected = false;
+  }
+
+  Future<void> _refreshSessionAndPersist() async {
+    final cloud = CloudSyncService.instance;
+    if (!cloud.isAuthenticated || cloud.isSessionExpired) return;
+    final prevToken = cloud.authToken;
+    final ok = await cloud.refreshSessionIfNeeded();
+    if (ok && cloud.authToken != prevToken) {
+      _store?.saveCloudSessionToConfig();
     }
   }
 
@@ -856,7 +892,12 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     _deltaPollTimer?.cancel();
     int tick = 0;
     _deltaPollTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-      if (!_isRunning || !CloudSyncService.instance.isAuthenticated) return;
+      final cloud = CloudSyncService.instance;
+      if (!_isRunning || !cloud.isAuthenticated) return;
+      if (cloud.isSessionExpired) {
+        _closeWebSocket();
+        return;
+      }
       tick++;
       if (_lastBackupCheckAt == null ||
           DateTime.now().difference(_lastBackupCheckAt!).inMinutes >= 30) {
@@ -877,11 +918,14 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
 
     _wsPingTimer?.cancel();
     _wsPingTimer = Timer.periodic(const Duration(seconds: 25), (_) {
+      final cloud = CloudSyncService.instance;
+      if (cloud.isSessionExpired) {
+        _closeWebSocket();
+        return;
+      }
       if (_wsConnected && _ws != null && _ws!.isOpen) {
         _ws!.send(jsonEncode({'type': 'ping'}));
-      } else if (_isRunning &&
-          CloudSyncService.instance.isAuthenticated &&
-          webIsOnline()) {
+      } else if (_isRunning && cloud.isAuthenticated && webIsOnline()) {
         _ensureWebSocket();
       }
     });
@@ -890,7 +934,10 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
   void _ensureWebSocket() {
     if (!_isRunning) return;
     final cloud = CloudSyncService.instance;
-    if (!cloud.isAuthenticated || !webIsOnline()) return;
+    if (!cloud.isAuthenticated || cloud.isSessionExpired || !webIsOnline()) {
+      if (cloud.isSessionExpired) _closeWebSocket();
+      return;
+    }
     if (_ws != null && _ws!.isOpen) return;
 
     if (_nextWsAttemptAt != null &&
@@ -974,6 +1021,10 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     if (_store == null) return false;
     final cloud = CloudSyncService.instance;
     if (!cloud.isAuthenticated) return false;
+    if (cloud.isSessionExpired) {
+      _closeWebSocket();
+      return false;
+    }
     if (!webIsOnline()) {
       cloud.setSyncEngineStatus(
         state: CloudSyncState.error,
@@ -1126,11 +1177,13 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     );
 
     if (res.statusCode == 401) {
-      cloud.setSyncEngineStatus(
-        state: CloudSyncState.error,
-        pendingCount: _outbox.length,
-        error: 'Sessão expirada. Reconecte sua conta Cloud.',
-      );
+      _closeWebSocket();
+      cloud.markSessionExpired();
+      return false;
+    }
+    if (res.statusCode == 401) {
+      _closeWebSocket();
+      cloud.markSessionExpired();
       return false;
     }
     if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -1204,6 +1257,11 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       timeout: const Duration(seconds: 25),
     );
 
+    if (res.statusCode == 401) {
+      _closeWebSocket();
+      cloud.markSessionExpired();
+      return false;
+    }
     if (res.statusCode < 200 || res.statusCode >= 300) {
       cloud.setSyncEngineStatus(
         state: CloudSyncState.error,

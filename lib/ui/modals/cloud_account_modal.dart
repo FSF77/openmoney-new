@@ -1662,53 +1662,97 @@ class _CloudAccountDialogState extends State<_CloudAccountDialog> {
         const SizedBox(height: 14),
 
         // Status de Sincronismo Automático em Tempo Real (Sync v2) e Import/Export
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: (_cloud.state == CloudSyncState.error
-                    ? Colors.orange
-                    : colors.accentGreen)
-                .withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: (_cloud.state == CloudSyncState.error
-                      ? Colors.orange
-                      : colors.accentGreen)
-                  .withValues(alpha: 0.38),
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                _cloud.state == CloudSyncState.syncing
-                    ? Icons.sync_rounded
-                    : (_cloud.state == CloudSyncState.error
-                        ? Icons.cloud_queue_rounded
-                        : Icons.verified_rounded),
-                size: 18,
-                color: _cloud.state == CloudSyncState.error
-                    ? Colors.orange
-                    : colors.accentGreen,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  _cloud.state == CloudSyncState.syncing
-                      ? 'Sincronizando alterações automaticamente...'
-                      : (_cloud.state == CloudSyncState.error
-                          ? (_cloud.pendingOutboxCount > 0
-                              ? 'Modo Offline • ${_cloud.pendingOutboxCount} alteração(ões) na fila segura'
-                              : 'Reconectando ao canal em tempo real...')
-                          : 'Sincronização Automática em Tempo Real Ativa (r${_cloud.revision})'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                  ),
+        Builder(
+          builder: (context) {
+            final bool expired = _cloud.isSessionExpired;
+            final bool isErr = _cloud.state == CloudSyncState.error;
+            final Color bannerColor = expired
+                ? colors.expense
+                : (isErr ? Colors.orange : colors.accentGreen);
+            final String statusText = expired
+                ? (_cloud.pendingOutboxCount > 0
+                    ? 'Sessão expirada — ${_cloud.pendingOutboxCount} alteração(ões) protegidas na fila'
+                    : 'Sessão expirada — reconecte sua conta para sincronizar')
+                : (_cloud.state == CloudSyncState.syncing
+                    ? 'Sincronizando alterações automaticamente...'
+                    : (isErr
+                        ? (_cloud.pendingOutboxCount > 0
+                            ? 'Modo Offline • ${_cloud.pendingOutboxCount} alteração(ões) na fila segura'
+                            : 'Reconectando ao canal em tempo real...')
+                        : 'Sincronização Automática em Tempo Real Ativa (r${_cloud.revision})'));
+
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: bannerColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: bannerColor.withValues(alpha: 0.38),
                 ),
               ),
-            ],
-          ),
+              child: Row(
+                children: [
+                  Icon(
+                    expired
+                        ? Icons.lock_clock_rounded
+                        : (_cloud.state == CloudSyncState.syncing
+                            ? Icons.sync_rounded
+                            : (isErr
+                                ? Icons.cloud_queue_rounded
+                                : Icons.verified_rounded)),
+                    size: 18,
+                    color: bannerColor,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      statusText,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (expired) ...[
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.expense,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _addingAnotherAccount = true;
+                          _isRegisterMode = false;
+                          _registerStep2 = false;
+                          _isForgotMode = false;
+                          _emailCtrl.text = _cloud.userEmail;
+                          _passwordCtrl.clear();
+                          _statusMsg =
+                              'Sua sessão expirou. Digite sua senha ou use sua Chave-senha para reconectar sem perder seus dados.';
+                          _isError = false;
+                        });
+                      },
+                      child: const Text(
+                        'Reconectar',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
         ),
         const SizedBox(height: 10),
         Row(

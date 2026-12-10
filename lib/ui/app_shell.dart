@@ -2180,9 +2180,11 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
                                 width: 7,
                                 height: 7,
                                 decoration: BoxDecoration(
-                                  color: cloud.state == CloudSyncState.error
-                                      ? colors.warning
-                                      : colors.accentGreen,
+                                  color: cloud.isSessionExpired
+                                      ? colors.expense
+                                      : (cloud.state == CloudSyncState.error
+                                          ? colors.warning
+                                          : colors.accentGreen),
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -2283,8 +2285,13 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
   ) {
     final cloud = CloudSyncService.instance;
     final sync = SyncEngine.instance;
-    final hasError = cloud.state == CloudSyncState.error && !sync.isSyncing;
+    final isExpired = cloud.isSessionExpired;
+    final hasError =
+        (cloud.state == CloudSyncState.error && !sync.isSyncing) || isExpired;
     final email = cloud.userEmail.isNotEmpty ? cloud.userEmail : 'sua conta';
+    final statusColor = isExpired
+        ? colors.expense
+        : (hasError ? colors.warning : colors.income);
 
     return Scaffold(
       backgroundColor: colors.bgPrimary,
@@ -2302,16 +2309,17 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: (hasError ? colors.warning : colors.income)
-                          .withValues(alpha: 0.14),
+                      color: statusColor.withValues(alpha: 0.14),
                       shape: BoxShape.circle,
                     ),
                     child: Center(
                       child: hasError
                           ? Icon(
-                              Icons.cloud_off_rounded,
+                              isExpired
+                                  ? Icons.lock_clock_rounded
+                                  : Icons.cloud_off_rounded,
                               size: 32,
-                              color: colors.warning,
+                              color: statusColor,
                             )
                           : SizedBox(
                               width: 30,
@@ -2325,9 +2333,11 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    hasError
-                        ? 'Falha ao carregar dados da nuvem'
-                        : 'Carregando seus dados...',
+                    isExpired
+                        ? 'Sessão Cloud expirada'
+                        : (hasError
+                            ? 'Falha ao carregar dados da nuvem'
+                            : 'Carregando seus dados...'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 18,
@@ -2337,10 +2347,12 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    hasError
-                        ? (cloud.lastError ??
-                            'Não foi possível conectar ao servidor no momento. Verifique sua conexão e tente novamente.')
-                        : 'Sincronizando e descriptografando a base de $email na nuvem. Isso leva apenas alguns segundos...',
+                    isExpired
+                        ? 'Sua sessão para $email expirou. Reconecte sua conta para continuar sincronizando — nenhuma alteração local foi perdida.'
+                        : (hasError
+                            ? (cloud.lastError ??
+                                'Não foi possível conectar ao servidor no momento. Verifique sua conexão e tente novamente.')
+                            : 'Sincronizando e descriptografando a base de $email na nuvem. Isso leva apenas alguns segundos...'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
@@ -2355,20 +2367,30 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
                       runSpacing: 10,
                       alignment: WrapAlignment.center,
                       children: [
-                        FilledButton.icon(
-                          icon: const Icon(Icons.refresh, size: 18),
-                          label: const Text('Tentar Novamente'),
-                          onPressed: () {
-                            SyncEngine.instance.syncNow(forceFullPull: true);
-                          },
-                        ),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.cloud_outlined, size: 18),
-                          label: const Text('Conta Cloud'),
-                          onPressed: () {
-                            showCloudAccountModal(context, widget.store);
-                          },
-                        ),
+                        if (isExpired)
+                          FilledButton.icon(
+                            icon: const Icon(Icons.login_rounded, size: 18),
+                            label: const Text('Reconectar Conta'),
+                            onPressed: () {
+                              showCloudAccountModal(context, widget.store);
+                            },
+                          )
+                        else ...[
+                          FilledButton.icon(
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: const Text('Tentar Novamente'),
+                            onPressed: () {
+                              SyncEngine.instance.syncNow(forceFullPull: true);
+                            },
+                          ),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.cloud_outlined, size: 18),
+                            label: const Text('Conta Cloud'),
+                            onPressed: () {
+                              showCloudAccountModal(context, widget.store);
+                            },
+                          ),
+                        ],
                         if (!kIsWeb)
                           OutlinedButton.icon(
                             icon: const Icon(Icons.folder_open_outlined, size: 18),

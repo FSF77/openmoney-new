@@ -374,6 +374,9 @@ O **Coletor Mobile** ([coletor/](https://fsf77.github.io/openmoney-new/coletor/)
 ### O Modo Online funciona se a internet cair?
 **Sim.** O Sync v2 mantém cache local isolado em disco (`cloud_cache/`) e uma fila offline resiliente (**Outbox**). Você continua lançando normalmente sem internet e tudo é sincronizado automaticamente assim que a conexão retorna.
 
+### Por quanto tempo fico conectado no OpenMoney Cloud? E se aparecer "Sessão expirada · Reconectar"?
+A sessão autenticada tem validade de **90 dias** e é **renovada automaticamente em segundo plano** (*sliding refresh*) sempre que você abre ou retoma o aplicativo com internet. Se você ficar mais de 90 dias sem acessar ou se a sessão precisar ser revalidada, o app exibe **"Sessão expirada · Reconectar"** com o botão **Reconectar** no painel Cloud (e na tela inicial, se necessário) sem apagar seu cache nem sua fila offline (`outbox`) — basta confirmar sua senha ou Chave-senha para que todas as alterações pendentes sejam sincronizadas automaticamente.
+
 ### Posso salvar minha base local no iCloud Drive, Dropbox, Google Drive ou OneDrive?
 **Sim.** Basta salvar seu arquivo `openmoney.json` na pasta sincronizada desejada e selecioná-lo pelo modal **Base de Dados Local**. No macOS/Windows, o OpenMoney registra o histórico das últimas bases abertas para acesso rápido em 1 clique. *(Dica: evite abrir e editar o mesmo arquivo local simultaneamente em dois computadores ao mesmo tempo; para uso simultâneo multi-dispositivo, prefira o Modo Online Sync v2).*
 
