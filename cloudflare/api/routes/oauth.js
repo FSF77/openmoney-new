@@ -2,6 +2,7 @@
 import { corsHeaders, escapeHtml, jsonResponse } from "../http.js";
 import {
   base64UrlEncode,
+  bytesToBase64,
   getMasterSecret,
   hashPasswordPBKDF2,
   sha256Hex,

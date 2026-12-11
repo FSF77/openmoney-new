@@ -2,6 +2,7 @@
 import { escapeHtml } from "./http.js";
 import { getMasterSecret, sha256Hex, verifyJwt } from "./crypto.js";
 import {
+  MCP_TOOLS,
   addMonthsIso,
   defaultOpenMoneyV7Payload,
   formatCurrencyCents,
@@ -10,6 +11,8 @@ import {
 } from "./storage.js";
 import { notifyDurableObjectSync } from "./sync.js";
 import {
+  INVEST_CLASS_LABELS_JS,
+  INVEST_OP_LABELS_JS,
   addMonthsYMJs,
   computeAccountBalancesJs,
   computePortfolioJs,

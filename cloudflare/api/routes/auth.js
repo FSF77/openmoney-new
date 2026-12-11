@@ -8,6 +8,7 @@ import {
   base64UrlEncode,
   bytesToBase64,
   derToP1363,
+  encryptUserPayload,
   generateSixDigitCode,
   getMasterSecret,
   getRpId,

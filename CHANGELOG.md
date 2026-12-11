@@ -32,6 +32,7 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **Otimização de Rebuilds (`AppShell` e `MoneyStore`)**: desacoplamento de `SyncEngine.instance` e `CloudSyncService.instance` do `ListenableBuilder` raiz via `_cloudLoadingGate` (`ValueNotifier<bool>`), adição de `MoneyStore.navNotifier` e incremento de `dataRevision` em `rebuildIndexes()`.
 
 ### Corrigido
+- **Backend Cloud (`/api/db` e `/api/sync`)**: restaurados imports ausentes entre módulos em `cloudflare/api/` (`base64UrlEncode`, `bytesToBase64`, `compressGzip`, `ensurePeriodicCloudBackupFromCurrentDb`, `extractTzOffsetMinutes`, entre outros) e adicionado teste automático de integridade de imports (`cloudflare/tests/module_integrity.test.js`).
 - Ajustes de independência temporal e sintaxe em testes pré-existentes (`test/adjust_predictions_test.dart`, `test/investment_engine_test.dart`, `test/widget_test.dart` Testes 3, 16, 45 e 46) e limpeza de 4 warnings estáticos no `flutter analyze`.
 
 ### Documentação

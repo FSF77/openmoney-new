@@ -69,7 +69,7 @@ export function computeAccountBalancesJs(db, targetMonth) {
   return { realBalances, predBalances, allAccounts, txs };
 }
 
-const INVEST_CLASS_LABELS_JS = {
+export const INVEST_CLASS_LABELS_JS = {
   stock: "Ações",
   fii: "FIIs",
   etf: "ETFs",
@@ -80,7 +80,7 @@ const INVEST_CLASS_LABELS_JS = {
   other: "Outros",
 };
 
-const INVEST_OP_LABELS_JS = {
+export const INVEST_OP_LABELS_JS = {
   buy: "Compra",
   sell: "Venda",
   dividend: "Dividendo",

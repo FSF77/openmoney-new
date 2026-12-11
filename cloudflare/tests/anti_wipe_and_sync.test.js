@@ -101,3 +101,70 @@ test("applySyncChangesToSnapshot applies tx upsert, tx delete, account upsert, a
   assert.equal(prefsObj.theme, "dark");
   assert.equal(prefsObj.accent, "emerald");
 });
+
+test("GET /api/db (JSON & binary Gzip) and GET /api/sync?since=0 succeed with 200", async () => {
+  resetSchemaInitializedForTest();
+  const db = new MockD1Database();
+  const env = { ...TEST_ENV_BASE, DB: db };
+  const userId = "u-pull";
+  const token = await signJwt({ sub: userId, email: "pull@test.local" }, env);
+
+  const sampleDb = {
+    v: 7,
+    accounts: [{ id: "a1", name: "Conta", type: "Corrente", opening: 15000 }],
+    cats: [],
+    txs: [{ id: "t1", acc: "a1", date: "2026-12-10", payee: "Teste", amt: -500 }],
+    recs: [],
+    budgets: {},
+  };
+
+  // Seed via PUT /api/db
+  const putRes = await onRequest({
+    request: new Request("https://openmoney.app.br/api/db?force=true", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ payload: sampleDb, preferences: { theme: "dark" } }),
+    }),
+    env,
+  });
+  assert.equal(putRes.status, 200);
+
+  // GET /api/db (JSON)
+  const getJsonRes = await onRequest({
+    request: new Request("https://openmoney.app.br/api/db", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+    env,
+  });
+  assert.equal(getJsonRes.status, 200);
+  const jsonBody = await getJsonRes.json();
+  assert.equal(jsonBody.payload.accounts[0].name, "Conta");
+
+  // GET /api/db (binary Gzip path — exercises compressGzip + base64UrlEncode + ensurePeriodicCloudBackupFromCurrentDb)
+  const getBinRes = await onRequest({
+    request: new Request("https://openmoney.app.br/api/db?format=binary", {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/octet-stream",
+      },
+    }),
+    env,
+  });
+  assert.equal(getBinRes.status, 200);
+  assert.equal(getBinRes.headers.get("X-OpenMoney-Compression"), "gzip");
+
+  // GET /api/sync?since=0 (exercises extractTzOffsetMinutes + sync pull)
+  const syncRes = await onRequest({
+    request: new Request("https://openmoney.app.br/api/sync?since=0", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+    env,
+  });
+  assert.equal(syncRes.status, 200);
+});

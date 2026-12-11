@@ -8,9 +8,15 @@ import {
   decryptUserPayloadToGzipBytes,
   deriveUserAesKey,
   encryptCompressedBytes,
+  encryptRecordWithKey,
   encryptUserPayload,
 } from "./crypto.js";
-import { applySyncChangesToSnapshot, ensureUserSyncMeta, loadDecryptedSyncChangesSince } from "./sync.js";
+import {
+  applySyncChangesToSnapshot,
+  ensureUserSyncMeta,
+  loadDecryptedSyncChangesSince,
+  notifyDurableObjectSync,
+} from "./sync.js";
 
 const MAX_D1_CHUNK_CHARS = 380000; // ~380 KB por query SQL (limite D1 = 1 MB)
 
@@ -742,7 +748,7 @@ export async function saveDecryptedUserDatabase(
   return nextSeq;
 }
 
-const MCP_TOOLS = [
+export const MCP_TOOLS = [
   {
     name: "openmoney_get_financial_overview",
     description:

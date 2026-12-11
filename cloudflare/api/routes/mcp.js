@@ -1,6 +1,6 @@
 // Auto-extracted from functions/api/[[route]].js
 import { corsHeaders, jsonResponse } from "../http.js";
-import { executeMcpTool, handleJsonRpcRequest } from "../mcp.js";
+import { executeMcpTool, handleJsonRpcRequest, logMcpDiagnostic } from "../mcp.js";
 
 export async function handleMcpRoutes(ctx) {
   const { request, env, url, path, origin, isPublicOrAi } = ctx;

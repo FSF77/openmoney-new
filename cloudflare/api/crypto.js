@@ -1,4 +1,5 @@
 // Auto-extracted from functions/api/[[route]].js
+import { defaultOpenMoneyV7Payload } from "./storage.js";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
