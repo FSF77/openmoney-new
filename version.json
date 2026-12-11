@@ -1,29 +1,29 @@
 {
-    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
-    "version":  "2026.12.9",
-    "web":  {
-                "version":  "2026.12.9",
-                "build":  212,
-                "releaseDate":  "09/12/2026"
-            },
-    "build":  212,
-    "notes":  "OpenMoney Flutter v2026.12.9 (Build 212) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
-    "releaseDate":  "09/12/2026",
-    "windows":  {
-                    "build":  212,
-                    "version":  "2026.12.9",
-                    "sizeMb":  14,
-                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.9.zip",
-                    "sha256":  "199a97ef73077bd9d582802d76f0dc205afd63c8413c900f533ea333926e8139",
-                    "releaseDate":  "09/12/2026"
-                },
-    "macos":  {
-                  "version":  "2026.12.9",
-                  "build":  212,
-                  "releaseDate":  "09/12/2026",
-                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.9.zip",
-                  "sha256":  "f55b12a675924387d5a93e23d8b90eb8ec90a972bd6c2dd7abbdf183a667c78b",
-                  "sizeMb":  13
-              },
-    "title":  "OpenMoney Flutter v2026.12.9"
+  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
+  "version": "2026.12.10",
+  "web": {
+    "version": "2026.12.10",
+    "build": 213,
+    "releaseDate": "10/12/2026"
+  },
+  "build": 213,
+  "notes": "Pipeline de CI no GitHub Actions (.github/workflows/ci.yml): validação automática de flutter analyze --no-fatal-infos, flutter test e testes do backend Cloudflare (node --test cloudflare/tests/.test.js) a cada push/PR na main. | Suíte de Testes do Backend Cloudflare (cloudflare/tests/): testes unitários e de rota com MockD1Database (zero dependências externas) cobrindo AES-256-GCM + Gzip, chunks D1, JWT 90 dias, POST /api/auth/refresh, guarda Anti-Wipe HTTP 409, deltas Sync v2 e paridade financeira (invKeyForJs, IR regressivo e dias úteis ANBIMA). | Teste de Regressão de Rebuilds (test/appshellrebuildtest.dart): garante que notificações de status do SyncEngine não disparam rebuild da view principal no OpenMoneyAppShell. | Modularização do Backend Cloudflare (ADR 043): extração do monólito functions/api/[[route]].js (8.868 linhas) para módulos de domínio e rotas em cloudflare/api/ (fora de functions/ para preservar o roteamento do Cloudflare Pages). | Modularização dos 5 Maiores Arquivos de UI: divisão via part / part of em transactionmodal.dart, cloudaccountmodal.dart, appshell.dart, accountledgerview.dart e investmentsview.dart. (+3)",
+  "releaseDate": "10/12/2026",
+  "windows": {
+    "build": 212,
+    "version": "2026.12.9",
+    "sizeMb": 14,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.9.zip",
+    "sha256": "199a97ef73077bd9d582802d76f0dc205afd63c8413c900f533ea333926e8139",
+    "releaseDate": "09/12/2026"
+  },
+  "macos": {
+    "version": "2026.12.10",
+    "build": 213,
+    "releaseDate": "10/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.10.zip",
+    "sha256": "61068fb41bddf3c1addf8bcd5bfab6ff333f12ee908da5621135cc4e02d88194",
+    "sizeMb": 13
+  },
+  "title": "OpenMoney Flutter v2026.12.10"
 }

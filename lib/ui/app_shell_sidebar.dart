@@ -1,0 +1,1821 @@
+part of 'app_shell.dart';
+
+extension _AppShellSidebarExt on _OpenMoneyAppShellState {
+  Widget _buildMiniRailContent(BuildContext context, OpenMoneyColors colors) {
+    void selectModule(NavModule m, {String? accountId}) {
+      widget.store.navigateTo(m, accountId: accountId);
+    }
+
+    // Contas favoritas primeiro e depois ativas regulares (sem inativas)
+    final railAccounts = [
+      ...widget.store.favoriteAccounts,
+      ...widget.store.regularActiveAccounts,
+    ];
+
+    return Column(
+      children: [
+        const SizedBox(height: 10),
+        // Botão padronizado no topo para expandir o menu lateral
+        Tooltip(
+          message: 'Expandir Menu Lateral (Cmd+B)',
+          child: IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.menu_open, size: 20),
+            onPressed: () => widget.store.setSidebarMode('expanded'),
+          ),
+        ),
+        const SizedBox(height: 6),
+
+        // Logo do App
+        Tooltip(
+          message: 'OpenMoney',
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(7),
+            child: Image.asset(
+              'logo/openmoney_app_icon.png',
+              width: 28,
+              height: 28,
+              filterQuality: FilterQuality.medium,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // 1. Dashboard Icon (posicionado acima do incluir lançamento)
+        Tooltip(
+          message: 'Dashboard Geral',
+          child: IconButton(
+            icon: _DashboardVectorIcon(
+              size: 20,
+              color: widget.store.activeModule == NavModule.dashboard
+                  ? colors.accent
+                  : colors.textSecondary,
+              filled: widget.store.activeModule == NavModule.dashboard,
+            ),
+            onPressed: () => selectModule(NavModule.dashboard),
+          ),
+        ),
+        const SizedBox(height: 4),
+
+        // 2. Botão Novo Lançamento (mesmo tamanho dos demais ícones)
+        Tooltip(
+          message: 'Novo Lançamento',
+          child: IconButton(
+            icon: Icon(
+              Icons.add_circle_outline,
+              size: 20,
+              color: colors.accent,
+            ),
+            onPressed: () => showTransactionCreateModal(context, widget.store),
+          ),
+        ),
+        const Divider(height: 16),
+
+        // Contas Bancárias (Ícones: favoritas e depois ativas regulares)
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            children: [
+              ...railAccounts.map((a) {
+                final isSelected =
+                    widget.store.activeModule == NavModule.account &&
+                        widget.store.selectedAccountId == a.id;
+                final bal = widget.store.accountTotalBalance(a, predicted: false);
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Tooltip(
+                    message: () {
+                      final cur = a.effectiveCurrency;
+                      final baseCur = widget.store.baseCurrency;
+                      final mainStr = formatCurrency(bal, cur);
+                      if (cur != baseCur) {
+                        final conv = widget.store.convertToBase(bal, cur);
+                        return '${a.name}\n${a.type} ($cur) • Saldo: $mainStr (≈ ${formatCurrency(conv, baseCur)})';
+                      }
+                      return '${a.name}\n${a.type} • Saldo: $mainStr';
+                    }(),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () =>
+                          selectModule(NavModule.account, accountId: a.id),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? colors.accent.withValues(alpha: 0.22)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color:
+                                isSelected ? colors.accent : Colors.transparent,
+                          ),
+                        ),
+                        child: Center(
+                          child: AccountLogoWidget(
+                            account: a,
+                            size: 24,
+                            cornerRadius: 5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+              const Divider(height: 16),
+
+              // Atalhos de Módulos (Planejamento)
+              Tooltip(
+                message: 'Lançamentos',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.receipt_long_outlined,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.transactions
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.transactions),
+                ),
+              ),
+              Tooltip(
+                message: 'Agenda',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.calendar_month_outlined,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.agenda
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.agenda),
+                ),
+              ),
+              Tooltip(
+                message: 'Contas a Pagar & Receber',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.notifications_active_outlined,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.dueBills
+                        ? colors.warning
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.dueBills),
+                ),
+              ),
+              Tooltip(
+                message: 'Compras Parceladas',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.credit_score,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.installments
+                        ? colors.accentIndigo
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.installments),
+                ),
+              ),
+              Tooltip(
+                message: 'Fluxo de Caixa',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.grid_on_rounded,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.cashFlow
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.cashFlow),
+                ),
+              ),
+              Tooltip(
+                message: 'Investimentos',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.candlestick_chart_rounded,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.investments
+                        ? colors.income
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.investments),
+                ),
+              ),
+              Tooltip(
+                message: 'Relatório',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.pie_chart_outline,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.reports
+                        ? colors.income
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.reports),
+                ),
+              ),
+              Tooltip(
+                message: 'Gráficos',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.insights_rounded,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.charts
+                        ? colors.income
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.charts),
+                ),
+              ),
+              Tooltip(
+                message: 'Previsões',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.auto_fix_high,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.predictions
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.predictions),
+                ),
+              ),
+              Tooltip(
+                message: 'Limite de Gastos',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.track_changes,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.budget
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.budget),
+                ),
+              ),
+              Tooltip(
+                message: 'Pesquisa Global',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.manage_search,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.search
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.search),
+                ),
+              ),
+
+              const Divider(height: 16),
+
+              // Atalhos de Módulos & Ferramentas
+              Tooltip(
+                message: 'Categorias e Subcategorias',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.category_outlined,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.categories
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.categories),
+                ),
+              ),
+              Tooltip(
+                message: 'Favorecidos',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.storefront_outlined,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.payees
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.payees),
+                ),
+              ),
+              Tooltip(
+                message: 'Tags',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.label_outline,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.tags
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.tags),
+                ),
+              ),
+              Tooltip(
+                message: 'Ajustes & Personalização',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.tune,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.settings
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.settings),
+                ),
+              ),
+              Tooltip(
+                message: 'Incluir Nova Conta',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.account_balance_outlined,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                  onPressed: () => showAccountModal(context, widget.store),
+                ),
+              ),
+              Tooltip(
+                message: 'Logs de Alterações',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.history_edu_outlined,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                  onPressed: () => showAuditLogsModal(context, widget.store),
+                ),
+              ),
+              Tooltip(
+                message: 'Importação / Exportação',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.import_export,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                  onPressed: () => showCsvQifCenterModal(context, widget.store),
+                ),
+              ),
+              Tooltip(
+                message: 'Cloud & Sincronização',
+                child: ListenableBuilder(
+                  listenable: CloudSyncService.instance,
+                  builder: (context, _) => IconButton(
+                    icon: Icon(
+                      Icons.cloud_sync_outlined,
+                      size: 20,
+                      color: CloudSyncService.instance.isAuthenticated
+                          ? colors.accentGreen
+                          : colors.textSecondary,
+                    ),
+                    onPressed: () => showCloudAccountModal(context, widget.store),
+                  ),
+                ),
+              ),
+              Tooltip(
+                message: 'Excluir Lançamentos',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.cleaning_services_outlined,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                  onPressed: () => showBatchDeleteModal(context, widget.store),
+                ),
+              ),
+              Tooltip(
+                message: 'Ajuda e Manual',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.help_outline,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                  onPressed: () => showHelpModal(context, widget.store),
+                ),
+              ),
+              Tooltip(
+                message: 'Sobre o OpenMoney',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.info_outline,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                  onPressed: () => showAboutOpenMoneyModal(context, colors),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // Rodapé do Mini Rail
+        const Divider(height: 16),
+        Tooltip(
+          message: 'Ajustes & Personalização',
+          child: IconButton(
+            icon: Icon(
+              Icons.tune,
+              size: 20,
+              color: widget.store.activeModule == NavModule.settings
+                  ? colors.accent
+                  : colors.textSecondary,
+            ),
+            onPressed: () => selectModule(NavModule.settings),
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+
+  Widget _buildSidebarContent(
+    BuildContext context,
+    OpenMoneyColors colors, {
+    required bool closeDrawerOnSelect,
+  }) {
+    final dueSummary = widget.store.dueBillsSummary();
+
+    final favAccounts = widget.store.favoriteAccounts;
+    final regActive = widget.store.regularActiveAccounts;
+    final regInactive = widget.store.regularInactiveAccounts;
+
+    void selectModule(NavModule m, {String? accountId}) {
+      widget.store.navigateTo(m, accountId: accountId);
+      if (closeDrawerOnSelect) {
+        Navigator.of(context).pop();
+      }
+    }
+
+    return Column(
+      children: [
+        // Top Brand & Database File Selector
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(7),
+                          child: Image.asset(
+                            'logo/openmoney_app_icon.png',
+                            width: 28,
+                            height: 28,
+                            filterQuality: FilterQuality.medium,
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'OpenMoney',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 16,
+                                  color: colors.accent,
+                                ),
+                              ),
+                              Text(
+                                widget.store.databaseDisplayName,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListenableBuilder(
+                        listenable: CloudSyncService.instance,
+                        builder: (context, _) {
+                          if (CloudSyncService.instance.isAuthenticated) {
+                            return const SizedBox.shrink();
+                          }
+                          return IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Base de Dados Local',
+                            icon: const Icon(Icons.folder_open_outlined, size: 18),
+                            onPressed: () => showDatabaseFileManagerModal(
+                              context,
+                              widget.store,
+                            ),
+                          );
+                        },
+                      ),
+                      if (!closeDrawerOnSelect)
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Recolher para Mini Rail (Ctrl/Cmd+B)',
+                          icon: const Icon(Icons.menu_open, size: 18),
+                          onPressed: () => widget.store.setSidebarMode(
+                            widget.store.sidebarMode == 'expanded'
+                                ? 'miniRail'
+                                : 'expanded',
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            children: [
+              // 1. Dashboard Geral (posicionado acima do Novo Lançamento)
+              _SidebarNavTile(
+                iconWidget: _DashboardVectorIcon(
+                  size: 18,
+                  color: widget.store.activeModule == NavModule.dashboard
+                      ? colors.accent
+                      : colors.textSecondary,
+                  filled: widget.store.activeModule == NavModule.dashboard,
+                ),
+                label: 'Dashboard Geral',
+                selected: widget.store.activeModule == NavModule.dashboard,
+                onTap: () => selectModule(NavModule.dashboard),
+              ),
+              const SizedBox(height: 6),
+
+              // 2. Botão para inclusão de novos lançamentos (alinhado à esquerda)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 2, 2, 10),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.add_circle, size: 16),
+                    label: const Text(
+                      'Novo Lançamento',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    style: FilledButton.styleFrom(
+                      alignment: Alignment.centerLeft,
+                      backgroundColor: colors.accent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      elevation: 1,
+                    ),
+                    onPressed: () {
+                      if (closeDrawerOnSelect) {
+                        Navigator.of(context).pop();
+                      }
+                      final currentAccId =
+                          widget.store.activeModule == NavModule.account
+                              ? widget.store.selectedAccountId
+                              : null;
+                      showTransactionCreateModal(
+                        context,
+                        widget.store,
+                        initialAccountId: currentAccId,
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+
+              // 1. Contas Favoritas (se houver)
+              if (favAccounts.isNotEmpty) ...[
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: widget.store.toggleSidebarFavorites,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          widget.store.sidebarShowFavorites
+                              ? Icons.expand_less
+                              : Icons.expand_more,
+                          size: 16,
+                          color: colors.textMuted,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'CONTAS FAVORITAS ★ (${favAccounts.length})',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
+                            color: colors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (widget.store.sidebarShowFavorites)
+                  ...favAccounts.map((a) {
+                    final idx = favAccounts.indexOf(a);
+                    return _SidebarAccountTile(
+                      key: ValueKey(a.id),
+                      account: a,
+                      balanceCents: widget.store.accountTotalBalance(a, predicted: false),
+                      predCents: widget.store.accountTotalBalance(a, predicted: true),
+                      selected:
+                          widget.store.activeModule == NavModule.account &&
+                              widget.store.selectedAccountId == a.id,
+                      colors: colors,
+                      store: widget.store,
+                      isFirstInGroup: idx == 0,
+                      isLastInGroup: idx == favAccounts.length - 1,
+                      onMoveUp: () => widget.store.moveAccountStepWithinGroup(
+                        favAccounts,
+                        a.id,
+                        -1,
+                      ),
+                      onMoveDown: () => widget.store.moveAccountStepWithinGroup(
+                        favAccounts,
+                        a.id,
+                        1,
+                      ),
+                      onTap: () =>
+                          selectModule(NavModule.account, accountId: a.id),
+                    );
+                  }),
+                const SizedBox(height: 8),
+              ],
+
+              // 2. Contas Ativas com colapso/expansão persistido em config.json
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: widget.store.toggleSidebarActiveAccounts,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Row(
+                    children: [
+                      Icon(
+                        widget.store.sidebarShowActiveAccounts
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                        size: 16,
+                        color: colors.textMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'CONTAS ATIVAS (${regActive.length})',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: colors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (widget.store.sidebarShowActiveAccounts)
+                ...regActive.map((a) {
+                  final idx = regActive.indexOf(a);
+                  return _SidebarAccountTile(
+                    key: ValueKey(a.id),
+                    account: a,
+                    balanceCents: widget.store.accountTotalBalance(a, predicted: false),
+                    predCents: widget.store.accountTotalBalance(a, predicted: true),
+                    selected: widget.store.activeModule == NavModule.account &&
+                        widget.store.selectedAccountId == a.id,
+                    colors: colors,
+                    store: widget.store,
+                    isFirstInGroup: idx == 0,
+                    isLastInGroup: idx == regActive.length - 1,
+                    onMoveUp: () => widget.store.moveAccountStepWithinGroup(
+                      regActive,
+                      a.id,
+                      -1,
+                    ),
+                    onMoveDown: () => widget.store.moveAccountStepWithinGroup(
+                      regActive,
+                      a.id,
+                      1,
+                    ),
+                    onTap: () =>
+                        selectModule(NavModule.account, accountId: a.id),
+                  );
+                }),
+
+              // 3. Contas Inativas (colapsável e persistido em config.json)
+              if (regInactive.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: widget.store.toggleSidebarInactiveAccounts,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              widget.store.sidebarShowInactiveAccounts
+                                  ? Icons.expand_less
+                                  : Icons.expand_more,
+                              size: 16,
+                              color: colors.textMuted,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'CONTAS INATIVAS (${regInactive.length})',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                                color: colors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (widget.store.sidebarShowInactiveAccounts)
+                  ...regInactive.map((a) {
+                    final idx = regInactive.indexOf(a);
+                    return _SidebarAccountTile(
+                      key: ValueKey(a.id),
+                      account: a,
+                      balanceCents: widget.store.accountTotalBalance(a, predicted: false),
+                      predCents: widget.store.accountTotalBalance(a, predicted: true),
+                      selected:
+                          widget.store.activeModule == NavModule.account &&
+                              widget.store.selectedAccountId == a.id,
+                      colors: colors,
+                      store: widget.store,
+                      isFirstInGroup: idx == 0,
+                      isLastInGroup: idx == regInactive.length - 1,
+                      onMoveUp: () => widget.store.moveAccountStepWithinGroup(
+                        regInactive,
+                        a.id,
+                        -1,
+                      ),
+                      onMoveDown: () => widget.store.moveAccountStepWithinGroup(
+                        regInactive,
+                        a.id,
+                        1,
+                      ),
+                      onTap: () =>
+                          selectModule(NavModule.account, accountId: a.id),
+                    );
+                  }),
+              ],
+
+              const SizedBox(height: 14),
+
+              // 4. PLANEJAMENTO (colapsável e persistido)
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: widget.store.toggleSidebarPlanning,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Row(
+                    children: [
+                      Icon(
+                        widget.store.sidebarShowPlanning
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                        size: 16,
+                        color: colors.textMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'PLANEJAMENTO',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: colors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (widget.store.sidebarShowPlanning) ...[
+                _SidebarNavTile(
+                  icon: Icons.receipt_long_outlined,
+                  label: 'Lançamentos',
+                  selected: widget.store.activeModule == NavModule.transactions,
+                  onTap: () => selectModule(NavModule.transactions),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.calendar_month_outlined,
+                  label: 'Agenda',
+                  selected: widget.store.activeModule == NavModule.agenda,
+                  onTap: () => selectModule(NavModule.agenda),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.notifications_active_outlined,
+                  label: 'Contas a Pagar & Receber',
+                  selected: widget.store.activeModule == NavModule.dueBills,
+                  badgeText: dueSummary.totalCount > 0
+                      ? '${dueSummary.totalCount}'
+                      : null,
+                  badgeColor: dueSummary.overdueCount > 0
+                      ? colors.expense
+                      : colors.warning,
+                  onTap: () => selectModule(NavModule.dueBills),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.credit_score,
+                  label: 'Compras Parceladas',
+                  selected: widget.store.activeModule == NavModule.installments,
+                  onTap: () => selectModule(NavModule.installments),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.grid_on_rounded,
+                  label: 'Fluxo de Caixa',
+                  selected: widget.store.activeModule == NavModule.cashFlow,
+                  onTap: () => selectModule(NavModule.cashFlow),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.candlestick_chart_rounded,
+                  label: 'Investimentos',
+                  selected: widget.store.activeModule == NavModule.investments,
+                  onTap: () => selectModule(NavModule.investments),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.pie_chart_outline,
+                  label: 'Relatório',
+                  selected: widget.store.activeModule == NavModule.reports,
+                  onTap: () => selectModule(NavModule.reports),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.insights_rounded,
+                  label: 'Gráficos',
+                  selected: widget.store.activeModule == NavModule.charts,
+                  onTap: () => selectModule(NavModule.charts),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.auto_fix_high,
+                  label: 'Previsões',
+                  selected: widget.store.activeModule == NavModule.predictions,
+                  onTap: () => selectModule(NavModule.predictions),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.track_changes,
+                  label: 'Limite de Gastos',
+                  selected: widget.store.activeModule == NavModule.budget,
+                  onTap: () => selectModule(NavModule.budget),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.manage_search,
+                  label: 'Pesquisa Global',
+                  selected: widget.store.activeModule == NavModule.search,
+                  onTap: () => selectModule(NavModule.search),
+                ),
+              ],
+
+              const SizedBox(height: 10),
+
+              // 5. MÓDULOS (colapsável e persistido, por padrão recolhido)
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: widget.store.toggleSidebarModules,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Row(
+                    children: [
+                      Icon(
+                        widget.store.sidebarShowModules
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                        size: 16,
+                        color: colors.textMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'MÓDULOS',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: colors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (widget.store.sidebarShowModules) ...[
+                // 1º Categoria e Subcategoria
+                _SidebarNavTile(
+                  icon: Icons.category_outlined,
+                  label: 'Categorias e Subcategorias',
+                  selected: widget.store.activeModule == NavModule.categories,
+                  onTap: () => selectModule(NavModule.categories),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.storefront_outlined,
+                  label: 'Favorecidos',
+                  selected: widget.store.activeModule == NavModule.payees,
+                  onTap: () => selectModule(NavModule.payees),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.label_outline,
+                  label: 'Tags',
+                  selected: widget.store.activeModule == NavModule.tags,
+                  onTap: () => selectModule(NavModule.tags),
+                ),
+                // 2º Ajustes & Personalização
+                _SidebarNavTile(
+                  icon: Icons.tune,
+                  label: 'Ajustes & Personalização',
+                  selected: widget.store.activeModule == NavModule.settings,
+                  onTap: () => selectModule(NavModule.settings),
+                ),
+                // 3º Incluir Nova Conta
+                _SidebarNavTile(
+                  icon: Icons.account_balance_outlined,
+                  label: 'Incluir Nova Conta',
+                  selected: false,
+                  onTap: () {
+                    if (closeDrawerOnSelect) Navigator.of(context).pop();
+                    showAccountModal(context, widget.store);
+                  },
+                ),
+                if (!kIsWeb)
+                  _SidebarNavTile(
+                    icon: Icons.archive_outlined,
+                    label: 'Backups de Segurança',
+                    selected: false,
+                    onTap: () => showBackupsHistoryModal(context, widget.store),
+                  ),
+                _SidebarNavTile(
+                  icon: Icons.history_edu_outlined,
+                  label: 'Logs de Alterações',
+                  selected: false,
+                  onTap: () => showAuditLogsModal(context, widget.store),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.import_export,
+                  label: 'Importação / Exportação',
+                  selected: false,
+                  onTap: () => showCsvQifCenterModal(context, widget.store),
+                ),
+                ListenableBuilder(
+                  listenable: CloudSyncService.instance,
+                  builder: (context, _) => _SidebarNavTile(
+                    icon: Icons.cloud_sync_outlined,
+                    label: 'Cloud & Sincronização',
+                    selected: false,
+                    badgeText: CloudSyncService.instance.isAuthenticated
+                        ? 'On'
+                        : null,
+                    badgeColor: colors.accentGreen,
+                    onTap: () {
+                      if (closeDrawerOnSelect) Navigator.of(context).pop();
+                      showCloudAccountModal(context, widget.store);
+                    },
+                  ),
+                ),
+                if (!kIsWeb && widget.store.hasConfiguredLocalDatabase)
+                  _SidebarNavTile(
+                    icon: Icons.link_off,
+                    label: 'Desconectar Base Local',
+                    selected: false,
+                    onTap: () {
+                      if (closeDrawerOnSelect) Navigator.of(context).pop();
+                      widget.store.disconnectLocalDatabase();
+                    },
+                  ),
+                _SidebarNavTile(
+                  icon: Icons.cleaning_services_outlined,
+                  label: 'Excluir Lançamentos',
+                  selected: false,
+                  onTap: () => showBatchDeleteModal(context, widget.store),
+                ),
+                if (!kIsWeb)
+                  _SidebarNavTile(
+                    icon: Icons.system_update_alt,
+                    label: 'Buscar Atualizações',
+                    selected: false,
+                    onTap: () => UpdateService.showUpdateDialog(
+                      context,
+                      manual: true,
+                    ),
+                  ),
+                _SidebarNavTile(
+                  icon: Icons.help_outline,
+                  label: 'Ajuda e Manual',
+                  selected: false,
+                  onTap: () => showHelpModal(context, widget.store),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.info_outline,
+                  label: 'Sobre o OpenMoney',
+                  selected: false,
+                  onTap: () => showAboutOpenMoneyModal(context, colors),
+                ),
+              ],
+            ],
+          ),
+        ),
+        // ====================================================================
+        // Seletor Simples Local ↔ Online no Rodapé da Barra Lateral
+        // ====================================================================
+        ListenableBuilder(
+          listenable: Listenable.merge(
+            [widget.store, CloudSyncService.instance, SyncEngine.instance],
+          ),
+          builder: (context, _) {
+            final isCloud = widget.store.isCloudMode;
+            final cloud = CloudSyncService.instance;
+            return Container(
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: colors.borderGlass)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 1. Segmented Control / Pílula de Alternância Rápida (Apenas no Desktop)
+                  if (!kIsWeb)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+                      child: Container(
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: colors.bgPrimary.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: colors.borderGlass),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(7),
+                              onTap: () {
+                                if (isCloud) {
+                                  if (widget.store.hasConfiguredLocalDatabase) {
+                                    widget.store.switchToLocalMode();
+                                  } else {
+                                    showDatabaseFileManagerModal(context, widget.store);
+                                  }
+                                } else if (!widget.store.hasConfiguredLocalDatabase) {
+                                  showDatabaseFileManagerModal(context, widget.store);
+                                }
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 150),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: !isCloud
+                                      ? colors.accent.withValues(alpha: 0.18)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(7),
+                                  border: !isCloud
+                                      ? Border.all(
+                                          color: colors.accent
+                                              .withValues(alpha: 0.4),
+                                          width: 1,
+                                        )
+                                      : null,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.laptop_mac_rounded,
+                                      size: 13,
+                                      color: !isCloud
+                                          ? colors.accent
+                                          : colors.textMuted,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Local',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: !isCloud
+                                            ? FontWeight.w800
+                                            : FontWeight.w500,
+                                        color: !isCloud
+                                            ? colors.textPrimary
+                                            : colors.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(7),
+                              onTap: () {
+                                if (!isCloud) {
+                                  if (cloud.isAuthenticated) {
+                                    widget.store.switchToCloudMode();
+                                  } else {
+                                    showCloudAccountModal(context, widget.store);
+                                  }
+                                } else if (!cloud.isAuthenticated) {
+                                  showCloudAccountModal(context, widget.store);
+                                }
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 150),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: isCloud
+                                      ? colors.accentGreen
+                                          .withValues(alpha: 0.18)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(7),
+                                  border: isCloud
+                                      ? Border.all(
+                                          color: colors.accentGreen
+                                              .withValues(alpha: 0.4),
+                                          width: 1,
+                                        )
+                                      : null,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.cloud_done_rounded,
+                                      size: 13,
+                                      color: isCloud
+                                          ? colors.accentGreen
+                                          : colors.textMuted,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Online',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: isCloud
+                                            ? FontWeight.w800
+                                            : FontWeight.w500,
+                                        color: isCloud
+                                            ? colors.textPrimary
+                                            : colors.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // 2. Linha descritiva clicável (abre o modal correspondente)
+                  if (isCloud || kIsWeb)
+                    Tooltip(
+                      message:
+                          '${cloud.userEmail} • ${cloud.statusLabel}\nClique para gerenciar a conta Cloud',
+                      child: InkWell(
+                        onTap: () =>
+                            showCloudAccountModal(context, widget.store),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: kIsWeb ? 10 : 6,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: cloud.isSessionExpired
+                                      ? colors.expense
+                                      : (cloud.state == CloudSyncState.error
+                                          ? colors.warning
+                                          : colors.accentGreen),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '${cloud.userEmail.isNotEmpty ? cloud.userEmail : "Cloud"} • ${cloud.statusLabel}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Icon(Icons.chevron_right,
+                                  size: 14, color: colors.textSecondary),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (!kIsWeb)
+                    Tooltip(
+                      message:
+                          'Base Local: ${widget.store.databaseDisplayName}\nClique para gerenciar arquivos e backups locais',
+                      child: InkWell(
+                        onTap: () => showDatabaseFileManagerModal(
+                            context, widget.store),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.folder_open_rounded,
+                                size: 14,
+                                color: colors.textSecondary,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Base Local • v${OpenMoneyVersion.version} • ${widget.store.databaseDisplayName}',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              Icon(Icons.chevron_right,
+                                  size: 14, color: colors.textSecondary),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: colors.borderGlass)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.format_size, size: 16, color: colors.textSecondary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Fontes',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+              ZoomControlPill(store: widget.store, colors: colors),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+}
+
+class _SidebarNavTile extends StatelessWidget {
+  final IconData? icon;
+  final Widget? iconWidget;
+  final String label;
+  final bool selected;
+  final String? badgeText;
+  final Color? badgeColor;
+  final VoidCallback onTap;
+
+  const _SidebarNavTile({
+    this.icon,
+    this.iconWidget,
+    required this.label,
+    required this.selected,
+    this.badgeText,
+    this.badgeColor,
+    required this.onTap,
+  }) : assert(icon != null || iconWidget != null);
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = OpenMoneyColors(isDark);
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        margin: const EdgeInsets.only(bottom: 2),
+        decoration: BoxDecoration(
+          color: selected
+              ? colors.accent.withValues(alpha: 0.16)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            if (iconWidget != null)
+              iconWidget!
+            else if (icon != null)
+              Icon(
+                icon,
+                size: 18,
+                color: selected ? colors.accent : colors.textSecondary,
+              ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? colors.accent : colors.textPrimary,
+                ),
+              ),
+            ),
+            if (badgeText != null)
+              StatusBadge(
+                text: badgeText!,
+                color: badgeColor ?? colors.accent,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarAccountTile extends StatelessWidget {
+  final Account account;
+  final int balanceCents;
+  final int predCents;
+  final bool selected;
+  final OpenMoneyColors colors;
+  final MoneyStore store;
+  final bool isFirstInGroup;
+  final bool isLastInGroup;
+  final VoidCallback onMoveUp;
+  final VoidCallback onMoveDown;
+  final VoidCallback onTap;
+
+  const _SidebarAccountTile({
+    super.key,
+    required this.account,
+    required this.balanceCents,
+    required this.predCents,
+    required this.selected,
+    required this.colors,
+    required this.store,
+    required this.isFirstInGroup,
+    required this.isLastInGroup,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    required this.onTap,
+  });
+
+  void _showContextMenu(BuildContext context, Offset globalPos) {
+    final RenderBox overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final position = RelativeRect.fromRect(
+      Rect.fromPoints(globalPos, globalPos),
+      Offset.zero & overlay.size,
+    );
+
+    final future = showMenu<String>(
+      context: context,
+      position: position,
+      items: [
+        PopupMenuItem(
+          value: 'edit',
+          child: Row(
+            children: [
+              Icon(Icons.edit_outlined, size: 16, color: colors.textSecondary),
+              const SizedBox(width: 8),
+              const Text('Editar conta...'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'toggle_favorite',
+          child: Row(
+            children: [
+              Icon(
+                account.isFavorite ? Icons.star_border : Icons.star,
+                size: 16,
+                color: colors.warning,
+              ),
+              const SizedBox(width: 8),
+              Text(account.isFavorite
+                  ? 'Remover dos favoritos'
+                  : 'Marcar como favorita'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'toggle_inactive',
+          child: Row(
+            children: [
+              Icon(
+                account.isInactive
+                    ? Icons.check_circle_outline
+                    : Icons.archive_outlined,
+                size: 16,
+                color: colors.textSecondary,
+              ),
+              const SizedBox(width: 8),
+              Text(account.isInactive ? 'Reativar conta' : 'Desativar conta'),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'move_up',
+          enabled: !isFirstInGroup,
+          child: Row(
+            children: [
+              Icon(
+                Icons.arrow_upward,
+                size: 16,
+                color:
+                    !isFirstInGroup ? colors.textSecondary : colors.textMuted,
+              ),
+              const SizedBox(width: 8),
+              const Text('Mover para cima'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'move_down',
+          enabled: !isLastInGroup,
+          child: Row(
+            children: [
+              Icon(
+                Icons.arrow_downward,
+                size: 16,
+                color:
+                    !isLastInGroup ? colors.textSecondary : colors.textMuted,
+              ),
+              const SizedBox(width: 8),
+              const Text('Mover para baixo'),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    future.then((choice) {
+      if (choice == null || !context.mounted) return;
+      switch (choice) {
+        case 'edit':
+          showAccountModal(context, store, editingAccount: account);
+          break;
+        case 'toggle_favorite':
+          store.toggleAccountFavorite(account.id);
+          break;
+        case 'toggle_inactive':
+          store.toggleAccountInactive(account.id);
+          break;
+        case 'move_up':
+          onMoveUp();
+          break;
+        case 'move_down':
+          onMoveDown();
+          break;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onSecondaryTapUp: (details) =>
+          _showContextMenu(context, details.globalPosition),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+          margin: const EdgeInsets.only(bottom: 2),
+          decoration: BoxDecoration(
+            color: selected
+                ? colors.accent.withValues(alpha: 0.16)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Up / Down order arrows
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: isFirstInGroup ? null : onMoveUp,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        Icons.keyboard_arrow_up,
+                        size: 14,
+                        color: isFirstInGroup
+                            ? colors.textMuted.withValues(alpha: 0.25)
+                            : colors.textSecondary.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: isLastInGroup ? null : onMoveDown,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        Icons.keyboard_arrow_down,
+                        size: 14,
+                        color: isLastInGroup
+                            ? colors.textMuted.withValues(alpha: 0.25)
+                            : colors.textSecondary.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 4),
+              AccountLogoWidget(
+                account: account,
+                size: 28,
+                cornerRadius: 8,
+                selected: selected,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        if (account.isInactive) ...[
+                          Icon(
+                            Icons.archive_outlined,
+                            size: 11,
+                            color: colors.textMuted,
+                          ),
+                          const SizedBox(width: 3),
+                        ],
+                        Expanded(
+                          child: Tooltip(
+                            message: account.name,
+                            waitDuration: const Duration(milliseconds: 400),
+                            child: Text(
+                              account.name,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight:
+                                    selected ? FontWeight.w700 : FontWeight.w500,
+                                color: account.isInactive
+                                    ? colors.textPrimary.withValues(alpha: 0.65)
+                                    : (selected
+                                        ? colors.accent
+                                        : colors.textPrimary),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 1.5),
+                    Text(
+                      () {
+                        final accCur = account.effectiveCurrency;
+                        final isForeign = accCur != store.baseCurrency;
+                        final curPrefix = isForeign
+                            ? '${currencyMetaFor(accCur).flag} $accCur • '
+                            : '';
+                        final typeStr = account.isInactive
+                            ? '${account.type} • Inativa'
+                            : account.type;
+                        if (account.business != null &&
+                            account.business!.isNotEmpty) {
+                          return '$curPrefix$typeStr • ${account.business}';
+                        }
+                        return '$curPrefix$typeStr';
+                      }(),
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textMuted,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Builder(
+                builder: (_) {
+                  final cardOverlap = account.type == kCardType
+                      ? store.cardOverlapInvoices(account)
+                      : null;
+                  final displayBalanceCents = cardOverlap != null
+                      ? -cardOverlap.closedSummary.remainingCents
+                      : balanceCents;
+                  final nextCleared =
+                      cardOverlap?.nextSummary.clearedCents ?? 0;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        formatCurrency(
+                          displayBalanceCents,
+                          account.effectiveCurrency,
+                          showSymbol:
+                              account.effectiveCurrency != store.baseCurrency,
+                        ),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: displayBalanceCents >= 0
+                              ? colors.income
+                              : colors.expense,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      if (account.effectiveCurrency != store.baseCurrency) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          '≈ ${formatCurrency(store.convertToBase(displayBalanceCents, account.effectiveCurrency), store.baseCurrency)}',
+                          style: TextStyle(
+                            fontSize: 9.0,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textMuted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                      if (cardOverlap != null && nextCleared > 0) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          'Próx: ${formatCurrency(-nextCleared, account.effectiveCurrency, showSymbol: account.effectiveCurrency != store.baseCurrency)}',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textMuted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ] else if (cardOverlap == null &&
+                          predCents != balanceCents &&
+                          predCents != 0) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          'Prev: ${formatCurrency(predCents, account.effectiveCurrency, showSymbol: account.effectiveCurrency != store.baseCurrency)}',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textMuted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ícone vetorial puro para o Dashboard Geral desenhado via CustomPaint.
+/// Garante renderização instantânea e perfeita em navegadores Chromium (Chrome, Edge),
+/// Safari, Firefox e Desktop sem depender de download ou cache de fontes web.
+class _DashboardVectorIcon extends StatelessWidget {
+  final double size;
+  final Color color;
+  final bool filled;
+
+  const _DashboardVectorIcon({
+    this.size = 18,
+    required this.color,
+    this.filled = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        size: Size.square(size),
+        painter: _DashboardVectorPainter(color: color, filled: filled),
+      ),
+    );
+  }
+}
+
+class _DashboardVectorPainter extends CustomPainter {
+  final Color color;
+  final bool filled;
+
+  const _DashboardVectorPainter({
+    required this.color,
+    required this.filled,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final strokeWidth = (w * 0.08).clamp(1.4, 1.8);
+    final paint = Paint()
+      ..color = color
+      ..style = filled ? PaintingStyle.fill : PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+
+    final pad = w * 0.08;
+    final gap = w * 0.14;
+    final cellW = (w - (pad * 2) - gap) / 2;
+    final cellH = (h - (pad * 2) - gap) / 2;
+    final r = Radius.circular(cellW * 0.28);
+
+    // 4 blocos no grid 2x2: top-left, top-right, bottom-left, bottom-right
+    final tl = RRect.fromRectAndRadius(
+      Rect.fromLTWH(pad, pad, cellW, cellH),
+      r,
+    );
+    final tr = RRect.fromRectAndRadius(
+      Rect.fromLTWH(pad + cellW + gap, pad, cellW, cellH),
+      r,
+    );
+    final bl = RRect.fromRectAndRadius(
+      Rect.fromLTWH(pad, pad + cellH + gap, cellW, cellH),
+      r,
+    );
+    final br = RRect.fromRectAndRadius(
+      Rect.fromLTWH(pad + cellW + gap, pad + cellH + gap, cellW, cellH),
+      r,
+    );
+
+    canvas.drawRRect(tl, paint);
+    canvas.drawRRect(tr, paint);
+    canvas.drawRRect(bl, paint);
+    canvas.drawRRect(br, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashboardVectorPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.filled != filled;
+  }
+}

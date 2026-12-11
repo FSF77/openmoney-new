@@ -241,7 +241,7 @@ class BackupManager {
       );
     } else if (hasJson) {
       success = await createZipArchiveFromBytes(
-        bytes: utf8.encode(jsonContent!),
+        bytes: utf8.encode(jsonContent),
         entryFileName: 'openmoney.json',
         destinationZipPath: destZipFile.path,
       );
@@ -448,7 +448,6 @@ class BackupManager {
       final archive = Archive();
       archive.addFile(ArchiveFile(entryFileName, bytes.length, bytes));
       final zipData = ZipEncoder().encode(archive);
-      if (zipData == null) return false;
       destFile.writeAsBytesSync(zipData, flush: true);
       return destFile.existsSync() && destFile.lengthSync() > 0;
     } catch (e) {

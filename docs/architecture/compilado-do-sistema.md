@@ -1,7 +1,7 @@
 # Compilado de Engenharia, Regras de Negócio e Funcionalidades do OpenMoney
 
 > **Schema da Base:** `v: 7` (Retrocompatível com a antiga stack Swift descontinuada na `v2.5.0` — ver [ADR 029](../adr/029-swift-deprecation-and-flutter-single-stack-unification.md))  
-> **Stack Oficial Única:** **OpenMoney Flutter** (macOS, Windows, Web PWA e Mobile iOS/Android — Flutter/Dart + Cloudflare D1/Durable Objects)  
+> **Stack Oficial Única:** **OpenMoney Flutter** (macOS, Windows e Web PWA responsivo para desktop e mobile — Flutter/Dart + Cloudflare D1/Durable Objects)  
 > **Governança:** Base de código única unificada para todas as plataformas em `/Users/fabiano/Developer/OpenMoneyFlutter`  
 > **Licença:** MIT (Código Aberto)
 
@@ -150,7 +150,7 @@ Referência completa no [Dicionário de Dados Completo](dicionario-de-dados.md).
   - Central CSV (lançamentos com saldo inicial e 17 colunas multi-moeda + exportação/importação completa de cadastro de contas — ADR 033) e QIF (Money 99 / CP1252) com pré-criação/inferência automática de contas e controle de duplicidade.
   - **Conciliação Bancária e de Faturas via OFX/QFX (`OfxReconciliationService` — ADR 027):** pareamento automático por valor, data e descrição para extratos bancários e faturas de cartão.
   - Importação em lote de recibos via OCR nativo (`Apple Vision` / `PDFKit` no macOS e `Windows.Media.Ocr` no Windows) + **Google Gemini Flash Multimodal (BYOK)** com conferência em Split View e arquivamento em `processados/`.
-  - **OpenMoney Coletor PWA** (`https://fsf77.github.io/openmoney-new/coletor/`): entrada offline no celular, OCR local em WebAssembly, resolução de contas em 4 níveis para Atalhos do iOS / Apple Wallet e importação revisada via `openmoney_inbox.json` (`Cmd + Option + M`).
+  - **OpenMoney Coletor PWA *(legado / uso residual)*** (`https://fsf77.github.io/openmoney-new/coletor/`): entrada offline no celular, OCR local em WebAssembly, resolução de contas em 4 níveis para Atalhos do iOS / Apple Wallet e importação revisada via `openmoney_inbox.json` (`Cmd + Option + M`). O uso mobile principal ocorre hoje diretamente via Web PWA (`openmoney.app.br`).
 - **Assistente Financeira com IA (`AIAssistantService` — ADR 030) & Servidor MCP Remoto (ADR 036):**
   - Painel Copilot (`Cmd/Ctrl + J`) com motor determinístico local (`FinancialInsightsEngine`) + provedores Gemini, OpenRouter, Claude, ChatGPT, Apple Intelligence (`FoundationModels`) e Siri (`AppIntents`).
   - Servidor MCP remoto sobre Streamable HTTP (`/api/mcp`) com autodescoberta OAuth 2.1 + PKCE `S256` e tokens Bearer (`opm_live_...`) com hash `SHA-256` para ChatGPT, Claude, Gemini, Cursor e LM Studio.

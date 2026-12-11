@@ -786,6 +786,9 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  @visibleForTesting
+  void notifyStatusForTesting() => notifyListeners();
+
   void _persistLocalCache() {
     if (_store == null || !_hasLoadedRemoteState) return;
     if (_isSuspiciousEmptyDb(_store!.db)) return;

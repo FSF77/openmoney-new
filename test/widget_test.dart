@@ -232,12 +232,12 @@ void main() {
         signedAmt: -35000, // R$ 350,00 spent
       );
 
-      final res1 = store.adjustPredictions('2026-10');
+      final res1 = store.adjustPredictions('2026-10', '2026-10');
       expect(res1.items.first.remainingCents, 65000);
       expect(res1.items.first.status, PredictionAdjustStatus.adjusted);
 
       // Re-running without new expenses must NOT double-deduct
-      final res2 = store.adjustPredictions('2026-10');
+      final res2 = store.adjustPredictions('2026-10', '2026-10');
       expect(res2.items.first.remainingCents, 65000);
       expect(res2.items.first.status, PredictionAdjustStatus.unchanged);
 
@@ -251,7 +251,7 @@ void main() {
         signedAmt: -70000,
       );
 
-      final res3 = store.adjustPredictions('2026-10');
+      final res3 = store.adjustPredictions('2026-10', '2026-10');
       expect(res3.hasExhausted, true);
       final predTx = store.db.txs.firstWhere((t) => isPredictionPayee(t.payee));
       expect(predTx.amt, 0);
@@ -717,12 +717,13 @@ CX
       );
       final cardX = store.db.accounts.firstWhere((a) => a.name == 'Cartão X');
 
-      // 3. Importa CSV com R$ 2.000,00 na fatura de janeiro/2026 e R$ 2.000,00 na fatura de dezembro/2026 (futura)
-      const csvContent = '''
+      // 3. Importa CSV com R$ 2.000,00 na fatura de janeiro/2026 e R$ 2.000,00 em fatura futura
+      final futureYear = DateTime.now().year + 1;
+      final csvContent = '''
 "Data";"Conta";"Descrição";"Categoria";"Nota";"Valor";"Conciliado";"Fatura"
 "2025-12-15";"Cartão X";"Compra A";"Alimentação";"";"-1200,00";"Sim";"01/2026"
 "2025-12-20";"Cartão X";"Compra B";"Lazer";"";"-800,00";"Sim";"01/2026"
-"2026-11-18";"Cartão X";"Compra C";"Moradia";"";"-2000,00";"Sim";"12/2026"
+"$futureYear-11-18";"Cartão X";"Compra C";"Moradia";"";"-2000,00";"Sim";"12/$futureYear"
 ''';
       final bytes = Uint8List.fromList(utf8.encode(csvContent));
       final importRes = store.importCSVBytes(bytes);
@@ -737,12 +738,12 @@ CX
       expect(payJan.rec, true);
       expect(payJan.auto, true);
 
-      // Verifica que para a fatura futura 12/2026 (vencimento 05/12/2026 > hoje),
+      // Verifica que para a fatura futura 12/$futureYear (vencimento 05/12/$futureYear > hoje),
       // o lançamento de pagamento na Conta Padrão Y NÃO fica conciliado (rec: false)
       final payDec = store.db.txs.firstWhere(
-        (t) => t.acc == accY.id && t.inv == '2026-12' && t.card == cardX.id,
+        (t) => t.acc == accY.id && t.inv == '$futureYear-12' && t.card == cardX.id,
       );
-      expect(payDec.date, '2026-12-05');
+      expect(payDec.date, '$futureYear-12-05');
       expect(payDec.amt, -200000); // -R$ 2.000,00
       expect(payDec.rec, false);
 
@@ -753,8 +754,8 @@ CX
       expect(summaryJan.remainingCents, 0);
       expect(summaryJan.isFullyPaid, true);
 
-      // Verifica fatura futura 12/2026 ainda em aberto (não liquidada antes do vencimento)
-      final summaryDec = store.invoiceSummary(cardX.id, '2026-12')!;
+      // Verifica fatura futura 12/$futureYear ainda em aberto (não liquidada antes do vencimento)
+      final summaryDec = store.invoiceSummary(cardX.id, '$futureYear-12')!;
       expect(summaryDec.chargesCents, 200000);
       expect(summaryDec.paymentsCents, 0);
       expect(summaryDec.remainingCents, 200000);
@@ -2410,31 +2411,44 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
   });
 
   test('45. Credit card invoice navigation and predicted balance rollover prevention when bill recently closed and awaiting payment', () {
+    final now = DateTime.now();
+    final closeDate = now.subtract(const Duration(days: 2));
+    final dueDate = now.add(const Duration(days: 5));
+    final buy1Date = closeDate.subtract(const Duration(days: 2));
+    final buy2Date = closeDate.add(const Duration(days: 1));
+    String fmtIso(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    String fmtYM(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}';
+    final ikClosed = fmtYM(dueDate);
+    final ikNext = addMonthsYM(ikClosed, 1);
+    final ikPrev = addMonthsYM(ikClosed, -1);
+
     final store = MoneyStore(autoBoot: false);
     store.saveAccount(
       name: 'Nubank Crédito',
       type: kCardType,
       openingCents: 0,
-      closeDay: 25,
-      dueDay: 5,
+      closeDay: closeDate.day,
+      dueDay: dueDate.day,
       payAccId: 'a1',
     );
     final card = store.db.accounts.firstWhere((a) => a.type == kCardType);
 
-    // Compra no ciclo que fechou em 25/11 (ik: 2026-12, vence 05/12/2026)
+    // Compra no ciclo que fechou recentemente (ikClosed, vence em dueDate)
     store.addTransaction(
       accId: card.id,
-      date: '2026-11-20',
+      date: fmtIso(buy1Date),
       payee: 'Supermercado',
       catSelection: 'Geral',
       memo: '',
       signedAmt: -10000, // R$ 100,00
     );
 
-    // Compra no novo ciclo após fechamento em 26/11 (ik: 2027-01, vence 05/01/2027)
+    // Compra no novo ciclo após fechamento (ikNext)
     store.addTransaction(
       accId: card.id,
-      date: '2026-11-26',
+      date: fmtIso(buy2Date),
       payee: 'Farmácia Novo Ciclo',
       catSelection: 'Geral',
       memo: '',
@@ -2443,56 +2457,70 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
 
     store.syncCards();
 
-    // 1. Fatura padrão ao alternar/navegar para a conta do cartão em 26/11
-    // Como a fatura de 2026-12 fechou em 25/11 e vence em 05/12 e ainda não foi paga, deve abrir 2026-12
+    // 1. Fatura padrão ao alternar/navegar para a conta do cartão:
+    // Como a fatura ikClosed fechou recentemente e ainda não foi paga, deve abrir ikClosed
     final targetIk = store.defaultInvoiceForAccount(card);
-    expect(targetIk, '2026-12');
+    expect(targetIk, ikClosed);
 
-    store.month = '2026-11';
+    store.month = ikPrev;
     store.navigateTo(NavModule.account, accountId: card.id);
-    expect(store.month, '2026-12');
+    expect(store.month, ikClosed);
 
-    // 2. Saldo previsto na fatura de 2026-12: reflete a fatura fechada a pagar (-R$ 100,00)
-    store.month = '2026-12';
+    // 2. Saldo previsto na fatura ikClosed: reflete a fatura fechada a pagar (-R$ 100,00)
+    store.month = ikClosed;
     store.rebuildIndexes();
     expect(store.balance(card, predicted: true), -10000);
 
-    // 3. Saldo previsto no próximo período (2027-01):
-    // Como a fatura de 2026-12 tem pagamento programado para 05/12 (dentro do prazo),
-    // o valor de 2026-12 NÃO é somado ao de 2027-01. A previsão de 2027-01 é apenas -R$ 50,00.
-    store.month = '2027-01';
+    // 3. Saldo previsto no próximo período (ikNext):
+    // Como a fatura ikClosed tem pagamento programado dentro do prazo,
+    // o valor de ikClosed NÃO é somado ao de ikNext. A previsão de ikNext é apenas -R$ 50,00.
+    store.month = ikNext;
     store.rebuildIndexes();
     expect(store.balance(card, predicted: true), -5000);
 
-    // 4. Saldo anterior na visualização da fatura 2027-01
-    final monthDataJan = store.cardInvoiceMonthData(card.id, '2027-01');
+    // 4. Saldo anterior na visualização da fatura ikNext
+    final monthDataJan = store.cardInvoiceMonthData(card.id, ikNext);
     expect(monthDataJan.openingPred, 0);
     expect(monthDataJan.transactions.length, 1);
     expect(monthDataJan.transactions.first.payee, 'Farmácia Novo Ciclo');
 
-    // 5. Após quitação/conciliação da fatura de 2026-12, a fatura ativa para navegação avança para 2027-01
-    final autoTx = store.db.txs.firstWhere((t) => t.auto == true && t.ik == '2026-12' && t.card == card.id);
+    // 5. Após quitação/conciliação da fatura ikClosed, a fatura ativa para navegação avança para ikNext
+    final autoTx = store.db.txs.firstWhere((t) => t.auto == true && t.ik == ikClosed && t.card == card.id);
     autoTx.rec = true;
     store.rebuildIndexes();
-    expect(store.defaultInvoiceForAccount(card), '2027-01');
+    expect(store.defaultInvoiceForAccount(card), ikNext);
   });
 
   test('46. Credit card invoice isolates reconciled balance per invoice, exposes overlap info, and reconciles new purchases', () {
+    final now = DateTime.now();
+    final closeDate = now.subtract(const Duration(days: 2));
+    final dueDate = now.add(const Duration(days: 5));
+    final buy1Date = closeDate.subtract(const Duration(days: 2));
+    final buy2Date = closeDate.add(const Duration(days: 1));
+    final futureDate = now.add(const Duration(days: 10));
+    String fmtIso(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    String fmtYM(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}';
+    final ikClosed = fmtYM(dueDate);
+    final ikNext = addMonthsYM(ikClosed, 1);
+    final todayStr = fmtIso(now);
+
     final store = MoneyStore(autoBoot: false);
     store.saveAccount(
       name: 'Nubank Crédito',
       type: kCardType,
       openingCents: 0,
-      closeDay: 25,
-      dueDay: 5,
+      closeDay: closeDate.day,
+      dueDay: dueDate.day,
       payAccId: 'a1',
     );
     final card = store.db.accounts.firstWhere((a) => a.type == kCardType);
 
-    // Compra na fatura que fechou em 25/11 (ik: 2026-12, ainda em aberto até 05/12)
+    // Compra na fatura fechada (ikClosed, ainda em aberto até dueDate)
     store.addTransaction(
       accId: card.id,
-      date: '2026-11-20',
+      date: fmtIso(buy1Date),
       payee: 'Supermercado Dezembro',
       catSelection: 'Geral',
       memo: '',
@@ -2500,53 +2528,53 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
     );
     final txDez = store.db.txs.firstWhere((t) => t.payee == 'Supermercado Dezembro');
     expect(txDez.rec, isTrue);
-    expect(store.cardInvoiceBalance(card.id, '2026-12', predicted: false), -10000);
+    expect(store.cardInvoiceBalance(card.id, ikClosed, predicted: false), -10000);
 
-    // Compra única no dia 26/11 (ik: 2027-01): já pode iniciar conciliada sem contaminar 2026-12
+    // Compra única no novo ciclo (ikNext): já pode iniciar conciliada sem contaminar ikClosed
     store.addTransaction(
       accId: card.id,
-      date: '2026-11-26',
+      date: fmtIso(buy2Date),
       payee: 'Farmácia Janeiro',
       catSelection: 'Geral',
       memo: '',
       signedAmt: -5000,
     );
     final txJan = store.db.txs.firstWhere((t) => t.payee == 'Farmácia Janeiro');
-    expect(txJan.ik, '2027-01');
+    expect(txJan.ik, ikNext);
     expect(txJan.rec, isTrue);
 
-    // Saldo conciliado por fatura mantém 2026-12 isolado em -10000 e 2027-01 em -5000
-    expect(store.cardInvoiceBalance(card.id, '2026-12', predicted: false), -10000);
-    expect(store.cardInvoiceBalance(card.id, '2027-01', predicted: false), -5000);
-    expect(store.cardInvoiceMonthData(card.id, '2027-01').openingReal, 0);
+    // Saldo conciliado por fatura mantém ikClosed isolado em -10000 e ikNext em -5000
+    expect(store.cardInvoiceBalance(card.id, ikClosed, predicted: false), -10000);
+    expect(store.cardInvoiceBalance(card.id, ikNext, predicted: false), -5000);
+    expect(store.cardInvoiceMonthData(card.id, ikNext).openingReal, 0);
     expect(store.balance(card, predicted: false), -15000);
 
-    store.month = '2027-01';
+    store.month = ikNext;
     store.rebuildIndexes();
     expect(store.balance(card, predicted: true), -5000);
 
-    // Sobreposição detecta fatura fechada (2026-12) e próxima fatura (2027-01)
-    // Adiciona também um lançamento futuro não conciliado em 2027-01 para validar que clearedCents != remainingCents
+    // Sobreposição detecta fatura fechada (ikClosed) e próxima fatura (ikNext)
+    // Adiciona também um lançamento futuro não conciliado em ikNext para validar que clearedCents != remainingCents
     store.addTransaction(
       accId: card.id,
-      date: '2026-12-10',
+      date: fmtIso(futureDate),
       payee: 'Compra Futura Não Conciliada',
       catSelection: 'Geral',
       memo: '',
       signedAmt: -2000,
     );
-    final overlap = store.cardOverlapInvoices(card, today: '2026-11-29');
+    final overlap = store.cardOverlapInvoices(card, today: todayStr);
     expect(overlap, isNotNull);
-    expect(overlap!.closedIk, '2026-12');
+    expect(overlap!.closedIk, ikClosed);
     expect(overlap.closedSummary.remainingCents, 10000);
-    expect(overlap.nextIk, '2027-01');
+    expect(overlap.nextIk, ikNext);
     expect(overlap.nextSummary.clearedCents, 5000);
     expect(overlap.nextSummary.remainingCents, 7000);
 
-    // Compra parcelada no dia 26/11 também inicia conciliada na 1ª parcela
+    // Compra parcelada após fechamento também inicia conciliada na 1ª parcela
     store.addTransaction(
       accId: card.id,
-      date: '2026-11-26',
+      date: fmtIso(buy2Date),
       payee: 'Parcelado Janeiro',
       catSelection: 'Geral',
       memo: '',
@@ -2557,15 +2585,15 @@ Data;Conta;Descrição;Categoria;Nota;Valor;Conciliado
     final parc1 = store.db.txs.firstWhere(
       (t) => t.payee == 'Parcelado Janeiro' && t.pn == 1 && t.pt == 2,
     );
-    expect(parc1.ik, '2027-01');
+    expect(parc1.ik, ikNext);
     expect(parc1.rec, isTrue);
 
-    // Após quitar/conciliar a fatura de 2026-12, não há mais sobreposição e o padrão avança para 2027-01
-    final autoTx = store.db.txs.firstWhere((t) => t.auto == true && t.ik == '2026-12' && t.card == card.id);
+    // Após quitar/conciliar a fatura ikClosed, não há mais sobreposição e o padrão avança para ikNext
+    final autoTx = store.db.txs.firstWhere((t) => t.auto == true && t.ik == ikClosed && t.card == card.id);
     autoTx.rec = true;
     store.rebuildIndexes();
-    expect(store.cardOverlapInvoices(card, today: '2026-11-29'), isNull);
-    expect(store.defaultInvoiceForAccount(card, today: '2026-11-29'), '2027-01');
+    expect(store.cardOverlapInvoices(card, today: todayStr), isNull);
+    expect(store.defaultInvoiceForAccount(card, today: todayStr), ikNext);
   });
 
   testWidgets('47. CategorySelectFormField supports real-time accent-insensitive search and selection', (tester) async {

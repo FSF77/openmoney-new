@@ -1515,7 +1515,6 @@ class DashboardOverviewView extends StatelessWidget {
 
             return Column(
               children: filtered.map((acc) {
-                final card = acc.card!;
                 final targetIk = store.defaultInvoiceForAccount(acc);
                 final summary = store.invoiceSummary(acc.id, targetIk);
                 final remainingCents = summary?.remainingCents ?? 0;

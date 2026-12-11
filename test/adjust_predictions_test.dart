@@ -259,6 +259,8 @@ void main() {
     expect(predAtiva.amt, -15000);
     expect(res.totalDeductedCents, 5000);
     expect(res.items.length, 1);
+  });
+
   test('previsoes de meses anteriores ao mes atual real com saldo em aberto sao zeradas', () {
     final store = MoneyStore(autoBoot: false);
     store.db = Database(

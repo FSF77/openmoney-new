@@ -1108,6 +1108,13 @@ void main() {
     });
 
     test('InvestmentInsightsEngine analisa diversificação, IR, vencimento e alimenta contexto da IA Local', () {
+      final now = DateTime.now();
+      String fmtIso(DateTime d) =>
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      final todayIso = fmtIso(now);
+      final cdbBuyIso = fmtIso(now.subtract(const Duration(days: 169)));
+      final cdbMaturityIso = fmtIso(now.add(const Duration(days: 24)));
+
       final store = MoneyStore(autoBoot: false);
       store.db = Database(
         accounts: [
@@ -1136,7 +1143,7 @@ void main() {
             accountId: 'inv1',
             indexer: InvestFixedIncomeIndexer.cdi,
             ratePct: 110.0,
-            maturityDate: '2026-12-20',
+            maturityDate: cdbMaturityIso,
           ),
         ],
         investOps: [
@@ -1155,7 +1162,7 @@ void main() {
             assetId: 'cdb1',
             accountId: 'inv1',
             type: InvestOpType.buy,
-            date: '2026-06-10', // 169 dias até 2026-11-26 -> faltam 12 dias para 181d (20%)
+            date: cdbBuyIso, // 169 dias até hoje -> faltam 12 dias para 181d (20%)
             quantity: 1,
             unitPriceCents: 100000,
             totalCents: 100000,
@@ -1179,7 +1186,7 @@ void main() {
         summary: summary,
         cashBalanceCents: cashBal,
         baseCurrency: 'BRL',
-        asOfDateIso: '2026-11-26',
+        asOfDateIso: todayIso,
       );
 
       expect(report.diversificationScore, inInclusiveRange(10, 100));

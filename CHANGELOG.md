@@ -19,6 +19,26 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.10] — 10/12/2026 (Build 213)
+
+### Adicionado
+- **Pipeline de CI no GitHub Actions** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): validação automática de `flutter analyze --no-fatal-infos`, `flutter test` e testes do backend Cloudflare (`node --test cloudflare/tests/*.test.js`) a cada push/PR na `main`.
+- **Suíte de Testes do Backend Cloudflare (`cloudflare/tests/`)**: testes unitários e de rota com `MockD1Database` (zero dependências externas) cobrindo `AES-256-GCM` + Gzip, chunks D1, JWT 90 dias, `POST /api/auth/refresh`, guarda Anti-Wipe `HTTP 409`, deltas Sync v2 e paridade financeira (`invKeyForJs`, IR regressivo e dias úteis ANBIMA).
+- **Teste de Regressão de Rebuilds (`test/app_shell_rebuild_test.dart`)**: garante que notificações de status do `SyncEngine` não disparam rebuild da view principal no `OpenMoneyAppShell`.
+
+### Alterado
+- **Modularização do Backend Cloudflare ([ADR 043](docs/adr/043-cloudflare-backend-modularization-and-ci-pipeline.md))**: extração do monólito `functions/api/[[route]].js` (8.868 linhas) para módulos de domínio e rotas em `cloudflare/api/` (fora de `functions/` para preservar o roteamento do Cloudflare Pages).
+- **Modularização dos 5 Maiores Arquivos de UI**: divisão via `part` / `part of` em `transaction_modal.dart`, `cloud_account_modal.dart`, `app_shell.dart`, `account_ledger_view.dart` e `investments_view.dart`.
+- **Otimização de Rebuilds (`AppShell` e `MoneyStore`)**: desacoplamento de `SyncEngine.instance` e `CloudSyncService.instance` do `ListenableBuilder` raiz via `_cloudLoadingGate` (`ValueNotifier<bool>`), adição de `MoneyStore.navNotifier` e incremento de `dataRevision` em `rebuildIndexes()`.
+
+### Corrigido
+- Ajustes de independência temporal e sintaxe em testes pré-existentes (`test/adjust_predictions_test.dart`, `test/investment_engine_test.dart`, `test/widget_test.dart` Testes 3, 16, 45 e 46) e limpeza de 4 warnings estáticos no `flutter analyze`.
+
+### Documentação
+- Criação do [ADR 043](docs/adr/043-cloudflare-backend-modularization-and-ci-pipeline.md) e atualização de `AGENTS.md`, `README.md` e `docs/architecture/compilado-do-sistema.md` alinhando a estratégia oficial de Desktop nativo (macOS/Windows) + Web PWA (`openmoney.app.br`) para mobile e marcando `coletor/` como legado.
+
+---
+
 ## [2026.12.9] — 09/12/2026 (Build 211)
 
 ### Alterado

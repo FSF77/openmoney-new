@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openmoney/models/openmoney_models.dart';
 import 'package:openmoney/services/ai_assistant_service.dart';
-import 'package:openmoney/services/audit_log_manager.dart';
 import 'package:openmoney/services/cloud_sync_service.dart';
 import 'package:openmoney/services/financial_insights_engine.dart';
 import 'package:openmoney/services/shortcut_url_service.dart';

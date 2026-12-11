@@ -220,6 +220,8 @@ class MoneyStore extends ChangeNotifier {
   bool _allowDestructiveOverwrite = false;
 
   NavModule activeModule = NavModule.account;
+  final ValueNotifier<NavModule> navNotifier =
+      ValueNotifier<NavModule>(NavModule.account);
   String selectedAccountId = 'a1';
   String _lastUsedAccountId = '';
   String get lastUsedAccountId {
@@ -656,6 +658,9 @@ class MoneyStore extends ChangeNotifier {
 
   void navigateTo(NavModule module, {String? accountId}) {
     activeModule = module;
+    if (navNotifier.value != module) {
+      navNotifier.value = module;
+    }
     if (accountId != null) {
       selectedAccountId = accountId;
       if (module == NavModule.account) {
@@ -1276,6 +1281,7 @@ class MoneyStore extends ChangeNotifier {
   }
 
   void rebuildIndexes() {
+    dataRevision++;
     final realByAcc = <String, int>{};
     final predByAcc = <String, int>{};
     final byAcc = <String, List<Transaction>>{};
@@ -1566,6 +1572,7 @@ class MoneyStore extends ChangeNotifier {
     _debounceSaveTimer?.cancel();
     _stopLocalBackupTimer();
     _fileWatcherSub?.cancel();
+    navNotifier.dispose();
     super.dispose();
   }
 }

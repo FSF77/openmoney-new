@@ -15,9 +15,10 @@
 
 | Plataforma | Versão | Pacote / Instalador | Tamanho | Data |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **macOS** | **v2026.12.9** (Build 212) | [⬇️ Baixar OpenMoney-macOS-2026.12.9.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.9.zip) | ~13 MB | 09/12/2026 |
+| 🍏 **macOS** | **v2026.12.10** (Build 213) | [⬇️ Baixar OpenMoney-macOS-2026.12.10.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.10.zip) | ~13 MB | 10/12/2026 |
 | 🪟 **Windows** | **v2026.12.9** (Build 212) | [⬇️ Baixar OpenMoney-Windows-2026.12.9.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.9.zip) | ~14 MB | 09/12/2026 |
-| 🌐 **Web** | **v2026.12.9** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 09/12/2026 |
+| 🌐 **Web** | **v2026.12.10** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 10/12/2026 |
+
 ### ⚡ Instalação Rápida via Terminal / PowerShell
 
 - **macOS** (Terminal):
@@ -45,13 +46,13 @@ O **OpenMoney** combina o poder de controle financeiro e o rigor contábil do cl
 ### ✨ Principais Características
 
 - **💎 Design System Liquid Glass & Flat Clean**: Interface moderna com efeito de vidro fosco translúcido (*glassmorphism*), iluminação ambiente, temas Claro/Escuro, **6 paletas de cor de destaque**, modo **Lista Diária** ou **Datagrid Contínua** e cartões flutuantes para saldos e métricas.
-- **⚡ Multiplataforma Nativo em Código Único (Flutter / Dart)**: Base única compilada nativamente para **macOS (`arm64`/`x64`)**, **Windows (`x64`)**, **Web PWA (`openmoney.app.br`)** e **Mobile (iOS/iPadOS e Android)**, iniciando instantaneamente com mínimo uso de memória.
+- **⚡ Multiplataforma Nativo em Código Único (Flutter / Dart)**: Base única compilada nativamente para **macOS (`arm64`/`x64`)**, **Windows (`x64`)** e **Web PWA (`openmoney.app.br`)** (com interface responsiva para iOS/iPadOS e Android via navegador/PWA; sem apps mobile nativos no momento), iniciando instantaneamente com mínimo uso de memória.
 - **🔄 Modo Híbrido & Sync v2 em Tempo Real**: Alterne com 1 clique entre o **Modo Local** (arquivo `openmoney.json` no disco ou iCloud Drive) e o **Modo Online** (OpenMoney Cloud via Cloudflare Pages Functions, D1 e Durable Objects/WebSockets com sincronização granular por registro, criptografia `AES-256-GCM`, resolução automática e suporte a múltiplas contas salvas).
 - **🛡️ Soberania dos Dados & Backups Locais**: Mesmo no Modo Online, o app gera backups de segurança automáticos em `.zip` diretamente no disco rígido (até 4 snapshots diários com retenção mínima de 7+ dias), além de manter backups diários automáticos na nuvem e travas invioláveis de *Anti-Wipe* em 3 camadas.
 - **☁️ Sincronização Livre via Nuvem**: Escolha armazenar sua base local no **iCloud Drive**, **Dropbox**, **Google Drive**, **OneDrive** ou sincronizar em tempo real pelo OpenMoney Cloud.
 - **🔔 Central de Contas a Pagar & Receber**: Monitoramento ativo de lançamentos pendentes de conciliação com lembretes automáticos por janela temporal de vencimento (padrão 3 dias), badges no Dock/ícone e notificações nativas do sistema.
 - **📄 Impressão e Exportação em PDF A4 de Alta Fidelidade**: Emissão de Faturas de Cartão de Crédito e Extratos Mensais de Contas com layout otimizado, sem truncamento de textos, ícone de conciliação antes da data, notas em segunda linha, saldo acumulado por quebra de dia e valores em linha única.
-- **📲 OpenMoney Coletor Mobile (PWA & Scanner OCR)**: Web App progressivo offline para iPhone/Android com reconhecimento ótico de recibos por câmera (OCR local em WebAssembly), autocompletar inteligente de favorecidos e exportação de lote temporário para importação no macOS sem risco de sobrescrita de base.
+- **📲 OpenMoney Coletor Mobile *(Legado / Uso Residual)***: Web App progressivo offline para captura rápida de recibos por câmera (OCR local em WebAssembly) e exportação em lote (`openmoney_inbox.json`), mantido no repositório para retrocompatibilidade — o fluxo principal em dispositivos móveis hoje é feito diretamente pelo **Web PWA (`openmoney.app.br`)**.
 - **🧾 Importação Inteligente de Comprovantes via OCR & IA Multimodal (macOS & Windows)**: Varredura de pastas de recibos, faturas e cupons fiscais (PDF e imagens). Utiliza OCR nativo (Apple Vision no macOS / Windows.Media.Ocr no Windows) e Inteligência Artificial multimodal (Google Gemini Flash com modelo BYOK) com tela de conferência em Split View e arquivamento automático para subpasta `processados/`.
 - **📊 Controle Financeiro Rigoroso**: Saldo Real vs. Previsto, conciliação de lançamentos, gestão de faturas de cartão de crédito com pagamento parcial/adiantamento, lançamentos recorrentes, parcelamentos inteligentes, limites de gastos e relatórios analíticos detalhados.
 - **📈 Carteira de Investimentos Completa (Ações, FIIs, Renda Fixa, Tesouro Direto e Cripto)**: Controle multi-corretora com Preço Médio de compra e venda, lucro realizado, proventos (`Investimentos (-) › Rendimentos`), tabela regressiva automática de IR no resgate (`Investimentos (-) › IR`), cotações online (B3/Exterior, BCB CDI/Selic/IPCA e Cripto via Binance/Coinbase/Mercado Bitcoin/CoinGecko/AwesomeAPI), importação de planilhas B3 (`.xlsx`/`.csv`), saldo atualizado (`Caixa Livre + Carteira`) no Dashboard/menu lateral e exportação PDF A4 e CSV completo.
@@ -841,7 +842,7 @@ OpenMoneyFlutter/
 │       └── widgets/                 # Componentes visuais reutilizáveis
 ├── functions/api/[[route]].js       # Backend Cloudflare Pages Functions (API REST, Auth, MCP/OAuth, D1, Anti-Wipe Guard)
 ├── cloudflare/sync-worker/          # Cloudflare Worker & Durable Object (UserSyncRoom WebSocket realtime)
-├── coletor/                         # OpenMoney Coletor Mobile PWA (entrada rápida offline + scanner OCR)
+├── coletor/                         # OpenMoney Coletor Mobile PWA (legado / uso residual — entrada rápida offline + OCR)
 ├── docs/                            # Documentação oficial (ADRs 001-042, Arquitetura, Dicionário de Dados e Manuais)
 ├── scripts/                         # Scripts automatizados de build e publicação (macOS, Windows e Web)
 └── test/                            # Suíte de testes automatizados de regras contábeis e sincronização
@@ -851,7 +852,7 @@ OpenMoneyFlutter/
 
 ## 🛠️ Tecnologias Utilizadas
 
-- **Framework & Linguagem**: Flutter 3.x / Dart 3.x (Compilação nativa `arm64`/`x64` para macOS e Windows, Web PWA e Mobile iOS/Android).
+- **Framework & Linguagem**: Flutter 3.x / Dart 3.x (Compilação nativa `arm64`/`x64` para macOS e Windows, e Web PWA responsivo para desktop e mobile).
 - **Design System**: Liquid Glass & Flat Clean adaptativo com 6 paletas de destaque, modo claro/escuro e suporte a Lista Diária e Datagrid Contínua.
 - **Cloud & Sincronização em Tempo Real (Sync v2)**: Cloudflare Pages Functions, Cloudflare D1 (SQLite distribuído), Cloudflare Durable Objects (WebSockets em tempo real), criptografia `AES-256-GCM` por usuário (`HKDF-SHA256`) e compressão binária Gzip.
 - **Armazenamento Local e Performance**: JSON Schema `v: 7` atômico com indexação em memória $O(1)$, salvamento assíncrono com *debounce* de 350ms e cache isolado `cloud_cache/`.
@@ -936,6 +937,7 @@ OpenMoneyFlutter/
 - [ADR 040: Ícones Vetoriais, Cores Semânticas e Herança Visual nas Categorias](docs/adr/040-category-icons-and-visual-taxonomy.md)
 - [ADR 041: Catálogo de Favorecidos, Seletor Pesquisável e Limpeza de Parcelas](docs/adr/041-payees-catalog-and-searchable-selector.md)
 - [ADR 042: Indentação de Categorias em Lote, Ações Rápidas no Extrato, Auto-Preenchimento de Transferência e Seletor de Logos](docs/adr/042-batch-edit-categories-quick-actions-transfer-autofill-and-logo-picker.md)
+- [ADR 043: Modularização do Backend Cloudflare, Pipeline de CI e Otimização de Rebuilds](docs/adr/043-cloudflare-backend-modularization-and-ci-pipeline.md)
 
 ---
 
