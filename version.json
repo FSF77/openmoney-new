@@ -7,7 +7,7 @@
                 "releaseDate":  "12/12/2026"
             },
     "build":  215,
-    "notes":  "OpenMoney Flutter v2026.12.12 (Build 215) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
+    "notes":  "Sugestões de Tags (Lançamentos): as tags sugeridas nas telas de inclusão, edição, cópia, conciliação OFX e edição em lote de lançamentos agora são ordenadas por uso recente (data mais recente até hoje e horário de criação), mantendo o catálogo geral de Tags em ordem alfabética.",
     "releaseDate":  "12/12/2026",
     "windows":  {
                     "build":  215,

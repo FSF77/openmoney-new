@@ -19,6 +19,13 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.12] — 12/12/2026 (Build 215)
+
+### Alterado
+- **Sugestões de Tags (Lançamentos):** as tags sugeridas nas telas de inclusão, edição, cópia, conciliação OFX e edição em lote de lançamentos agora são ordenadas por **uso recente** (data mais recente até hoje e horário de criação), mantendo o catálogo geral de Tags em ordem alfabética.
+
+---
+
 ## [2026.12.10] — 10/12/2026 (Build 213)
 
 ### Adicionado
@@ -43,7 +50,6 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 ## [2026.12.9] — 09/12/2026 (Build 211)
 
 ### Alterado
-- **Sugestões de Tags (Lançamentos):** as tags sugeridas nas telas de inclusão, edição, cópia, conciliação OFX e edição em lote de lançamentos agora são ordenadas por **uso recente** (data mais recente até hoje e horário de criação), mantendo o catálogo geral de Tags em ordem alfabética.
 - **Sessão Cloud (90 dias + Renovação Silenciosa):** validade do token JWT ampliada de 30 para **90 dias**, com renovação automática em segundo plano (*sliding refresh* via `POST /api/auth/refresh`) ao abrir ou retomar o app quando restarem menos de 60 dias para expiração.
 
 ### Corrigido
