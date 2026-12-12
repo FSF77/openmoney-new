@@ -1495,7 +1495,7 @@ class _OfxReconciliationDialogState extends State<_OfxReconciliationDialog> {
           TagInputField(
             tags: draft.tags,
             onChanged: (list) => refresh(() => draft.tags = list),
-            availableTags: widget.store.allTags,
+            availableTags: widget.store.recentTags,
             colors: colors,
           ),
           if (_isCreditCardAccount && draft.canProjectInstallments) ...[

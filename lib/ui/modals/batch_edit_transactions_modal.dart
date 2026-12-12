@@ -484,7 +484,7 @@ class _BatchEditTransactionsModalState
                           TagInputField(
                             tags: _tags,
                             onChanged: (list) => setState(() => _tags = list),
-                            availableTags: store.allTags,
+                            availableTags: store.recentTags,
                             colors: c,
                             label: '',
                           ),

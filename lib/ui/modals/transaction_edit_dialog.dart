@@ -918,7 +918,7 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
                     TagInputField(
                       tags: _tags,
                       onChanged: (list) => setState(() => _tags = list),
-                      availableTags: widget.store.allTags,
+                      availableTags: widget.store.recentTags,
                       colors: OpenMoneyColors(
                           Theme.of(context).brightness == Brightness.dark),
                     ),

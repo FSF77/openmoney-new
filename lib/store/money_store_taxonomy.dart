@@ -601,6 +601,102 @@ extension MoneyStoreTaxonomy on MoneyStore {
     return list;
   }
 
+  /// Retorna todas as tags ordenadas por uso mais recente (até a data de hoje),
+  /// desempatando por `createdAt` descrescente, frequência de uso e ordem alfabética.
+  List<String> get recentTags {
+    final names = <String, String>{};
+    for (final t in db.tags) {
+      final clean = t.trim();
+      if (clean.isEmpty) continue;
+      names.putIfAbsent(clean.toLowerCase(), () => clean);
+    }
+
+    final today = todayISO();
+    final stats = <String, ({
+      String lastDate,
+      double lastCreatedAt,
+      int usageCount,
+      bool hasFutureUse,
+    })>{};
+
+    for (final tx in db.txs) {
+      if (tx.auto == true) continue;
+      final tags = tx.tags;
+      if (tags == null || tags.isEmpty) continue;
+      final isUpToToday = tx.date.compareTo(today) <= 0;
+      final createdAt = tx.createdAt ?? 0.0;
+
+      for (final raw in tags) {
+        final clean = raw.trim();
+        if (clean.isEmpty) continue;
+        final key = clean.toLowerCase();
+        names.putIfAbsent(key, () => clean);
+
+        final prev = stats[key];
+        if (prev == null) {
+          stats[key] = (
+            lastDate: isUpToToday ? tx.date : '',
+            lastCreatedAt: createdAt,
+            usageCount: 1,
+            hasFutureUse: !isUpToToday,
+          );
+        } else {
+          var nextDate = prev.lastDate;
+          var nextCreated = prev.lastCreatedAt;
+          if (isUpToToday) {
+            final cmp = tx.date.compareTo(prev.lastDate);
+            if (prev.lastDate.isEmpty || cmp > 0) {
+              nextDate = tx.date;
+              nextCreated = createdAt;
+            } else if (cmp == 0 && createdAt > prev.lastCreatedAt) {
+              nextCreated = createdAt;
+            }
+          } else if (prev.lastDate.isEmpty && createdAt > prev.lastCreatedAt) {
+            nextCreated = createdAt;
+          }
+          stats[key] = (
+            lastDate: nextDate,
+            lastCreatedAt: nextCreated,
+            usageCount: prev.usageCount + 1,
+            hasFutureUse: prev.hasFutureUse || !isUpToToday,
+          );
+        }
+      }
+    }
+
+    final keys = names.keys.toList();
+    keys.sort((a, b) {
+      final sa = stats[a];
+      final sb = stats[b];
+      final aHasRecent = sa != null && sa.lastDate.isNotEmpty;
+      final bHasRecent = sb != null && sb.lastDate.isNotEmpty;
+      if (aHasRecent != bHasRecent) return aHasRecent ? -1 : 1;
+
+      if (aHasRecent && bHasRecent) {
+        final dateCmp = sb.lastDate.compareTo(sa.lastDate);
+        if (dateCmp != 0) return dateCmp;
+        final createdCmp = sb.lastCreatedAt.compareTo(sa.lastCreatedAt);
+        if (createdCmp != 0) return createdCmp;
+        final countCmp = sb.usageCount.compareTo(sa.usageCount);
+        if (countCmp != 0) return countCmp;
+      } else {
+        final aFuture = sa?.hasFutureUse ?? false;
+        final bFuture = sb?.hasFutureUse ?? false;
+        if (aFuture != bFuture) return aFuture ? -1 : 1;
+        if (aFuture && bFuture) {
+          final createdCmp = sb!.lastCreatedAt.compareTo(sa!.lastCreatedAt);
+          if (createdCmp != 0) return createdCmp;
+          final countCmp = sb.usageCount.compareTo(sa.usageCount);
+          if (countCmp != 0) return countCmp;
+        }
+      }
+
+      return names[a]!.toLowerCase().compareTo(names[b]!.toLowerCase());
+    });
+
+    return keys.map((k) => names[k]!).toList();
+  }
+
   int transactionCountForTag(String tag) {
     final key = tag.trim().toLowerCase();
     if (key.isEmpty) return 0;
