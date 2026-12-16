@@ -19,6 +19,16 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.16] — 16/12/2026 (Build 218)
+
+### Adicionado
+- **Biblioteca de Ícones de Categorias Ampliada:** adicionados mais de 80 novos ícones vetoriais `Icons.*_rounded` em `CategoryIconRegistry` (totalizando 160+ opções distribuídas nos 11 grupos, incluindo criptomoedas, câmbio, ótica, lavanderia, escotismo, idiomas, previdência, imóveis, entre outros), além de novas sugestões automáticas em português.
+
+### Corrigido
+- **Exportação CSV de Categorias (`CategoryCSVExporter`):** todas as categorias e subcategorias exportadas passam a incluir os campos `Ícone` e `Cor` resolvidos (padrão automático pelo nome ou herança da categoria principal quando não houver personalização explícita), evitando colunas em branco no arquivo `.csv`.
+
+---
+
 ## [2026.12.15] — 15/12/2026 (Build 216)
 
 ### Corrigido

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openmoney/models/openmoney_models.dart';
 import 'package:openmoney/services/category_icon_registry.dart';
+import 'package:openmoney/services/importers_exporters.dart';
 import 'package:openmoney/store/money_store.dart';
 
 void main() {
@@ -196,6 +197,116 @@ void main() {
       cat = store.categoryByPath('Meus Pets');
       expect(cat?.icon, isNull);
       expect(cat?.color, isNull);
+    });
+  });
+
+  group('CategoryIconRegistry catalog integrity & expansion', () {
+    test('all icon IDs are unique and belong to valid groups', () {
+      final ids = <String>{};
+      for (final item in CategoryIconRegistry.items) {
+        expect(ids.add(item.id), isTrue, reason: 'Duplicate icon id: ${item.id}');
+        expect(item.group, isNot('Todos'));
+        expect(CategoryIconRegistry.groups.contains(item.group), isTrue);
+      }
+      expect(CategoryIconRegistry.items.length, greaterThanOrEqualTo(140));
+    });
+
+    test('searchIcons finds newly added icons in Portuguese without diacritics', () {
+      expect(
+        CategoryIconRegistry.searchIcons('cripto').any((i) => i.id == 'currency_bitcoin'),
+        isTrue,
+      );
+      expect(
+        CategoryIconRegistry.searchIcons('otica').any((i) => i.id == 'visibility'),
+        isTrue,
+      );
+      expect(
+        CategoryIconRegistry.searchIcons('escotismo').any((i) => i.id == 'hiking'),
+        isTrue,
+      );
+      expect(
+        CategoryIconRegistry.searchIcons('lavanderia').any((i) => i.id == 'local_laundry_service'),
+        isTrue,
+      );
+      expect(
+        CategoryIconRegistry.searchIcons('idiomas').any((i) => i.id == 'translate'),
+        isTrue,
+      );
+    });
+  });
+
+  group('CategoryCSVExporter visual resolution', () {
+    test('exports resolved and inherited icons and colors for all rows', () {
+      final categories = <CategoryItem>[
+        CategoryItem(name: 'Alimentação', type: 'Despesa'),
+        CategoryItem(name: 'Almoço', parent: 'Alimentação', type: 'Despesa'),
+        CategoryItem(
+          name: 'Mercado',
+          parent: 'Alimentação',
+          type: 'Despesa',
+          icon: 'shopping_cart',
+        ),
+        CategoryItem(
+          name: 'Família',
+          type: 'Despesa',
+          icon: 'family_restroom',
+          color: 'purple',
+        ),
+        CategoryItem(name: 'Julia', parent: 'Família', type: 'Despesa'),
+        CategoryItem(
+          name: 'Transferência (-)',
+          type: 'Despesa',
+          color: 'slate',
+        ),
+        // Subcategoria órfã (sem pai na lista)
+        CategoryItem(name: 'Automóvel', parent: 'Compra', type: 'Despesa'),
+        CategoryItem(name: 'Renda', type: 'Receita'),
+      ];
+
+      final csv = CategoryCSVExporter.generateCSV(categories).replaceFirst('\uFEFF', '');
+      final lines = csv.split('\r\n').where((l) => l.isNotEmpty).toList();
+      expect(lines.length, categories.length + 1);
+
+      expect(
+        lines,
+        contains('"Despesa";"Alimentação";"";"Alimentação";"restaurant";"orange"'),
+      );
+      expect(
+        lines,
+        contains('"Despesa";"Alimentação";"Almoço";"Alimentação › Almoço";"restaurant";"orange"'),
+      );
+      expect(
+        lines,
+        contains('"Despesa";"Alimentação";"Mercado";"Alimentação › Mercado";"shopping_cart";"orange"'),
+      );
+      expect(
+        lines,
+        contains('"Despesa";"Família";"";"Família";"family_restroom";"purple"'),
+      );
+      expect(
+        lines,
+        contains('"Despesa";"Família";"Julia";"Família › Julia";"family_restroom";"purple"'),
+      );
+      expect(
+        lines,
+        contains('"Despesa";"Transferência (-)";"";"Transferência (-)";"swap_horiz";"slate"'),
+      );
+      expect(
+        lines,
+        contains('"Despesa";"Compra";"Automóvel";"Compra › Automóvel";"shopping_bag";"pink"'),
+      );
+      expect(
+        lines,
+        contains('"Receita";"Renda";"";"Renda";"payments";"emerald"'),
+      );
+
+      // Nenhuma linha de dados pode sair com ícone ou cor vazios
+      for (final line in lines.skip(1)) {
+        final cols = line.split(';');
+        expect(cols.length, 6);
+        expect(cols[4], isNot('""'), reason: 'Empty icon in line: $line');
+        expect(cols[5], isNot('""'), reason: 'Empty color in line: $line');
+      }
     });
   });
 }

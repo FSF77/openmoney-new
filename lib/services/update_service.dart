@@ -7,8 +7,8 @@ import '../ui/theme/liquid_glass.dart';
 import 'platform_io.dart';
 
 class OpenMoneyVersion {
-  static const String fallbackVersion = '2026.12.15';
-  static const int fallbackBuild = 217;
+  static const String fallbackVersion = '2026.12.16';
+  static const int fallbackBuild = 218;
   static const String releasesRepoUrl = 'https://github.com/FSF77/openmoney-new';
   static const String feedUrl =
       'https://raw.githubusercontent.com/FSF77/openmoney-new/main/version.json';

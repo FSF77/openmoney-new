@@ -1,29 +1,29 @@
 {
-    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
-    "version":  "2026.12.15",
-    "web":  {
-                "version":  "2026.12.15",
-                "build":  217,
-                "releaseDate":  "15/12/2026"
-            },
-    "build":  217,
-    "notes":  "OpenMoney Flutter v2026.12.15 (Build 217) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
-    "releaseDate":  "15/12/2026",
-    "windows":  {
-                    "build":  217,
-                    "version":  "2026.12.15",
-                    "sizeMb":  14,
-                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.15.zip",
-                    "sha256":  "b569b1b76cf75793319411f39c4361caacfc046e650f755e944e769b9e493d06",
-                    "releaseDate":  "15/12/2026"
-                },
-    "macos":  {
-                  "version":  "2026.12.15",
-                  "build":  217,
-                  "releaseDate":  "15/12/2026",
-                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.15.zip",
-                  "sha256":  "2ba278e5d8111003f6c1b11ab9c74becadf0dfb41b429c7ec7f12ef7dd24550c",
-                  "sizeMb":  13
-              },
-    "title":  "OpenMoney Flutter v2026.12.15"
+  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
+  "version": "2026.12.16",
+  "web": {
+    "version": "2026.12.16",
+    "build": 218,
+    "releaseDate": "16/12/2026"
+  },
+  "build": 218,
+  "notes": "Biblioteca de Ícones de Categorias Ampliada: adicionados mais de 80 novos ícones vetoriais Icons.rounded em CategoryIconRegistry (totalizando 160+ opções distribuídas nos 11 grupos, incluindo criptomoedas, câmbio, ótica, lavanderia, escotismo, idiomas, previdência, imóveis, entre outros), além de novas sugestões automáticas em português. | Exportação CSV de Categorias (CategoryCSVExporter): todas as categorias e subcategorias exportadas passam a incluir os campos Ícone e Cor resolvidos (padrão automático pelo nome ou herança da categoria principal quando não houver personalização explícita), evitando colunas em branco no arquivo .csv.",
+  "releaseDate": "16/12/2026",
+  "windows": {
+    "build": 217,
+    "version": "2026.12.15",
+    "sizeMb": 14,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.15.zip",
+    "sha256": "b569b1b76cf75793319411f39c4361caacfc046e650f755e944e769b9e493d06",
+    "releaseDate": "15/12/2026"
+  },
+  "macos": {
+    "version": "2026.12.16",
+    "build": 218,
+    "releaseDate": "16/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.16.zip",
+    "sha256": "6a30780eeef9e30b5e0fe113970386029dd602fc686ff955f87b01ae086ab453",
+    "sizeMb": 13
+  },
+  "title": "OpenMoney Flutter v2026.12.16"
 }

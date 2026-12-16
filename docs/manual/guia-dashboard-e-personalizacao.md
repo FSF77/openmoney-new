@@ -192,10 +192,11 @@ Para facilitar o reconhecimento rápido ao lançar ou conferir despesas e receit
 ### 7.2. Como personalizar o Ícone ou a Cor de uma Categoria
 1. Acesse **Categorias** no menu lateral.
 2. Clique no ícone de edição (**lápis**) da categoria ou subcategoria desejada (ou em **+ Nova Categoria**).
-3. Toque no bloco **Ícone e Cor** para abrir a **Biblioteca de Ícones**.
-4. Escolha uma cor na paleta superior (ou mantenha **Auto** para usar o padrão/herança), filtre por grupo ou pesquise em português (ex.: *"mercado"*, *"carro"*, *"streaming"*, *"pet"*).
+3. Toque no bloco **Ícone e Cor** para abrir a **Biblioteca de Ícones** (com mais de 160 ícones vetoriais organizados por tema).
+4. Escolha uma cor na paleta superior (ou mantenha **Auto** para usar o padrão/herança), filtre por grupo ou pesquise em português (ex.: *"mercado"*, *"carro"*, *"streaming"*, *"pet"*, *"cripto"*).
 5. Clique em **Aplicar** e depois em **Salvar**.
    - Para voltar ao comportamento padrão ou herdar novamente da categoria principal, clique no botão de restaurar (**seta circular**) no bloco **Ícone e Cor** ou em **Herdar do Pai** / **Automático** dentro do seletor.
+   - Ao exportar suas categorias para `.csv`, todas as linhas já saem com os respectivos códigos de **Ícone** e **Cor** preenchidos (incluindo os resolvidos automaticamente ou herdados).
 
 ### 7.3. Onde os ícones aparecem
 - **Telas de Inclusão:** Ao escolher uma categoria no **Novo Lançamento**, **Lançamento Rápido**, **Conciliação OFX**, **Previsões** ou **Investimentos**, o campo e a lista suspensa exibem a miniatura do ícone (e o logo do banco nas transferências).

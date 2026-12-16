@@ -220,6 +220,62 @@ class CategoryIconRegistry {
       icon: Icons.bakery_dining_rounded,
       keywords: ['doce', 'pao', 'croissant', 'padaria'],
     ),
+    CategoryIconItem(
+      id: 'lunch_dining',
+      label: 'Almoço',
+      group: 'Alimentação',
+      icon: Icons.lunch_dining_rounded,
+      keywords: ['almoco', 'refeicao', 'prato', 'vr', 'vale refeicao'],
+    ),
+    CategoryIconItem(
+      id: 'dinner_dining',
+      label: 'Jantar',
+      group: 'Alimentação',
+      icon: Icons.dinner_dining_rounded,
+      keywords: ['jantar', 'massas', 'bistro', 'gastronomia'],
+    ),
+    CategoryIconItem(
+      id: 'ramen_dining',
+      label: 'Comida Oriental',
+      group: 'Alimentação',
+      icon: Icons.ramen_dining_rounded,
+      keywords: ['oriental', 'japones', 'sushi', 'lamen', 'massa'],
+    ),
+    CategoryIconItem(
+      id: 'icecream',
+      label: 'Sorvete & Doces',
+      group: 'Alimentação',
+      icon: Icons.icecream_rounded,
+      keywords: ['sorvete', 'acai', 'sobremesa', 'gelato'],
+    ),
+    CategoryIconItem(
+      id: 'liquor',
+      label: 'Bebidas & Vinhos',
+      group: 'Alimentação',
+      icon: Icons.liquor_rounded,
+      keywords: ['vinho', 'bebida', 'adega', 'destilado'],
+    ),
+    CategoryIconItem(
+      id: 'local_grocery_store',
+      label: 'Feira & Hortifruti',
+      group: 'Alimentação',
+      icon: Icons.local_grocery_store_rounded,
+      keywords: ['feira', 'hortifruti', 'sacolao', 'frutas', 'verduras'],
+    ),
+    CategoryIconItem(
+      id: 'set_meal',
+      label: 'Marmita & Refeições',
+      group: 'Alimentação',
+      icon: Icons.set_meal_rounded,
+      keywords: ['marmita', 'quentinha', 'executivo', 'self service'],
+    ),
+    CategoryIconItem(
+      id: 'coffee',
+      label: 'Cafeteria',
+      group: 'Alimentação',
+      icon: Icons.coffee_rounded,
+      keywords: ['cafe', 'espresso', 'cappuccino', 'starbucks'],
+    ),
 
     // Casa
     CategoryIconItem(
@@ -291,6 +347,76 @@ class CategoryIconRegistry {
       group: 'Casa',
       icon: Icons.handyman_rounded,
       keywords: ['reforma', 'conserto', 'ferramenta', 'reparo'],
+    ),
+    CategoryIconItem(
+      id: 'real_estate_agent',
+      label: 'Imóvel & Aluguel',
+      group: 'Casa',
+      icon: Icons.real_estate_agent_rounded,
+      keywords: ['aquisicao', 'imovel', 'aluguel', 'corretor', 'financiamento'],
+    ),
+    CategoryIconItem(
+      id: 'key',
+      label: 'Chaves & Contrato',
+      group: 'Casa',
+      icon: Icons.key_rounded,
+      keywords: ['chave', 'financiamento', 'aluguel', 'chaveiro'],
+    ),
+    CategoryIconItem(
+      id: 'weekend',
+      label: 'Sala & Decoração',
+      group: 'Casa',
+      icon: Icons.weekend_rounded,
+      keywords: ['decoracao', 'sala', 'sofa', 'estofado'],
+    ),
+    CategoryIconItem(
+      id: 'yard',
+      label: 'Jardim & Quintal',
+      group: 'Casa',
+      icon: Icons.yard_rounded,
+      keywords: ['jardim', 'planta', 'paisagismo', 'quintal'],
+    ),
+    CategoryIconItem(
+      id: 'local_laundry_service',
+      label: 'Lavanderia',
+      group: 'Casa',
+      icon: Icons.local_laundry_service_rounded,
+      keywords: ['lavanderia', 'maquina lavar', 'roupa'],
+    ),
+    CategoryIconItem(
+      id: 'plumbing',
+      label: 'Hidráulica',
+      group: 'Casa',
+      icon: Icons.plumbing_rounded,
+      keywords: ['encanador', 'hidraulica', 'cano', 'torneira'],
+    ),
+    CategoryIconItem(
+      id: 'electrical_services',
+      label: 'Elétrica',
+      group: 'Casa',
+      icon: Icons.electrical_services_rounded,
+      keywords: ['eletricista', 'tomada', 'fiacao', 'instalacao'],
+    ),
+    CategoryIconItem(
+      id: 'security',
+      label: 'Segurança & Alarme',
+      group: 'Casa',
+      icon: Icons.security_rounded,
+      keywords: ['alarme', 'monitoramento', 'portaria', 'camera'],
+    ),
+    CategoryIconItem(
+      id: 'light',
+      label: 'Iluminação',
+      group: 'Casa',
+      icon: Icons.light_rounded,
+      keywords: ['lampada', 'luminaria', 'iluminacao'],
+    ),
+    CategoryIconItem(
+      id: 'bed',
+      label: 'Quarto & Cama',
+      group: 'Casa',
+      icon: Icons.bed_rounded,
+      keywords: ['colchao', 'enxoval', 'quarto', 'roupa de cama'],
     ),
 
     // Transporte
@@ -364,6 +490,62 @@ class CategoryIconRegistry {
       icon: Icons.hotel_rounded,
       keywords: ['hotel', 'pousada', 'airbnb', 'viagem'],
     ),
+    CategoryIconItem(
+      id: 'pedal_bike',
+      label: 'Bicicleta',
+      group: 'Transporte',
+      icon: Icons.pedal_bike_rounded,
+      keywords: ['bike', 'bicicleta', 'ciclismo', 'patinete'],
+    ),
+    CategoryIconItem(
+      id: 'train',
+      label: 'Trem',
+      group: 'Transporte',
+      icon: Icons.train_rounded,
+      keywords: ['trem', 'ferrovia', 'cptm', 'passagem'],
+    ),
+    CategoryIconItem(
+      id: 'subway',
+      label: 'Metrô',
+      group: 'Transporte',
+      icon: Icons.subway_rounded,
+      keywords: ['metro', 'estacao', 'bilhete'],
+    ),
+    CategoryIconItem(
+      id: 'directions_boat',
+      label: 'Barco & Balsa',
+      group: 'Transporte',
+      icon: Icons.directions_boat_rounded,
+      keywords: ['barco', 'balsa', 'ferry', 'travessia', 'cruzeiro'],
+    ),
+    CategoryIconItem(
+      id: 'luggage',
+      label: 'Bagagem & Malas',
+      group: 'Transporte',
+      icon: Icons.luggage_rounded,
+      keywords: ['mala', 'bagagem', 'turismo', 'viagem'],
+    ),
+    CategoryIconItem(
+      id: 'electric_car',
+      label: 'Carro Elétrico',
+      group: 'Transporte',
+      icon: Icons.electric_car_rounded,
+      keywords: ['eletrico', 'recarga', 'hibrido', 'ev'],
+    ),
+    CategoryIconItem(
+      id: 'local_car_wash',
+      label: 'Lava-Rápido',
+      group: 'Transporte',
+      icon: Icons.local_car_wash_rounded,
+      keywords: ['lava rapido', 'lavagem', 'estetica automotiva'],
+    ),
+    CategoryIconItem(
+      id: 'commute',
+      label: 'Mobilidade',
+      group: 'Transporte',
+      icon: Icons.commute_rounded,
+      keywords: ['mobilidade', 'deslocamento', 'trajeto'],
+    ),
 
     // Saúde
     CategoryIconItem(
@@ -407,6 +589,62 @@ class CategoryIconRegistry {
       group: 'Saúde',
       icon: Icons.fitness_center_rounded,
       keywords: ['treino', 'musculacao', 'crossfit', 'personal', 'esporte'],
+    ),
+    CategoryIconItem(
+      id: 'visibility',
+      label: 'Ótica & Visão',
+      group: 'Saúde',
+      icon: Icons.visibility_rounded,
+      keywords: ['otica', 'oculos', 'lente', 'oftalmologista'],
+    ),
+    CategoryIconItem(
+      id: 'local_hospital',
+      label: 'Hospital & Emergência',
+      group: 'Saúde',
+      icon: Icons.local_hospital_rounded,
+      keywords: ['hospital', 'pronto socorro', 'internacao', 'emergencia'],
+    ),
+    CategoryIconItem(
+      id: 'local_pharmacy',
+      label: 'Farmácia',
+      group: 'Saúde',
+      icon: Icons.local_pharmacy_rounded,
+      keywords: ['farmacia', 'drogaria', 'manipulacao'],
+    ),
+    CategoryIconItem(
+      id: 'vaccines',
+      label: 'Vacinas & Exames',
+      group: 'Saúde',
+      icon: Icons.vaccines_rounded,
+      keywords: ['vacina', 'injecao', 'imunizacao'],
+    ),
+    CategoryIconItem(
+      id: 'monitor_heart',
+      label: 'Cardiologia & Check-up',
+      group: 'Saúde',
+      icon: Icons.monitor_heart_rounded,
+      keywords: ['checkup', 'cardiologia', 'coracao', 'exame'],
+    ),
+    CategoryIconItem(
+      id: 'self_improvement',
+      label: 'Yoga & Meditação',
+      group: 'Saúde',
+      icon: Icons.self_improvement_rounded,
+      keywords: ['yoga', 'pilates', 'meditacao', 'bem estar'],
+    ),
+    CategoryIconItem(
+      id: 'healing',
+      label: 'Fisioterapia & Curativos',
+      group: 'Saúde',
+      icon: Icons.healing_rounded,
+      keywords: ['fisioterapia', 'curativo', 'ortopedia', 'odonto'],
+    ),
+    CategoryIconItem(
+      id: 'biotech',
+      label: 'Laboratório & Exames',
+      group: 'Saúde',
+      icon: Icons.biotech_rounded,
+      keywords: ['laboratorio', 'exame sangue', 'analise clinica'],
     ),
 
     // Compras
@@ -452,6 +690,62 @@ class CategoryIconRegistry {
       icon: Icons.redeem_rounded,
       keywords: ['aniversario', 'mimo', 'cashback', 'premio'],
     ),
+    CategoryIconItem(
+      id: 'watch',
+      label: 'Relógios & Acessórios',
+      group: 'Compras',
+      icon: Icons.watch_rounded,
+      keywords: ['relogio', 'smartwatch', 'acessorio', 'pulseira'],
+    ),
+    CategoryIconItem(
+      id: 'diamond',
+      label: 'Joias & Luxo',
+      group: 'Compras',
+      icon: Icons.diamond_rounded,
+      keywords: ['joia', 'alianca', 'ouro', 'luxo'],
+    ),
+    CategoryIconItem(
+      id: 'headphones',
+      label: 'Áudio & Fones',
+      group: 'Compras',
+      icon: Icons.headphones_rounded,
+      keywords: ['fone', 'headphone', 'airpods', 'caixa som'],
+    ),
+    CategoryIconItem(
+      id: 'photo_camera',
+      label: 'Fotografia',
+      group: 'Compras',
+      icon: Icons.photo_camera_rounded,
+      keywords: ['camera', 'foto', 'lente', 'impressao'],
+    ),
+    CategoryIconItem(
+      id: 'local_mall',
+      label: 'Shopping',
+      group: 'Compras',
+      icon: Icons.local_mall_rounded,
+      keywords: ['shopping', 'sacola', 'varejo', 'departamento'],
+    ),
+    CategoryIconItem(
+      id: 'local_shipping',
+      label: 'Frete & Encomendas',
+      group: 'Compras',
+      icon: Icons.local_shipping_rounded,
+      keywords: ['frete', 'correios', 'encomenda', 'entrega'],
+    ),
+    CategoryIconItem(
+      id: 'toys',
+      label: 'Brinquedos',
+      group: 'Compras',
+      icon: Icons.toys_rounded,
+      keywords: ['brinquedo', 'crianca', 'presente', 'lego'],
+    ),
+    CategoryIconItem(
+      id: 'dry_cleaning',
+      label: 'Tinturaria & Roupas',
+      group: 'Compras',
+      icon: Icons.dry_cleaning_rounded,
+      keywords: ['costura', 'alfaiate', 'tinturaria', 'camisa'],
+    ),
 
     // Lazer
     CategoryIconItem(
@@ -495,6 +789,69 @@ class CategoryIconRegistry {
       group: 'Lazer',
       icon: Icons.sports_soccer_rounded,
       keywords: ['futebol', 'tenis', 'corrida', 'clube'],
+    ),
+    CategoryIconItem(
+      id: 'hiking',
+      label: 'Trilhas & Escotismo',
+      group: 'Lazer',
+      icon: Icons.hiking_rounded,
+      keywords: ['escotismo', 'trilha', 'camping', 'acampamento', 'montanha'],
+    ),
+    CategoryIconItem(
+      id: 'park',
+      label: 'Parques & Natureza',
+      group: 'Lazer',
+      icon: Icons.park_rounded,
+      keywords: ['parque', 'natureza', 'bosque', 'piquenique'],
+    ),
+    CategoryIconItem(
+      id: 'theater_comedy',
+      label: 'Teatro & Stand-up',
+      group: 'Lazer',
+      icon: Icons.theater_comedy_rounded,
+      keywords: ['teatro', 'comedia', 'standup', 'peca'],
+    ),
+    CategoryIconItem(
+      id: 'stadium',
+      label: 'Estádio & Shows',
+      group: 'Lazer',
+      icon: Icons.stadium_rounded,
+      keywords: ['estadio', 'arena', 'show', 'jogo', 'ingresso'],
+    ),
+    CategoryIconItem(
+      id: 'palette',
+      label: 'Arte & Hobbies',
+      group: 'Lazer',
+      icon: Icons.palette_rounded,
+      keywords: ['arte', 'pintura', 'desenho', 'artesanato', 'hobby'],
+    ),
+    CategoryIconItem(
+      id: 'pool',
+      label: 'Natação & Piscina',
+      group: 'Lazer',
+      icon: Icons.pool_rounded,
+      keywords: ['natacao', 'piscina', 'clube', 'praia'],
+    ),
+    CategoryIconItem(
+      id: 'directions_run',
+      label: 'Corrida',
+      group: 'Lazer',
+      icon: Icons.directions_run_rounded,
+      keywords: ['corrida', 'maratona', 'caminhada', 'atletismo'],
+    ),
+    CategoryIconItem(
+      id: 'sailing',
+      label: 'Náutica',
+      group: 'Lazer',
+      icon: Icons.sailing_rounded,
+      keywords: ['vela', 'lancha', 'marina', 'lago'],
+    ),
+    CategoryIconItem(
+      id: 'nightlife',
+      label: 'Vida Noturna',
+      group: 'Lazer',
+      icon: Icons.nightlife_rounded,
+      keywords: ['balada', 'clube', 'drinks', 'noite'],
     ),
 
     // Tecnologia & Assinaturas
@@ -540,6 +897,62 @@ class CategoryIconRegistry {
       icon: Icons.laptop_mac_rounded,
       keywords: ['apple', 'mac', 'microsoft', 'pc'],
     ),
+    CategoryIconItem(
+      id: 'smartphone',
+      label: 'Smartphone',
+      group: 'Tecnologia',
+      icon: Icons.smartphone_rounded,
+      keywords: ['iphone', 'android', 'celular', 'app'],
+    ),
+    CategoryIconItem(
+      id: 'router',
+      label: 'Roteador & Rede',
+      group: 'Tecnologia',
+      icon: Icons.router_rounded,
+      keywords: ['rede', 'modem', 'roteador', 'switch'],
+    ),
+    CategoryIconItem(
+      id: 'memory',
+      label: 'Hardware & Peças',
+      group: 'Tecnologia',
+      icon: Icons.memory_rounded,
+      keywords: ['ssd', 'memoria', 'placa', 'cpu', 'upgrade'],
+    ),
+    CategoryIconItem(
+      id: 'code',
+      label: 'Desenvolvimento & Dev',
+      group: 'Tecnologia',
+      icon: Icons.code_rounded,
+      keywords: ['programacao', 'github', 'api', 'dev', 'software'],
+    ),
+    CategoryIconItem(
+      id: 'print',
+      label: 'Impressão & Papelaria',
+      group: 'Tecnologia',
+      icon: Icons.print_rounded,
+      keywords: ['impressora', 'toner', 'cartucho', 'grafica'],
+    ),
+    CategoryIconItem(
+      id: 'vpn_key',
+      label: 'Segurança Digital & VPN',
+      group: 'Tecnologia',
+      icon: Icons.vpn_key_rounded,
+      keywords: ['vpn', '1password', 'antivirus', 'certificado'],
+    ),
+    CategoryIconItem(
+      id: 'podcasts',
+      label: 'Podcasts & Mídia',
+      group: 'Tecnologia',
+      icon: Icons.podcasts_rounded,
+      keywords: ['podcast', 'radio', 'audio', 'streaming'],
+    ),
+    CategoryIconItem(
+      id: 'videogame_asset',
+      label: 'Console & Acessórios',
+      group: 'Tecnologia',
+      icon: Icons.videogame_asset_rounded,
+      keywords: ['controle', 'console', 'joystick', 'steam'],
+    ),
 
     // Educação
     CategoryIconItem(
@@ -555,6 +968,55 @@ class CategoryIconRegistry {
       group: 'Educação',
       icon: Icons.menu_book_rounded,
       keywords: ['curso', 'livro', 'apostila', 'treinamento', 'ingles'],
+    ),
+    CategoryIconItem(
+      id: 'auto_stories',
+      label: 'Leitura & Estudos',
+      group: 'Educação',
+      icon: Icons.auto_stories_rounded,
+      keywords: ['revista', 'jornal', 'ebook', 'kindle', 'leitura'],
+    ),
+    CategoryIconItem(
+      id: 'edit',
+      label: 'Material Escolar & Papelaria',
+      group: 'Educação',
+      icon: Icons.edit_rounded,
+      keywords: ['papelaria', 'caderno', 'caneta', 'material escolar'],
+    ),
+    CategoryIconItem(
+      id: 'science',
+      label: 'Ciências & Pesquisa',
+      group: 'Educação',
+      icon: Icons.science_rounded,
+      keywords: ['pesquisa', 'laboratorio', 'ciencia', 'pos graduacao'],
+    ),
+    CategoryIconItem(
+      id: 'translate',
+      label: 'Idiomas',
+      group: 'Educação',
+      icon: Icons.translate_rounded,
+      keywords: ['ingles', 'espanhol', 'idiomas', 'traducao'],
+    ),
+    CategoryIconItem(
+      id: 'calculate',
+      label: 'Matemática & Contabilidade',
+      group: 'Educação',
+      icon: Icons.calculate_rounded,
+      keywords: ['matematica', 'contabilidade', 'aula particular', 'reforco'],
+    ),
+    CategoryIconItem(
+      id: 'architecture',
+      label: 'Design & Engenharia',
+      group: 'Educação',
+      icon: Icons.architecture_rounded,
+      keywords: ['arquitetura', 'engenharia', 'design', 'projeto'],
+    ),
+    CategoryIconItem(
+      id: 'backpack',
+      label: 'Mochila & Escola',
+      group: 'Educação',
+      icon: Icons.backpack_rounded,
+      keywords: ['mochila', 'colegio', 'uniforme', 'merenda'],
     ),
 
     // Finanças & Receitas
@@ -642,6 +1104,76 @@ class CategoryIconRegistry {
       icon: Icons.swap_horiz_rounded,
       keywords: ['pix', 'ted', 'doc', 'movimentacao'],
     ),
+    CategoryIconItem(
+      id: 'currency_bitcoin',
+      label: 'Criptomoedas',
+      group: 'Finanças',
+      icon: Icons.currency_bitcoin_rounded,
+      keywords: ['bitcoin', 'cripto', 'crypto', 'ethereum', 'exchange'],
+    ),
+    CategoryIconItem(
+      id: 'currency_exchange',
+      label: 'Câmbio & Moedas',
+      group: 'Finanças',
+      icon: Icons.currency_exchange_rounded,
+      keywords: ['cambio', 'dolar', 'euro', 'troca moeda', 'wise'],
+    ),
+    CategoryIconItem(
+      id: 'trending_down',
+      label: 'Prejuízo & Queda',
+      group: 'Finanças',
+      icon: Icons.trending_down_rounded,
+      keywords: ['prejuizo', 'perda', 'desvalorizacao', 'resgate'],
+    ),
+    CategoryIconItem(
+      id: 'percent',
+      label: 'Juros & Taxas',
+      group: 'Finanças',
+      icon: Icons.percent_rounded,
+      keywords: ['juros', 'iof', 'desconto', 'taxa', 'cashback'],
+    ),
+    CategoryIconItem(
+      id: 'pie_chart',
+      label: 'Carteira & Alocação',
+      group: 'Finanças',
+      icon: Icons.pie_chart_rounded,
+      keywords: ['carteira', 'patrimonio', 'alocacao', 'capitalizacao'],
+    ),
+    CategoryIconItem(
+      id: 'request_quote',
+      label: 'Empréstimos & Orçamento',
+      group: 'Finanças',
+      icon: Icons.request_quote_rounded,
+      keywords: ['emprestimo', 'financiamento', 'consorcio', 'orcamento'],
+    ),
+    CategoryIconItem(
+      id: 'monetization_on',
+      label: 'Lucros & Bônus',
+      group: 'Finanças',
+      icon: Icons.monetization_on_rounded,
+      keywords: ['lucro', 'bonus', 'plr', 'comissao', 'distribuicao'],
+    ),
+    CategoryIconItem(
+      id: 'paid',
+      label: 'Pagamentos & Recebimentos',
+      group: 'Finanças',
+      icon: Icons.paid_rounded,
+      keywords: ['pagamento', 'recebimento', 'liquido', 'reembolso'],
+    ),
+    CategoryIconItem(
+      id: 'assured_workload',
+      label: 'Previdência & Patrimônio',
+      group: 'Finanças',
+      icon: Icons.assured_workload_rounded,
+      keywords: ['previdencia', 'aposentadoria', 'pgbl', 'vgbl', 'inss'],
+    ),
+    CategoryIconItem(
+      id: 'description',
+      label: 'Contratos & IR',
+      group: 'Finanças',
+      icon: Icons.description_rounded,
+      keywords: ['irpf', 'irrf', 'das', 'mei', 'declaracao'],
+    ),
 
     // Família & Pessoal
     CategoryIconItem(
@@ -686,6 +1218,55 @@ class CategoryIconRegistry {
       icon: Icons.volunteer_activism_rounded,
       keywords: ['caridade', 'dizimo', 'oferta', 'ong', 'ajuda'],
     ),
+    CategoryIconItem(
+      id: 'person',
+      label: 'Pessoal',
+      group: 'Família & Pessoal',
+      icon: Icons.person_rounded,
+      keywords: ['pessoal', 'individual', 'mesada'],
+    ),
+    CategoryIconItem(
+      id: 'groups',
+      label: 'Grupo & Amigos',
+      group: 'Família & Pessoal',
+      icon: Icons.groups_rounded,
+      keywords: ['amigos', 'racha', 'rateio', 'outras pessoas'],
+    ),
+    CategoryIconItem(
+      id: 'elderly',
+      label: 'Pais & Idosos',
+      group: 'Família & Pessoal',
+      icon: Icons.elderly_rounded,
+      keywords: ['pais', 'avos', 'idoso', 'cuidador'],
+    ),
+    CategoryIconItem(
+      id: 'cake',
+      label: 'Aniversários',
+      group: 'Família & Pessoal',
+      icon: Icons.cake_rounded,
+      keywords: ['aniversario', 'bolo', 'festa', 'comemoracao'],
+    ),
+    CategoryIconItem(
+      id: 'card_giftcard',
+      label: 'Vale-Presente',
+      group: 'Família & Pessoal',
+      icon: Icons.card_giftcard_rounded,
+      keywords: ['gift card', 'vale presente', 'cartao presente'],
+    ),
+    CategoryIconItem(
+      id: 'church',
+      label: 'Religião & Comunidade',
+      group: 'Família & Pessoal',
+      icon: Icons.church_rounded,
+      keywords: ['igreja', 'dizimo', 'comunidade', 'templo'],
+    ),
+    CategoryIconItem(
+      id: 'face',
+      label: 'Estética & Rosto',
+      group: 'Família & Pessoal',
+      icon: Icons.face_rounded,
+      keywords: ['cosmeticos', 'skincare', 'maquiagem', 'perfume'],
+    ),
 
     // Outros
     CategoryIconItem(
@@ -715,6 +1296,62 @@ class CategoryIconRegistry {
       group: 'Outros',
       icon: Icons.label_outline_rounded,
       keywords: ['diversos', 'geral', 'sem categoria'],
+    ),
+    CategoryIconItem(
+      id: 'tune',
+      label: 'Ajustes & Configurações',
+      group: 'Outros',
+      icon: Icons.tune_rounded,
+      keywords: ['ajuste', 'acerto', 'diferenca', 'saldo'],
+    ),
+    CategoryIconItem(
+      id: 'category',
+      label: 'Categorias Diversas',
+      group: 'Outros',
+      icon: Icons.category_rounded,
+      keywords: ['diversos', 'variados', 'geral'],
+    ),
+    CategoryIconItem(
+      id: 'flag',
+      label: 'Metas & Marcos',
+      group: 'Outros',
+      icon: Icons.flag_rounded,
+      keywords: ['meta', 'objetivo', 'marco', 'plano'],
+    ),
+    CategoryIconItem(
+      id: 'event',
+      label: 'Eventos & Agenda',
+      group: 'Outros',
+      icon: Icons.event_rounded,
+      keywords: ['evento', 'compromisso', 'agenda'],
+    ),
+    CategoryIconItem(
+      id: 'inventory_2',
+      label: 'Estoque & Caixa',
+      group: 'Outros',
+      icon: Icons.inventory_2_rounded,
+      keywords: ['estoque', 'caixa', 'arquivo', 'mudanca'],
+    ),
+    CategoryIconItem(
+      id: 'eco',
+      label: 'Sustentabilidade',
+      group: 'Outros',
+      icon: Icons.eco_rounded,
+      keywords: ['sustentavel', 'reciclagem', 'solar', 'verde'],
+    ),
+    CategoryIconItem(
+      id: 'lightbulb',
+      label: 'Ideias & Projetos',
+      group: 'Outros',
+      icon: Icons.lightbulb_rounded,
+      keywords: ['projeto', 'ideia', 'inovacao'],
+    ),
+    CategoryIconItem(
+      id: 'rocket_launch',
+      label: 'Projetos & Metas',
+      group: 'Outros',
+      icon: Icons.rocket_launch_rounded,
+      keywords: ['lancamento', 'startup', 'meta'],
     ),
   ];
 
@@ -928,6 +1565,27 @@ class CategoryIconRegistry {
     }
     if (norm.contains('seguro')) {
       return (iconId: 'shield', colorKey: 'blue');
+    }
+    if (norm.contains('otica') || norm.contains('oculos')) {
+      return (iconId: 'visibility', colorKey: 'red');
+    }
+    if (norm.contains('escotismo') || norm.contains('camping') || norm.contains('trilha')) {
+      return (iconId: 'hiking', colorKey: 'cyan');
+    }
+    if (norm.contains('lavanderia')) {
+      return (iconId: 'local_laundry_service', colorKey: 'sky');
+    }
+    if (norm.contains('emprestimo')) {
+      return (iconId: 'request_quote', colorKey: 'amber');
+    }
+    if (norm.contains('cripto') || norm.contains('bitcoin')) {
+      return (iconId: 'currency_bitcoin', colorKey: 'teal');
+    }
+    if (norm.contains('troca moeda') || norm.contains('cambio')) {
+      return (iconId: 'currency_exchange', colorKey: 'slate');
+    }
+    if (norm.contains('previdencia')) {
+      return (iconId: 'assured_workload', colorKey: 'teal');
     }
 
     // Receitas / Investimentos

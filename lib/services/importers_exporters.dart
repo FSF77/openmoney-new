@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import '../models/openmoney_models.dart';
+import 'category_icon_registry.dart';
 
 class ImportSummary {
   final String title;
@@ -1292,6 +1293,27 @@ class CSVImporter {
 }
 
 class CategoryCSVExporter {
+  static ({String icon, String color}) _resolveVisual(
+    CategoryItem cat, {
+    CategoryItem? parentCategory,
+  }) {
+    final resolved = CategoryIconRegistry.resolve(
+      category: cat,
+      parentCategory: parentCategory,
+      fallbackType: cat.type,
+    );
+    final explicitIcon = cat.icon?.trim();
+    final explicitColor = cat.color?.trim();
+    return (
+      icon: (explicitIcon != null && explicitIcon.isNotEmpty)
+          ? explicitIcon
+          : (resolved.iconId ?? ''),
+      color: (explicitColor != null && explicitColor.isNotEmpty)
+          ? explicitColor
+          : (resolved.colorKey ?? ''),
+    );
+  }
+
   static String generateCSV(List<CategoryItem> categories) {
     final lines = <String>[
       '"Tipo";"Categoria Principal";"Subcategoria";"Categoria Completa";"Ícone";"Cor"',
@@ -1316,8 +1338,9 @@ class CategoryCSVExporter {
       for (final top in topCats) {
         final topEsc = _escapeCSV(top.name);
         final typeEsc = _escapeCSV(type);
-        final topIconEsc = _escapeCSV(top.icon ?? '');
-        final topColorEsc = _escapeCSV(top.color ?? '');
+        final topVisual = _resolveVisual(top);
+        final topIconEsc = _escapeCSV(topVisual.icon);
+        final topColorEsc = _escapeCSV(topVisual.color);
         lines.add('"$typeEsc";"$topEsc";"";"$topEsc";"$topIconEsc";"$topColorEsc"');
         processedPaths.add(top.path);
 
@@ -1326,8 +1349,9 @@ class CategoryCSVExporter {
         for (final sub in subCats) {
           final subEsc = _escapeCSV(sub.name);
           final fullEsc = _escapeCSV(sub.path);
-          final subIconEsc = _escapeCSV(sub.icon ?? '');
-          final subColorEsc = _escapeCSV(sub.color ?? '');
+          final subVisual = _resolveVisual(sub, parentCategory: top);
+          final subIconEsc = _escapeCSV(subVisual.icon);
+          final subColorEsc = _escapeCSV(subVisual.color);
           lines.add('"$typeEsc";"$topEsc";"$subEsc";"$fullEsc";"$subIconEsc";"$subColorEsc"');
           processedPaths.add(sub.path);
         }
@@ -1335,8 +1359,18 @@ class CategoryCSVExporter {
 
       for (final rem in typeCats.where((c) => !processedPaths.contains(c.path))) {
         final typeEsc = _escapeCSV(rem.type);
-        final iconEsc = _escapeCSV(rem.icon ?? '');
-        final colorEsc = _escapeCSV(rem.color ?? '');
+        CategoryItem? parentCat;
+        if (rem.parent != null && rem.parent!.isNotEmpty) {
+          for (final top in topCats) {
+            if (top.name == rem.parent) {
+              parentCat = top;
+              break;
+            }
+          }
+        }
+        final remVisual = _resolveVisual(rem, parentCategory: parentCat);
+        final iconEsc = _escapeCSV(remVisual.icon);
+        final colorEsc = _escapeCSV(remVisual.color);
         if (rem.parent != null && rem.parent!.isNotEmpty) {
           lines.add(
             '"$typeEsc";"${_escapeCSV(rem.parent!)}";"${_escapeCSV(rem.name)}";"${_escapeCSV(rem.path)}";"$iconEsc";"$colorEsc"',

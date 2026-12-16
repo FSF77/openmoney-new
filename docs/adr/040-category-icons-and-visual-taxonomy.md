@@ -24,7 +24,7 @@ Era necessário introduzir identificação visual imediata (ícones + cores sem�
 ### 2.2. Ícones Vetoriais Curados (`CategoryIconRegistry` + `CategoryIconBadge`)
 - Criado `lib/services/category_icon_registry.dart` seguindo o padrão arquitetural de `BankLogoRegistry`.
 - Adotados ícones vetoriais nativos `Icons.*_rounded` (em vez de emojis, que variam entre sistemas operacionais e comprometem a estética *Liquid Glass* / *Flat Clean*), encapsulados no widget reutilizável `CategoryIconBadge` (squircle com fundo translúcido na cor semântica).
-- Curadoria de ~75+ ícones financeiros e cotidianos agrupados por domínio (`Alimentação`, `Casa`, `Transporte`, `Saúde`, `Compras`, `Lazer`, `Tecnologia`, `Educação`, `Finanças`, `Família & Pessoal`, `Outros`), com busca em português por sinônimos e paleta de 15 cores calibradas para Light e Dark mode.
+- Curadoria de 160+ ícones financeiros e cotidianos agrupados por domínio (`Alimentação`, `Casa`, `Transporte`, `Saúde`, `Compras`, `Lazer`, `Tecnologia`, `Educação`, `Finanças`, `Família & Pessoal`, `Outros`), com busca em português por sinônimos e paleta de 15 cores calibradas para Light e Dark mode.
 
 ### 2.3. Resolução em Cascata e Herança Pai → Subcategoria
 A resolução visual (`CategoryIconRegistry.resolve`) segue a seguinte precedência:
