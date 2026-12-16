@@ -573,6 +573,7 @@ extension MoneyStoreInvestments on MoneyStore {
     int skippedCount,
     int queriedAssetsCount,
     int assetsWithB3DataCount,
+    int fallbackAssetsCount,
     int noQtyOnComDateCount,
     List<String> details,
   })>
@@ -599,6 +600,7 @@ extension MoneyStoreInvestments on MoneyStore {
         skippedCount: 0,
         queriedAssetsCount: 0,
         assetsWithB3DataCount: 0,
+        fallbackAssetsCount: 0,
         noQtyOnComDateCount: 0,
         details: const <String>[],
       );
@@ -614,12 +616,18 @@ extension MoneyStoreInvestments on MoneyStore {
     int scheduled = 0;
     int skipped = 0;
     int assetsWithB3Data = 0;
+    int fallbackAssets = 0;
     int noQtyOnComDate = 0;
     final details = <String>[];
 
     for (final asset in eligibleAssets) {
       final events = eventsByAsset[asset.id] ?? const <FiiDividendEvent>[];
-      if (events.isNotEmpty) assetsWithB3Data++;
+      if (events.isNotEmpty) {
+        assetsWithB3Data++;
+        if (events.first.source != 'B3') {
+          fallbackAssets++;
+        }
+      }
       for (final ev in events) {
         if (ev.paymentDateIso.compareTo(minPayIso) < 0) continue;
 
@@ -671,7 +679,7 @@ extension MoneyStoreInvestments on MoneyStore {
               ? ' · Bruto ${formatCurrency(grossCents, asset.currency)} - IR 15% ${formatCurrency(irCents, asset.currency)}'
               : '';
           final memo =
-              'B3 ${opType.label} ${ev.relatedTo.isNotEmpty ? "(${ev.relatedTo}) " : ""}· Data-Com ${fmtDate(ev.lastDatePriorIso)} · ${formatInvestQty(qty, asset.assetClass)} × ${formatCurrency(rateCents, asset.currency)}$irNote';
+              '${ev.source} ${opType.label} ${ev.relatedTo.isNotEmpty ? "(${ev.relatedTo}) " : ""}· Data-Com ${fmtDate(ev.lastDatePriorIso)} · ${formatInvestQty(qty, asset.assetClass)} × ${formatCurrency(rateCents, asset.currency)}$irNote';
           addInvestOperation(
             InvestOperation(
               assetId: asset.id,
@@ -701,6 +709,7 @@ extension MoneyStoreInvestments on MoneyStore {
       skippedCount: skipped,
       queriedAssetsCount: eligibleAssets.length,
       assetsWithB3DataCount: assetsWithB3Data,
+      fallbackAssetsCount: fallbackAssets,
       noQtyOnComDateCount: noQtyOnComDate,
       details: details,
     );

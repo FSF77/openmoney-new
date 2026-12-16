@@ -24,6 +24,7 @@ class FiiDividendEvent {
   final String label;
   final String relatedTo;
   final String isinCode;
+  final String source;
 
   const FiiDividendEvent({
     required this.ticker,
@@ -33,6 +34,7 @@ class FiiDividendEvent {
     required this.label,
     required this.relatedTo,
     required this.isinCode,
+    this.source = 'B3',
   });
 
   bool get isAmortization => label.toUpperCase().contains('AMORT');
@@ -238,36 +240,46 @@ class InvestmentQuoteService {
     Uri uri, {
     Map<String, String>? headers,
     int? maxBytes,
+    Duration timeout = const Duration(seconds: 12),
   }) async {
     final client = HttpClient();
-    client.connectionTimeout = const Duration(seconds: 10);
+    client.connectionTimeout = timeout;
     try {
-      final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'OpenMoney-App/1.0');
-      req.headers.set('Accept', 'application/json');
-      if (headers != null) {
-        headers.forEach((k, v) => req.headers.set(k, v));
-      }
-      final res = await req.close();
-      if (res.statusCode < 200 || res.statusCode >= 300) {
-        return null;
-      }
-      if (maxBytes != null) {
+      return await () async {
+        final req = await client.getUrl(uri);
+        req.headers.set('User-Agent', 'OpenMoney-App/1.0');
+        req.headers.set('Accept', 'application/json');
+        if (headers != null) {
+          headers.forEach((k, v) => req.headers.set(k, v));
+        }
+        final res = await req.close();
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          return null;
+        }
         final buf = <int>[];
         await for (final chunk in res) {
-          final remaining = maxBytes - buf.length;
-          if (remaining <= 0) break;
-          if (chunk.length <= remaining) {
-            buf.addAll(chunk);
+          if (maxBytes != null) {
+            final remaining = maxBytes - buf.length;
+            if (remaining <= 0) break;
+            if (chunk.length <= remaining) {
+              buf.addAll(chunk);
+            } else {
+              buf.addAll(chunk.sublist(0, remaining));
+              break;
+            }
           } else {
-            buf.addAll(chunk.sublist(0, remaining));
-            break;
+            buf.addAll(chunk);
           }
         }
-        client.close(force: true);
+        final contentType =
+            (res.headers.value('content-type') ?? '').toLowerCase();
+        if (contentType.contains('iso-8859') ||
+            contentType.contains('latin') ||
+            contentType.contains('1252')) {
+          return latin1.decode(buf);
+        }
         return utf8.decode(buf, allowMalformed: true);
-      }
-      return await res.transform(utf8.decoder).join();
+      }().timeout(timeout);
     } catch (_) {
       return null;
     } finally {
@@ -923,7 +935,114 @@ class InvestmentQuoteService {
     }
   }
 
-  /// Busca dividendos, JCP e rendimentos anunciados na B3 para FIIs e Ações.
+  static List<List<String>> _extractFirstTbodyRows(String html) {
+    final tbodyMatch =
+        RegExp(r'<tbody[^>]*>([\s\S]*?)</tbody>', caseSensitive: false)
+            .firstMatch(html);
+    if (tbodyMatch == null) return const [];
+    final tbody = tbodyMatch.group(1) ?? '';
+    final rowRe = RegExp(r'<tr[^>]*>([\s\S]*?)</tr>', caseSensitive: false);
+    final cellRe = RegExp(r'<td[^>]*>([\s\S]*?)</td>', caseSensitive: false);
+    final tagRe = RegExp(r'<[^>]+>');
+    final rows = <List<String>>[];
+    for (final rm in rowRe.allMatches(tbody)) {
+      final rowHtml = rm.group(1) ?? '';
+      final cells = <String>[];
+      for (final cm in cellRe.allMatches(rowHtml)) {
+        final text = (cm.group(1) ?? '')
+            .replaceAll(tagRe, ' ')
+            .replaceAll('&nbsp;', ' ')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+        cells.add(text);
+      }
+      if (cells.isNotEmpty) rows.add(cells);
+    }
+    return rows;
+  }
+
+  /// Faz parse da tabela HTML de proventos de FIIs do Fundamentus (`fii_proventos.php`).
+  /// Colunas: `[0]=Data-Com`, `[1]=Tipo`, `[2]=Data Pagamento`, `[3]=Valor`.
+  static List<FiiDividendEvent> parseFundamentusFiiDividendsHtml(
+    String ticker,
+    String? html,
+  ) {
+    if (html == null || html.isEmpty) return const [];
+    final rows = _extractFirstTbodyRows(html);
+    final out = <FiiDividendEvent>[];
+    for (final cells in rows) {
+      if (cells.length < 4) continue;
+      final comIso = _parseBrDateToIso(cells[0]);
+      final payIso = _parseBrDateToIso(cells[2]);
+      final rawRate =
+          cells[3].replaceAll('.', '').replaceAll(',', '.').trim();
+      final rate = double.tryParse(rawRate);
+      if (comIso == null || payIso == null || rate == null || rate <= 0) {
+        continue;
+      }
+      final label = cells[1].trim().isEmpty
+          ? 'RENDIMENTO'
+          : cells[1].trim().toUpperCase();
+      out.add(FiiDividendEvent(
+        ticker: ticker.trim().toUpperCase(),
+        paymentDateIso: payIso,
+        lastDatePriorIso: comIso,
+        ratePerQuota: rate,
+        label: label,
+        relatedTo: '',
+        isinCode: '',
+        source: 'Fundamentus',
+      ));
+    }
+    out.sort((a, b) => b.paymentDateIso.compareTo(a.paymentDateIso));
+    return out;
+  }
+
+  /// Faz parse da tabela HTML de proventos de Ações do Fundamentus (`proventos.php`).
+  /// Colunas: `[0]=Data-Com`, `[1]=Valor`, `[2]=Tipo`, `[3]=Data Pagamento`, `[4]=Por quantas ações`.
+  static List<FiiDividendEvent> parseFundamentusStockDividendsHtml(
+    String ticker,
+    String? html,
+  ) {
+    if (html == null || html.isEmpty) return const [];
+    final rows = _extractFirstTbodyRows(html);
+    final out = <FiiDividendEvent>[];
+    for (final cells in rows) {
+      if (cells.length < 4) continue;
+      final comIso = _parseBrDateToIso(cells[0]);
+      final rawRate =
+          cells[1].replaceAll('.', '').replaceAll(',', '.').trim();
+      final baseRate = double.tryParse(rawRate);
+      final payIso = _parseBrDateToIso(cells[3]);
+      final perShares =
+          cells.length >= 5 ? (int.tryParse(cells[4].trim()) ?? 1) : 1;
+      if (comIso == null ||
+          payIso == null ||
+          baseRate == null ||
+          baseRate <= 0) {
+        continue;
+      }
+      final rate = perShares > 0 ? baseRate / perShares : baseRate;
+      final label = cells[2].trim().isEmpty
+          ? 'DIVIDENDO'
+          : cells[2].trim().toUpperCase();
+      out.add(FiiDividendEvent(
+        ticker: ticker.trim().toUpperCase(),
+        paymentDateIso: payIso,
+        lastDatePriorIso: comIso,
+        ratePerQuota: rate,
+        label: label,
+        relatedTo: '',
+        isinCode: '',
+        source: 'Fundamentus',
+      ));
+    }
+    out.sort((a, b) => b.paymentDateIso.compareTo(a.paymentDateIso));
+    return out;
+  }
+
+  /// Busca dividendos, JCP e rendimentos anunciados na B3 para FIIs e Ações,
+  /// com fallback automático para o Fundamentus quando a B3 estiver lenta/indisponível.
   static Future<Map<String, List<FiiDividendEvent>>> fetchFiiDividends(
     List<InvestAsset> assets,
   ) async {
@@ -949,7 +1068,7 @@ class InvestmentQuoteService {
         '?tickers=${Uri.encodeQueryComponent(fiiTickers)}'
         '&stockTickers=${Uri.encodeQueryComponent(stockTickers)}',
       );
-      final body = await _httpGetText(uri);
+      final body = await _httpGetText(uri, timeout: const Duration(seconds: 25));
       if (body != null) {
         try {
           final decoded = jsonDecode(body);
@@ -968,6 +1087,7 @@ class InvestmentQuoteService {
                           label: m['label']?.toString() ?? 'RENDIMENTO',
                           relatedTo: m['relatedTo']?.toString() ?? '',
                           isinCode: m['isinCode']?.toString() ?? '',
+                          source: m['source']?.toString() ?? 'B3',
                         ))
                     .where((e) => e.paymentDateIso.isNotEmpty && e.ratePerQuota > 0)
                     .toList();
@@ -980,25 +1100,64 @@ class InvestmentQuoteService {
     }
 
     const chunkSize = 5;
+    var b3Available = true;
+    const browserHeaders = <String, String>{
+      'User-Agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    };
+
     for (var i = 0; i < fiis.length; i += chunkSize) {
       final chunk = fiis.sublist(
         i,
         i + chunkSize > fiis.length ? fiis.length : i + chunkSize,
       );
+      var b3RespondedInChunk = 0;
       await Future.wait(chunk.map((asset) async {
-        final code = fiiIdentifierCode(asset.ticker);
-        if (code.isEmpty) return;
-        final payload = jsonEncode({'typeFund': 7, 'identifierFund': code});
-        final b64 = base64Encode(utf8.encode(payload));
-        final uri = Uri.parse(
-          'https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedSupplementFunds/$b64',
-        );
-        final body = await _httpGetText(uri);
-        final events = parseB3FiiDividendsJson(asset.ticker, body);
+        List<FiiDividendEvent> events = const [];
+        if (b3Available) {
+          final code = fiiIdentifierCode(asset.ticker);
+          if (code.isNotEmpty) {
+            final payload = jsonEncode({'typeFund': 7, 'identifierFund': code});
+            final b64 = base64Encode(utf8.encode(payload));
+            final uri = Uri.parse(
+              'https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedSupplementFunds/$b64',
+            );
+            final body = await _httpGetText(
+              uri,
+              timeout: const Duration(seconds: 6),
+              headers: const {
+                'Referer': 'https://sistemaswebb3-listados.b3.com.br/',
+              },
+            );
+            if (body != null && body.trim().isNotEmpty) {
+              b3RespondedInChunk++;
+              events = parseB3FiiDividendsJson(asset.ticker, body);
+            }
+          }
+        }
+        if (events.isEmpty) {
+          final cleanTicker =
+              asset.ticker.trim().toUpperCase().split('.').first;
+          if (cleanTicker.isNotEmpty) {
+            final fundUri = Uri.parse(
+              'https://www.fundamentus.com.br/fii_proventos.php?papel=${Uri.encodeQueryComponent(cleanTicker)}&tipo=2',
+            );
+            final html = await _httpGetText(
+              fundUri,
+              timeout: const Duration(seconds: 8),
+              headers: browserHeaders,
+            );
+            events = parseFundamentusFiiDividendsHtml(asset.ticker, html);
+          }
+        }
         if (events.isNotEmpty) {
           results[asset.id] = events;
         }
       }));
+      if (b3Available && b3RespondedInChunk == 0) {
+        b3Available = false;
+      }
     }
 
     for (var i = 0; i < stocks.length; i += chunkSize) {
@@ -1006,20 +1165,53 @@ class InvestmentQuoteService {
         i,
         i + chunkSize > stocks.length ? stocks.length : i + chunkSize,
       );
+      var b3RespondedInChunk = 0;
       await Future.wait(chunk.map((asset) async {
-        final code = fiiIdentifierCode(asset.ticker);
-        if (code.isEmpty) return;
-        final payload = jsonEncode({'issuingCompany': code, 'language': 'pt-br'});
-        final b64 = base64Encode(utf8.encode(payload));
-        final uri = Uri.parse(
-          'https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/$b64',
-        );
-        final body = await _httpGetText(uri);
-        final events = parseB3StockDividendsJson(asset.ticker, body);
+        List<FiiDividendEvent> events = const [];
+        if (b3Available) {
+          final code = fiiIdentifierCode(asset.ticker);
+          if (code.isNotEmpty) {
+            final payload =
+                jsonEncode({'issuingCompany': code, 'language': 'pt-br'});
+            final b64 = base64Encode(utf8.encode(payload));
+            final uri = Uri.parse(
+              'https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/$b64',
+            );
+            final body = await _httpGetText(
+              uri,
+              timeout: const Duration(seconds: 6),
+              headers: const {
+                'Referer': 'https://sistemaswebb3-listados.b3.com.br/',
+              },
+            );
+            if (body != null && body.trim().isNotEmpty) {
+              b3RespondedInChunk++;
+              events = parseB3StockDividendsJson(asset.ticker, body);
+            }
+          }
+        }
+        if (events.isEmpty) {
+          final cleanTicker =
+              asset.ticker.trim().toUpperCase().split('.').first;
+          if (cleanTicker.isNotEmpty) {
+            final fundUri = Uri.parse(
+              'https://www.fundamentus.com.br/proventos.php?papel=${Uri.encodeQueryComponent(cleanTicker)}&tipo=2',
+            );
+            final html = await _httpGetText(
+              fundUri,
+              timeout: const Duration(seconds: 8),
+              headers: browserHeaders,
+            );
+            events = parseFundamentusStockDividendsHtml(asset.ticker, html);
+          }
+        }
         if (events.isNotEmpty) {
           results[asset.id] = events;
         }
       }));
+      if (b3Available && b3RespondedInChunk == 0) {
+        b3Available = false;
+      }
     }
     return results;
   }

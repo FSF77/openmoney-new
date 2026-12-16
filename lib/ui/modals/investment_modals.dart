@@ -2110,6 +2110,7 @@ Future<void> showFiiDividendScheduleModal(
     int skippedCount,
     int queriedAssetsCount,
     int assetsWithB3DataCount,
+    int fallbackAssetsCount,
     int noQtyOnComDateCount,
     List<String> details,
   })? result;
@@ -2191,8 +2192,10 @@ Future<void> showFiiDividendScheduleModal(
                         Text(
                           result!.assetsWithB3DataCount == 0 &&
                                   result!.queriedAssetsCount > 0
-                              ? 'API B3: 0/${result!.queriedAssetsCount} ativo(s) responderam (verifique conexão ou indisponibilidade temporária da B3).'
-                              : 'API B3: ${result!.assetsWithB3DataCount}/${result!.queriedAssetsCount} ativo(s) responderam com histórico.',
+                              ? 'B3 e fallback indisponíveis: 0/${result!.queriedAssetsCount} ativo(s) responderam (tente novamente em instantes).'
+                              : result!.fallbackAssetsCount > 0
+                                  ? 'Fontes: ${result!.assetsWithB3DataCount - result!.fallbackAssetsCount} via B3 · ${result!.fallbackAssetsCount} via Fundamentus (fallback por instabilidade na B3) — ${result!.assetsWithB3DataCount}/${result!.queriedAssetsCount} ativo(s).'
+                                  : 'API B3: ${result!.assetsWithB3DataCount}/${result!.queriedAssetsCount} ativo(s) responderam com histórico.',
                           style: TextStyle(
                             fontSize: 11.5,
                             color: result!.assetsWithB3DataCount == 0 &&
@@ -2259,9 +2262,11 @@ Future<void> showFiiDividendScheduleModal(
                       errorMsg = null;
                     });
                     try {
-                      final res = await store.syncAndScheduleFiiDividends(
-                        dividendCategory: selectedCat,
-                      );
+                      final res = await store
+                          .syncAndScheduleFiiDividends(
+                            dividendCategory: selectedCat,
+                          )
+                          .timeout(const Duration(seconds: 45));
                       if (ctx.mounted) {
                         setDlgState(() {
                           result = res;
@@ -2271,7 +2276,8 @@ Future<void> showFiiDividendScheduleModal(
                     } catch (e) {
                       if (ctx.mounted) {
                         setDlgState(() {
-                          errorMsg = 'Erro ao consultar a B3: $e';
+                          errorMsg =
+                              'Tempo esgotado ou erro ao consultar proventos (B3/Fundamentus): $e';
                           loading = false;
                         });
                       }

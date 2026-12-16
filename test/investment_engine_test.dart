@@ -1105,6 +1105,98 @@ void main() {
       expect(divOp.totalCents, 5000); // 100 * 0,50
       expect(jcpOp.taxCents, 300); // 15% de R$ 20,00 = R$ 3,00
       expect(jcpOp.totalCents, 1700); // R$ 17,00 líquido na conta
+      expect(res.fallbackAssetsCount, 0);
+    });
+
+    test('parseFundamentusFiiDividendsHtml e parseFundamentusStockDividendsHtml fazem fallback e preenchem source', () async {
+      const fiiHtml = '''
+      <table>
+        <thead><tr><th>Data-Com</th><th>Tipo</th><th>Pagamento</th><th>Valor</th></tr></thead>
+        <tbody>
+          <tr><td>30/11/2026</td><td>Rendimento</td><td>14/12/2026</td><td>0,10</td></tr>
+          <tr><td>30/10/2026</td><td>Rendimento</td><td>16/11/2026</td><td>0,10</td></tr>
+        </tbody>
+      </table>
+      ''';
+      final fiiEvents =
+          InvestmentQuoteService.parseFundamentusFiiDividendsHtml('MXRF11', fiiHtml);
+      expect(fiiEvents.length, 2);
+      expect(fiiEvents.first.paymentDateIso, '2026-12-14');
+      expect(fiiEvents.first.lastDatePriorIso, '2026-11-30');
+      expect(fiiEvents.first.ratePerQuota, closeTo(0.10, 1e-6));
+      expect(fiiEvents.first.source, 'Fundamentus');
+
+      const stockHtml = '''
+      <table>
+        <thead><tr><th>Data-Com</th><th>Valor</th><th>Tipo</th><th>Pagamento</th><th>Por quantas</th></tr></thead>
+        <tbody>
+          <tr><td>07/12/2026</td><td>2,4208</td><td>DIVIDENDO</td><td>23/12/2026</td><td>2</td></tr>
+          <tr><td>21/08/2026</td><td>0,2025</td><td>JRS CAP PROPRIO</td><td>21/12/2026</td><td>1</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td>2026</td><td>2,6233</td></tr>
+        </tbody>
+      </table>
+      ''';
+      final stockEvents =
+          InvestmentQuoteService.parseFundamentusStockDividendsHtml('PETR4', stockHtml);
+      expect(stockEvents.length, 2);
+      expect(stockEvents.first.paymentDateIso, '2026-12-23');
+      expect(stockEvents.first.ratePerQuota, closeTo(1.2104, 1e-6));
+      expect(stockEvents.first.source, 'Fundamentus');
+      expect(stockEvents.last.isJcp, isTrue);
+
+      final store = MoneyStore(autoBoot: false);
+      store.db = Database(
+        accounts: [
+          Account(id: 'xp', name: 'XP', type: 'Investimento', opening: 0),
+        ],
+      );
+      store.addOrUpdateInvestAsset(InvestAsset(
+        id: 'mxrf',
+        ticker: 'MXRF11',
+        name: 'Maxi Renda',
+        assetClass: InvestAssetClass.fii,
+        accountId: 'xp',
+      ));
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'buy_mxrf',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.buy,
+          date: '2026-10-01',
+          quantity: 100,
+          unitPriceCents: 950,
+          totalCents: 95000,
+        ),
+        affectAccountCash: false,
+      );
+
+      final futurePay = DateTime.now().add(const Duration(days: 5));
+      final futurePayIso =
+          '${futurePay.year}-${futurePay.month.toString().padLeft(2, '0')}-${futurePay.day.toString().padLeft(2, '0')}';
+
+      final res = await store.syncAndScheduleFiiDividends(
+        preloadedEvents: {
+          'mxrf': [
+            FiiDividendEvent(
+              ticker: 'MXRF11',
+              paymentDateIso: futurePayIso,
+              lastDatePriorIso: '2026-11-30',
+              ratePerQuota: 0.10,
+              label: 'RENDIMENTO',
+              relatedTo: '',
+              isinCode: '',
+              source: 'Fundamentus',
+            ),
+          ],
+        },
+      );
+      expect(res.scheduledCount, 1);
+      expect(res.fallbackAssetsCount, 1);
+      final op = store.db.investOps.firstWhere((o) => o.type == InvestOpType.fiiYield);
+      expect(op.memo, startsWith('Fundamentus '));
     });
 
     test('InvestmentInsightsEngine analisa diversificação, IR, vencimento e alimenta contexto da IA Local', () {

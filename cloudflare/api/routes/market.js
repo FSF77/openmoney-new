@@ -309,79 +309,207 @@ export async function handleMarketRoutes(ctx) {
       if (suffix === "11") return normIsin.includes("CDAM") || normIsin.includes("UNT");
       return true;
     };
+    const extractFirstTbodyRows = (html) => {
+      const m = String(html || "").match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i);
+      if (!m) return [];
+      const tbody = m[1];
+      const rows = [];
+      for (const rm of tbody.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
+        const cells = [];
+        for (const cm of rm[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)) {
+          cells.push(
+            cm[1]
+              .replace(/<[^>]+>/g, " ")
+              .replace(/&nbsp;/gi, " ")
+              .replace(/\s+/g, " ")
+              .trim()
+          );
+        }
+        if (cells.length > 0) rows.push(cells);
+      }
+      return rows;
+    };
+    const parseFundamentusFiiHtml = (ticker, html) => {
+      const events = [];
+      for (const cells of extractFirstTbodyRows(html)) {
+        if (cells.length < 4) continue;
+        const comIso = parseBrToIso(cells[0]);
+        const payIso = parseBrToIso(cells[2]);
+        const rate = Number(String(cells[3] || "").replace(/\./g, "").replace(",", "."));
+        if (!comIso || !payIso || !Number.isFinite(rate) || rate <= 0) continue;
+        events.push({
+          ticker,
+          paymentDateIso: payIso,
+          lastDatePriorIso: comIso,
+          ratePerQuota: rate,
+          label: String(cells[1] || "RENDIMENTO").trim().toUpperCase(),
+          relatedTo: "",
+          isinCode: "",
+          source: "Fundamentus",
+        });
+      }
+      events.sort((a, b) => b.paymentDateIso.localeCompare(a.paymentDateIso));
+      return events;
+    };
+    const parseFundamentusStockHtml = (ticker, html) => {
+      const events = [];
+      for (const cells of extractFirstTbodyRows(html)) {
+        if (cells.length < 4) continue;
+        const comIso = parseBrToIso(cells[0]);
+        const baseRate = Number(String(cells[1] || "").replace(/\./g, "").replace(",", "."));
+        const payIso = parseBrToIso(cells[3]);
+        const perShares = cells.length >= 5 ? (parseInt(cells[4], 10) || 1) : 1;
+        if (!comIso || !payIso || !Number.isFinite(baseRate) || baseRate <= 0) continue;
+        const rate = perShares > 0 ? baseRate / perShares : baseRate;
+        events.push({
+          ticker,
+          paymentDateIso: payIso,
+          lastDatePriorIso: comIso,
+          ratePerQuota: rate,
+          label: String(cells[2] || "DIVIDENDO").trim().toUpperCase(),
+          relatedTo: "",
+          isinCode: "",
+          source: "Fundamentus",
+        });
+      }
+      events.sort((a, b) => b.paymentDateIso.localeCompare(a.paymentDateIso));
+      return events;
+    };
+    const browserUa =
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
     await Promise.all([
       ...tickers.map(async (ticker) => {
-        try {
-          const clean = ticker.split(".")[0];
-          const m = clean.match(/^([A-Z]{4})\d{1,2}[A-Z]?$/);
-          const code = m ? m[1] : clean.slice(0, 4);
-          if (!code) return;
-          const b64 = btoa(JSON.stringify({ typeFund: 7, identifierFund: code }));
-          const r = await fetch(
-            `https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedSupplementFunds/${b64}`,
-            { headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" } }
-          );
-          if (!r.ok) return;
-          const json = unwrapB3Json(await r.json());
-          const list = Array.isArray(json?.cashDividends) ? json.cashDividends : [];
-          const events = [];
-          for (const item of list) {
-            const isin = String(item?.isinCode || item?.assetIssued || "").trim().toUpperCase();
-            if (isin.length >= 9 && !isin.includes("CTF") && isin.includes("R")) continue;
-            const payIso = parseBrToIso(item?.paymentDate);
-            const comIso = parseBrToIso(item?.lastDatePrior) || parseBrToIso(item?.approvedOn) || payIso;
-            const rate = Number(String(item?.rate || "").replace(/\./g, "").replace(",", "."));
-            if (!payIso || !comIso || !Number.isFinite(rate) || rate <= 0) continue;
-            events.push({
-              ticker,
-              paymentDateIso: payIso,
-              lastDatePriorIso: comIso,
-              ratePerQuota: rate,
-              label: String(item?.label || "RENDIMENTO").trim(),
-              relatedTo: String(item?.relatedTo || "").trim(),
-              isinCode: isin,
-            });
-          }
-          events.sort((a, b) => b.paymentDateIso.localeCompare(a.paymentDateIso));
-          if (events.length > 0) dividends[ticker] = events;
-        } catch (_) {}
+        const clean = ticker.split(".")[0];
+        const m = clean.match(/^([A-Z]{4})\d{1,2}[A-Z]?$/);
+        const code = m ? m[1] : clean.slice(0, 4);
+        let events = [];
+        if (code) {
+          try {
+            const b64 = btoa(JSON.stringify({ typeFund: 7, identifierFund: code }));
+            const r = await fetch(
+              `https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedSupplementFunds/${b64}`,
+              {
+                signal: AbortSignal.timeout(6000),
+                headers: {
+                  "User-Agent": browserUa,
+                  Accept: "application/json",
+                  Referer: "https://sistemaswebb3-listados.b3.com.br/",
+                },
+              }
+            );
+            if (r.ok) {
+              const json = unwrapB3Json(await r.json());
+              const list = Array.isArray(json?.cashDividends) ? json.cashDividends : [];
+              for (const item of list) {
+                const isin = String(item?.isinCode || item?.assetIssued || "").trim().toUpperCase();
+                if (isin.length >= 9 && !isin.includes("CTF") && isin.includes("R")) continue;
+                const payIso = parseBrToIso(item?.paymentDate);
+                const comIso = parseBrToIso(item?.lastDatePrior) || parseBrToIso(item?.approvedOn) || payIso;
+                const rate = Number(String(item?.rate || "").replace(/\./g, "").replace(",", "."));
+                if (!payIso || !comIso || !Number.isFinite(rate) || rate <= 0) continue;
+                events.push({
+                  ticker,
+                  paymentDateIso: payIso,
+                  lastDatePriorIso: comIso,
+                  ratePerQuota: rate,
+                  label: String(item?.label || "RENDIMENTO").trim(),
+                  relatedTo: String(item?.relatedTo || "").trim(),
+                  isinCode: isin,
+                  source: "B3",
+                });
+              }
+              events.sort((a, b) => b.paymentDateIso.localeCompare(a.paymentDateIso));
+            }
+          } catch (_) {}
+        }
+        if (events.length === 0 && clean) {
+          try {
+            const fr = await fetch(
+              `https://www.fundamentus.com.br/fii_proventos.php?papel=${encodeURIComponent(clean)}&tipo=2`,
+              {
+                signal: AbortSignal.timeout(6000),
+                headers: {
+                  "User-Agent": browserUa,
+                  Accept: "text/html,application/xhtml+xml",
+                },
+              }
+            );
+            if (fr.ok) {
+              const html = new TextDecoder("iso-8859-1").decode(
+                await fr.arrayBuffer()
+              );
+              events = parseFundamentusFiiHtml(ticker, html);
+            }
+          } catch (_) {}
+        }
+        if (events.length > 0) dividends[ticker] = events;
       }),
       ...stockTickers.map(async (ticker) => {
-        try {
-          const clean = ticker.split(".")[0];
-          const m = clean.match(/^([A-Z]{4})\d{1,2}[A-Z]?$/);
-          const code = m ? m[1] : clean.slice(0, 4);
-          if (!code) return;
-          const b64 = btoa(JSON.stringify({ issuingCompany: code, language: "pt-br" }));
-          const r = await fetch(
-            `https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/${b64}`,
-            { headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" } }
-          );
-          if (!r.ok) return;
-          const json = unwrapB3Json(await r.json());
-          const company = Array.isArray(json) ? json[0] : json;
-          const list = Array.isArray(company?.cashDividends) ? company.cashDividends : [];
-          const events = [];
-          for (const item of list) {
-            const isin = String(item?.isinCode || item?.assetIssued || "").trim().toUpperCase();
-            if (!stockIsinMatches(ticker, isin)) continue;
-            const payIso = parseBrToIso(item?.paymentDate);
-            const comIso = parseBrToIso(item?.lastDatePrior) || parseBrToIso(item?.approvedOn) || payIso;
-            const rate = Number(String(item?.rate || "").replace(/\./g, "").replace(",", "."));
-            if (!payIso || !comIso || !Number.isFinite(rate) || rate <= 0) continue;
-            events.push({
-              ticker,
-              paymentDateIso: payIso,
-              lastDatePriorIso: comIso,
-              ratePerQuota: rate,
-              label: String(item?.label || "DIVIDENDO").trim(),
-              relatedTo: String(item?.relatedTo || "").trim(),
-              isinCode: isin,
-            });
-          }
-          events.sort((a, b) => b.paymentDateIso.localeCompare(a.paymentDateIso));
-          if (events.length > 0) dividends[ticker] = events;
-        } catch (_) {}
+        const clean = ticker.split(".")[0];
+        const m = clean.match(/^([A-Z]{4})\d{1,2}[A-Z]?$/);
+        const code = m ? m[1] : clean.slice(0, 4);
+        let events = [];
+        if (code) {
+          try {
+            const b64 = btoa(JSON.stringify({ issuingCompany: code, language: "pt-br" }));
+            const r = await fetch(
+              `https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/${b64}`,
+              {
+                signal: AbortSignal.timeout(6000),
+                headers: {
+                  "User-Agent": browserUa,
+                  Accept: "application/json",
+                  Referer: "https://sistemaswebb3-listados.b3.com.br/",
+                },
+              }
+            );
+            if (r.ok) {
+              const json = unwrapB3Json(await r.json());
+              const company = Array.isArray(json) ? json[0] : json;
+              const list = Array.isArray(company?.cashDividends) ? company.cashDividends : [];
+              for (const item of list) {
+                const isin = String(item?.isinCode || item?.assetIssued || "").trim().toUpperCase();
+                if (!stockIsinMatches(ticker, isin)) continue;
+                const payIso = parseBrToIso(item?.paymentDate);
+                const comIso = parseBrToIso(item?.lastDatePrior) || parseBrToIso(item?.approvedOn) || payIso;
+                const rate = Number(String(item?.rate || "").replace(/\./g, "").replace(",", "."));
+                if (!payIso || !comIso || !Number.isFinite(rate) || rate <= 0) continue;
+                events.push({
+                  ticker,
+                  paymentDateIso: payIso,
+                  lastDatePriorIso: comIso,
+                  ratePerQuota: rate,
+                  label: String(item?.label || "DIVIDENDO").trim(),
+                  relatedTo: String(item?.relatedTo || "").trim(),
+                  isinCode: isin,
+                  source: "B3",
+                });
+              }
+              events.sort((a, b) => b.paymentDateIso.localeCompare(a.paymentDateIso));
+            }
+          } catch (_) {}
+        }
+        if (events.length === 0 && clean) {
+          try {
+            const fr = await fetch(
+              `https://www.fundamentus.com.br/proventos.php?papel=${encodeURIComponent(clean)}&tipo=2`,
+              {
+                signal: AbortSignal.timeout(6000),
+                headers: {
+                  "User-Agent": browserUa,
+                  Accept: "text/html,application/xhtml+xml",
+                },
+              }
+            );
+            if (fr.ok) {
+              const html = new TextDecoder("iso-8859-1").decode(
+                await fr.arrayBuffer()
+              );
+              events = parseFundamentusStockHtml(ticker, html);
+            }
+          } catch (_) {}
+        }
+        if (events.length > 0) dividends[ticker] = events;
       }),
     ]);
     const res = jsonResponse(
@@ -389,7 +517,10 @@ export async function handleMarketRoutes(ctx) {
       200,
       origin
     );
-    res.headers.set("Cache-Control", "public, max-age=3600");
+    res.headers.set(
+      "Cache-Control",
+      Object.keys(dividends).length > 0 ? "public, max-age=3600" : "no-store"
+    );
     return res;
   }
 

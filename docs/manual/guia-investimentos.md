@@ -66,7 +66,7 @@ Se você já transferia dinheiro da Conta Corrente (ex: *Nubank*) para a Conta I
 
 ### Exemplo 4: Proventos e Agendamento Automático B3 (FIIs e Ações)
 - Lance manualmente como **Dividendo**, **JCP** ou **Rendimento**, ou clique em **Proventos B3** no cabeçalho da tela de Investimentos.
-- Em **Proventos B3**, o OpenMoney consulta automaticamente na **B3** os dividendos, JCP e rendimentos anunciados para todos os seus **FIIs e Ações B3 ativos**, multiplica pela quantidade que você possuía na **Data-Com** em cada corretora (aplicando automaticamente o desconto de **15% de IR na fonte** no caso de JCP) e agenda o lançamento pendente na **Agenda** para a data de pagamento (sem duplicar proventos já lançados).
+- Em **Proventos B3**, o OpenMoney consulta automaticamente na **B3** (com fallback automático para o **Fundamentus** caso a B3 esteja lenta ou instável) os dividendos, JCP e rendimentos anunciados para todos os seus **FIIs e Ações B3 ativos**, multiplica pela quantidade que você possuía na **Data-Com** em cada corretora (aplicando automaticamente o desconto de **15% de IR na fonte** no caso de JCP) e agenda o lançamento pendente na **Agenda** para a data de pagamento (sem duplicar proventos já lançados).
 - A categoria padrão é **`Investimentos (+) › Dividendos`** (customizável diretamente no modal de agendamento ou nos lançamentos de proventos).
 
 ---

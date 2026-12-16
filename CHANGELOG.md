@@ -19,6 +19,13 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.15] — 15/12/2026 (Build 216)
+
+### Corrigido
+- **Proventos B3 (Timeouts, Circuit Breaker e Fallback Automático):** corrigido travamento do botão **Buscar na B3 e Agendar** quando a API pública da B3 aceita conexão TCP mas não responde bytes; `_httpGetText`, o modal de proventos e o proxy `/api/market/fii-dividends` agora aplicam timeouts estritos fim a fim, circuit breaker por lote, fallback automático para o **Fundamentus** (FIIs e Ações), exibição das fontes usadas no modal e `Cache-Control: no-store` quando a resposta do Worker vier vazia.
+
+---
+
 ## [2026.12.12] — 12/12/2026 (Build 215)
 
 ### Alterado
