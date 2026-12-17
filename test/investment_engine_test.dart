@@ -1199,6 +1199,212 @@ void main() {
       expect(op.memo, startsWith('Fundamentus '));
     });
 
+    test('Provisionamento mensal de proventos projeta FIIs até Dez/(ano+1), promove para oficial e recalcula em compras/vendas', () async {
+      final store = MoneyStore(autoBoot: false);
+      store.db = Database(
+        accounts: [
+          Account(id: 'xp', name: 'XP', type: 'Investimento', opening: 0),
+        ],
+      );
+      final mxrf = InvestAsset(
+        id: 'mxrf',
+        ticker: 'MXRF11',
+        name: 'Maxi Renda',
+        assetClass: InvestAssetClass.fii,
+        accountId: 'xp',
+      );
+      final petr = InvestAsset(
+        id: 'petr',
+        ticker: 'PETR4',
+        name: 'Petrobras',
+        assetClass: InvestAssetClass.stock,
+        accountId: 'xp',
+      );
+      store.addOrUpdateInvestAsset(mxrf);
+      store.addOrUpdateInvestAsset(petr);
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'buy_mxrf_1',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.buy,
+          date: '2026-10-01',
+          quantity: 100,
+          unitPriceCents: 950,
+          totalCents: 95000,
+        ),
+        affectAccountCash: false,
+      );
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'buy_petr_1',
+          assetId: 'petr',
+          accountId: 'xp',
+          type: InvestOpType.buy,
+          date: '2026-10-01',
+          quantity: 50,
+          unitPriceCents: 3800,
+          totalCents: 190000,
+        ),
+        affectAccountCash: false,
+      );
+
+      final refNow = DateTime(2026, 12, 17);
+      // 1) Sincroniza Dez/2026 oficial do MXRF11 (R$ 0,095) e Nov/2026 de PETR4
+      //    Por padrão, apenas FIIs são provisionados até 2027-12 (12 meses).
+      final res1 = await store.syncAndScheduleFiiDividends(
+        nowOverride: refNow,
+        provisionForecasts: true,
+        includeStocksInForecast: false,
+        preloadedEvents: {
+          'mxrf': [
+            FiiDividendEvent(
+              ticker: 'MXRF11',
+              paymentDateIso: '2026-12-14',
+              lastDatePriorIso: '2026-11-30',
+              ratePerQuota: 0.095,
+              label: 'RENDIMENTO',
+              relatedTo: 'Nov/2026',
+              isinCode: 'BRMXRFCTF008',
+            ),
+          ],
+          'petr': [
+            FiiDividendEvent(
+              ticker: 'PETR4',
+              paymentDateIso: '2026-12-21',
+              lastDatePriorIso: '2026-11-20',
+              ratePerQuota: 0.50,
+              label: 'DIVIDENDO',
+              relatedTo: '2026',
+              isinCode: 'BRPETRACNPR6',
+            ),
+          ],
+        },
+      );
+
+      expect(res1.scheduledCount, 2); // MXRF11 + PETR4 oficiais
+      expect(res1.promotedCount, 0);
+      expect(res1.forecastedCount, 12); // Jan/2027..Dez/2027 para MXRF11
+
+      final estimatedOps =
+          store.db.investOps.where((o) => o.isEstimated).toList();
+      expect(estimatedOps.length, 12);
+      expect(estimatedOps.every((o) => o.assetId == 'mxrf'), isTrue);
+      expect(estimatedOps.first.date, '2027-01-14');
+      expect(estimatedOps.last.date, '2027-12-14');
+      expect(estimatedOps.first.totalCents, 950); // 100 * 0,095 = R$ 9,50
+      expect(
+        estimatedOps.every((o) {
+          final tx = store.db.txs.firstWhere((t) => t.id == o.linkedTxId);
+          return !tx.rec && tx.amt == 950;
+        }),
+        isTrue,
+      );
+
+      // Blindagem contábil: totalDividendsCents ignora isEstimated
+      final mxrfPos = InvestmentEngine.computeAssetPosition(
+        mxrf,
+        store.db.investOps.where((o) => o.assetId == 'mxrf').toList(),
+      );
+      expect(mxrfPos.totalDividendsCents, 950); // apenas Dez/2026 oficial
+
+      // 2) Compra de +100 cotas em 2026-12-20 recalcula todas as 12 previsões
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'buy_mxrf_2',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.buy,
+          date: '2026-12-20',
+          quantity: 100,
+          unitPriceCents: 960,
+          totalCents: 96000,
+        ),
+        affectAccountCash: false,
+      );
+      final afterBuyOps =
+          store.db.investOps.where((o) => o.isEstimated).toList();
+      expect(afterBuyOps.length, 12);
+      expect(afterBuyOps.every((o) => o.quantity == 200 && o.totalCents == 1900),
+          isTrue);
+
+      // 3) Quando sai o provento oficial de Jan/2027 (ex: R$ 0,10 no dia 15),
+      //    promove a previsão de Jan/2027 para oficial e atualiza Fev..Dez para 0,10
+      final res2 = await store.syncAndScheduleFiiDividends(
+        nowOverride: DateTime(2027, 1, 5),
+        lookbackDays: 30,
+        provisionForecasts: true,
+        preloadedEvents: {
+          'mxrf': [
+            FiiDividendEvent(
+              ticker: 'MXRF11',
+              paymentDateIso: '2027-01-15',
+              lastDatePriorIso: '2026-12-30',
+              ratePerQuota: 0.10,
+              label: 'RENDIMENTO',
+              relatedTo: 'Dez/2026',
+              isinCode: 'BRMXRFCTF008',
+            ),
+          ],
+        },
+      );
+      expect(res2.promotedCount, 1);
+      final janOfficial = store.db.investOps.where(
+        (o) =>
+            o.assetId == 'mxrf' &&
+            !o.isEstimated &&
+            o.date == '2027-01-15',
+      );
+      expect(janOfficial.length, 1);
+      expect(janOfficial.single.totalCents, 2000); // 200 * 0,10
+
+      // Previsões de 2027-02 em diante já passam a usar R$ 0,10 (200 * 0,10 = R$ 20,00)
+      final febForecast = store.db.investOps.firstWhere(
+        (o) => o.assetId == 'mxrf' && o.isEstimated && o.date.startsWith('2027-02'),
+      );
+      expect(febForecast.totalCents, 2000);
+
+      // 4) Venda parcial de 50 cotas reduz previsões para 150 cotas (R$ 15,00)
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'sell_mxrf_1',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.sell,
+          date: '2027-01-20',
+          quantity: 50,
+          unitPriceCents: 980,
+          totalCents: 49000,
+        ),
+        affectAccountCash: false,
+      );
+      final afterPartialSell =
+          store.db.investOps.where((o) => o.assetId == 'mxrf' && o.isEstimated);
+      expect(
+        afterPartialSell.every((o) => o.quantity == 150 && o.totalCents == 1500),
+        isTrue,
+      );
+
+      // 5) Venda total das 150 cotas restantes remove todas as previsões futuras
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'sell_mxrf_all',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.sell,
+          date: '2027-01-25',
+          quantity: 150,
+          unitPriceCents: 980,
+          totalCents: 147000,
+        ),
+        affectAccountCash: false,
+      );
+      expect(
+        store.db.investOps.where((o) => o.assetId == 'mxrf' && o.isEstimated),
+        isEmpty,
+      );
+    });
+
     test('InvestmentInsightsEngine analisa diversificação, IR, vencimento e alimenta contexto da IA Local', () {
       final now = DateTime.now();
       String fmtIso(DateTime d) =>

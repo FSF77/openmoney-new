@@ -324,7 +324,9 @@ class InvestmentEngine {
         case InvestOpType.dividend:
         case InvestOpType.jcp:
         case InvestOpType.fiiYield:
-          totalDividendsCents += op.totalCents;
+          if (!op.isEstimated) {
+            totalDividendsCents += op.totalCents;
+          }
           break;
 
         case InvestOpType.split:

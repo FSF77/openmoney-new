@@ -19,6 +19,13 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.17] — 17/12/2026 (Build 219)
+
+### Adicionado
+- **Previsão Mensal de Proventos até Dezembro do Ano Seguinte (`Proventos B3`):** opção padrão para FIIs (com checkbox opcional para Ações) que provisiona os próximos meses até `Dez/(Ano+1)` com base no último provento oficial, exibindo badge **`PREVISÃO`** em **Operações** e alimentando o **Fluxo de Caixa Previsto** / **Agenda** sem inflar os totais realizados nem o Saldo Conciliado. Quando novos proventos oficiais são divulgados ou há compras, vendas, splits ou exclusões de custódia, o sistema promove automaticamente a previsão para oficial e recalcula (ou remove na venda total) as quantidades futuras.
+
+---
+
 ## [2026.12.16] — 16/12/2026 (Build 218)
 
 ### Adicionado

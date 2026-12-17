@@ -2104,9 +2104,13 @@ Future<void> showFiiDividendScheduleModal(
       .length;
   final totalEligible = fiiCount + stockCount;
   var selectedCat = store.investDividendCategory;
+  var provisionForecasts = true;
+  var includeStocksInForecast = false;
   var loading = false;
   ({
     int scheduledCount,
+    int promotedCount,
+    int forecastedCount,
     int skippedCount,
     int queriedAssetsCount,
     int assetsWithB3DataCount,
@@ -2115,6 +2119,8 @@ Future<void> showFiiDividendScheduleModal(
     List<String> details,
   })? result;
   String? errorMsg;
+  String? clearedMsg;
+  final forecastEndYear = DateTime.now().year + 1;
 
   await showDialog<void>(
     context: context,
@@ -2164,6 +2170,70 @@ Future<void> showFiiDividendScheduleModal(
                   'Os lançamentos entram como pendentes na Agenda até a data do pagamento, sem duplicar proventos já registrados.',
                   style: TextStyle(fontSize: 11, color: colors.textMuted),
                 ),
+                const SizedBox(height: 10),
+                CheckboxListTile(
+                  value: provisionForecasts,
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(
+                    'Provisionar previsão mensal até Dez/$forecastEndYear',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Projeta os próximos meses (FIIs) com base no último provento oficial e atualiza automaticamente em compras, vendas e novas divulgações.',
+                    style: TextStyle(fontSize: 11, color: colors.textMuted),
+                  ),
+                  onChanged: loading
+                      ? null
+                      : (v) => setDlgState(() {
+                            provisionForecasts = v ?? true;
+                            if (!provisionForecasts) {
+                              includeStocksInForecast = false;
+                            }
+                          }),
+                ),
+                if (provisionForecasts && stockCount > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 18),
+                    child: CheckboxListTile(
+                      value: includeStocksInForecast,
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(
+                        'Incluir Ações na previsão mensal',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Útil apenas para ações pagadoras mensais; ações trimestrais/semestrais podem superestimar o previsto.',
+                        style: TextStyle(fontSize: 10.5, color: colors.textMuted),
+                      ),
+                      onChanged: loading
+                          ? null
+                          : (v) => setDlgState(
+                                () => includeStocksInForecast = v ?? false,
+                              ),
+                    ),
+                  ),
+                if (clearedMsg != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    clearedMsg!,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
                 if (result != null) ...[
                   const SizedBox(height: 12),
                   Container(
@@ -2177,13 +2247,17 @@ Future<void> showFiiDividendScheduleModal(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          result!.scheduledCount > 0
-                              ? '✓ ${result!.scheduledCount} provento(s) agendado(s) (${result!.skippedCount} já existente(s)).'
+                          (result!.scheduledCount > 0 ||
+                                  result!.promotedCount > 0 ||
+                                  result!.forecastedCount > 0)
+                              ? '✓ ${result!.scheduledCount} oficial(is) · ${result!.promotedCount} previsão(ões) promovida(s) · ${result!.forecastedCount} mês(es) provisionado(s) até Dez/$forecastEndYear (${result!.skippedCount} já existente(s)).'
                               : 'Nenhum novo provento pendente encontrado (${result!.skippedCount} já existente(s)).',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: result!.scheduledCount > 0
+                            color: (result!.scheduledCount > 0 ||
+                                    result!.promotedCount > 0 ||
+                                    result!.forecastedCount > 0)
                                 ? colors.income
                                 : colors.textPrimary,
                           ),
@@ -2249,6 +2323,22 @@ Future<void> showFiiDividendScheduleModal(
           ),
         ),
         actions: [
+          if (store.pendingEstimatedDividendsCount > 0)
+            TextButton(
+              onPressed: loading
+                  ? null
+                  : () {
+                      final removed = store.clearEstimatedDividends();
+                      setDlgState(() {
+                        clearedMsg =
+                            '$removed previsão(ões) futura(s) removida(s).';
+                      });
+                    },
+              child: Text(
+                'Limpar previsões (${store.pendingEstimatedDividendsCount})',
+                style: TextStyle(color: colors.expense),
+              ),
+            ),
           TextButton(
             onPressed: loading ? null : () => Navigator.of(ctx).pop(),
             child: const Text('Fechar'),
@@ -2260,11 +2350,14 @@ Future<void> showFiiDividendScheduleModal(
                     setDlgState(() {
                       loading = true;
                       errorMsg = null;
+                      clearedMsg = null;
                     });
                     try {
                       final res = await store
                           .syncAndScheduleFiiDividends(
                             dividendCategory: selectedCat,
+                            provisionForecasts: provisionForecasts,
+                            includeStocksInForecast: includeStocksInForecast,
                           )
                           .timeout(const Duration(seconds: 45));
                       if (ctx.mounted) {

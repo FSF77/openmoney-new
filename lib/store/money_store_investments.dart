@@ -188,12 +188,168 @@ extension MoneyStoreInvestments on MoneyStore {
     save();
   }
 
+  bool _isCustodyOpType(InvestOpType t) =>
+      t == InvestOpType.buy ||
+      t == InvestOpType.sell ||
+      t == InvestOpType.initialPosition ||
+      t == InvestOpType.split ||
+      t == InvestOpType.inplit ||
+      t == InvestOpType.bonus;
+
+  bool _isLinkedTxReconciled(InvestOperation op) {
+    final txId = op.linkedTxId;
+    if (txId == null || txId.isEmpty) return false;
+    for (final t in db.txs) {
+      if (t.id == txId) return t.rec;
+    }
+    return false;
+  }
+
+  String _clampedDateIso(int year, int month, int day) {
+    final lastDay = DateTime(year, month + 1, 0).day;
+    final clamped = day.clamp(1, lastDay);
+    return '$year-${month.toString().padLeft(2, '0')}-${clamped.toString().padLeft(2, '0')}';
+  }
+
+  int get pendingEstimatedDividendsCount => db.investOps
+      .where((o) => o.isEstimated && !_isLinkedTxReconciled(o))
+      .length;
+
+  /// Recalcula quantidades e valores das previsões futuras (`isEstimated == true`
+  /// e não conciliadas) de um ativo após compras, vendas, splits ou exclusões.
+  /// Se a posição em uma corretora zerar (`qty <= 0`), remove as previsões futuras dela.
+  void recalculateEstimatedDividendsForAsset(
+    String assetId, {
+    bool saveAfter = true,
+  }) {
+    final estimatedOps = db.investOps
+        .where((o) =>
+            o.assetId == assetId &&
+            o.isEstimated &&
+            !_isLinkedTxReconciled(o))
+        .toList();
+    if (estimatedOps.isEmpty) return;
+
+    final asset = investAssetById(assetId);
+    final cls = asset?.assetClass ?? InvestAssetClass.fii;
+    final cur = asset?.currency ?? baseCurrency;
+    var changed = false;
+
+    for (final op in estimatedOps) {
+      final qtyByAcc = InvestmentEngine.openQtyByAccountOnDate(
+        assetId: assetId,
+        ops: db.investOps,
+        asOfDateIso: op.date,
+      );
+      final newQty = qtyByAcc[op.accountId] ?? 0.0;
+      if (newQty <= 1e-8) {
+        if (op.linkedTxId != null) {
+          db.txs.removeWhere((t) => t.id == op.linkedTxId);
+        }
+        if (op.linkedTaxTxId != null) {
+          db.txs.removeWhere((t) => t.id == op.linkedTaxTxId);
+        }
+        db.investOps.removeWhere((o) => o.id == op.id);
+        changed = true;
+        continue;
+      }
+
+      if ((newQty - op.quantity).abs() > 1e-8) {
+        final rate = op.estimatedRatePerQuota ??
+            (op.quantity > 0
+                ? (op.totalCents / 100.0) / op.quantity
+                : op.unitPriceCents / 100.0);
+        final grossCents = (newQty * rate * 100.0).round();
+        final irCents =
+            op.type == InvestOpType.jcp ? (grossCents * 0.15).round() : 0;
+        final netCents = grossCents > irCents ? grossCents - irCents : 0;
+        if (netCents <= 0) {
+          if (op.linkedTxId != null) {
+            db.txs.removeWhere((t) => t.id == op.linkedTxId);
+          }
+          if (op.linkedTaxTxId != null) {
+            db.txs.removeWhere((t) => t.id == op.linkedTaxTxId);
+          }
+          db.investOps.removeWhere((o) => o.id == op.id);
+          changed = true;
+          continue;
+        }
+
+        final rateCents = (rate * 100.0).round();
+        final basePrefix = op.memo.contains('·')
+            ? op.memo.split('·').first.trim()
+            : 'Previsão ${op.type.label}';
+        final irNote = irCents > 0
+            ? ' · Bruto ${formatCurrency(grossCents, cur)} - IR 15% ${formatCurrency(irCents, cur)}'
+            : '';
+        final newMemo =
+            '$basePrefix · ${formatInvestQty(newQty, cls)} × ${formatCurrency(rateCents, cur)}$irNote';
+
+        final opIdx = db.investOps.indexWhere((o) => o.id == op.id);
+        if (opIdx >= 0) {
+          db.investOps[opIdx] = op.copyWith(
+            quantity: newQty,
+            taxCents: irCents,
+            totalCents: netCents,
+            memo: newMemo,
+            isEstimated: true,
+            estimatedRatePerQuota: rate,
+          );
+          if (op.linkedTxId != null) {
+            final txIdx = db.txs.indexWhere((t) => t.id == op.linkedTxId);
+            if (txIdx >= 0) {
+              db.txs[txIdx] = db.txs[txIdx].copyWith(
+                amt: netCents,
+                memo: newMemo,
+                rec: false,
+              );
+            }
+          }
+          changed = true;
+        }
+      }
+    }
+
+    if (changed) {
+      _indexesDirty = true;
+      if (saveAfter) save();
+    }
+  }
+
+  /// Remove todas as previsões futuras de proventos (`isEstimated == true`) ainda pendentes.
+  int clearEstimatedDividends() {
+    final toRemove = db.investOps
+        .where((o) => o.isEstimated && !_isLinkedTxReconciled(o))
+        .toList();
+    if (toRemove.isEmpty) return 0;
+
+    final txIds = <String>{};
+    final opIds = <String>{};
+    for (final op in toRemove) {
+      opIds.add(op.id);
+      if (op.linkedTxId != null && op.linkedTxId!.isNotEmpty) {
+        txIds.add(op.linkedTxId!);
+      }
+      if (op.linkedTaxTxId != null && op.linkedTaxTxId!.isNotEmpty) {
+        txIds.add(op.linkedTaxTxId!);
+      }
+    }
+    if (txIds.isNotEmpty) {
+      db.txs.removeWhere((t) => txIds.contains(t.id));
+    }
+    db.investOps.removeWhere((o) => opIds.contains(o.id));
+    _indexesDirty = true;
+    save();
+    return toRemove.length;
+  }
+
   void addInvestOperation(
     InvestOperation op, {
     bool affectAccountCash = true,
     String? dividendCategory,
     String? irCategory,
     bool? forceReconciled,
+    bool triggerForecastRecalc = true,
   }) {
     InvestOperation finalOp = op;
     if (affectAccountCash &&
@@ -228,7 +384,8 @@ extension MoneyStoreInvestments on MoneyStore {
             ? op.memo
             : 'Carteira: ${op.type.label} de $ticker',
         amt: signedAmt,
-        rec: forceReconciled ?? (op.date.compareTo(todayISO()) <= 0),
+        rec: forceReconciled ??
+            (op.isEstimated ? false : op.date.compareTo(todayISO()) <= 0),
         investOpId: op.id,
       );
       db.txs.add(tx);
@@ -257,6 +414,9 @@ extension MoneyStoreInvestments on MoneyStore {
     }
 
     db.investOps.add(finalOp);
+    if (triggerForecastRecalc && _isCustodyOpType(finalOp.type)) {
+      recalculateEstimatedDividendsForAsset(finalOp.assetId, saveAfter: false);
+    }
     _indexesDirty = true;
     save();
   }
@@ -266,6 +426,9 @@ extension MoneyStoreInvestments on MoneyStore {
     bool affectAccountCash = true,
     String? dividendCategory,
     String? irCategory,
+    bool? forceReconciled,
+    bool preserveEstimated = false,
+    bool triggerForecastRecalc = true,
   }) {
     final idx = db.investOps.indexWhere((o) => o.id == updatedOp.id);
     if (idx < 0) return;
@@ -279,7 +442,13 @@ extension MoneyStoreInvestments on MoneyStore {
             updatedOp.type == InvestOpType.initialPosition) &&
         updatedOp.totalCents > 0;
 
-    InvestOperation finalOp = updatedOp;
+    // Edição manual pelo usuário promove previsão para lançamento firme,
+    // protegendo contra sobrescritas futuras.
+    InvestOperation finalOp = (!preserveEstimated &&
+            oldOp.isEstimated &&
+            updatedOp.isEstimated)
+        ? updatedOp.copyWith(isEstimated: false, clearEstimatedRate: true)
+        : updatedOp;
 
     if (shouldHaveCashTx) {
       final asset = investAssetById(updatedOp.assetId);
@@ -313,10 +482,13 @@ extension MoneyStoreInvestments on MoneyStore {
             cat: cat,
             memo: memoText,
             amt: signedAmt,
-            rec: updatedOp.date.compareTo(todayISO()) <= 0,
-            investOpId: updatedOp.id,
+            rec: forceReconciled ??
+                (finalOp.isEstimated
+                    ? false
+                    : finalOp.date.compareTo(todayISO()) <= 0),
+            investOpId: finalOp.id,
           );
-          finalOp = updatedOp.copyWith(linkedTxId: existingTxId);
+          finalOp = finalOp.copyWith(linkedTxId: existingTxId);
         } else {
           final newTxId = uid();
           db.txs.add(Transaction(
@@ -327,10 +499,13 @@ extension MoneyStoreInvestments on MoneyStore {
             cat: cat,
             memo: memoText,
             amt: signedAmt,
-            rec: updatedOp.date.compareTo(todayISO()) <= 0,
-            investOpId: updatedOp.id,
+            rec: forceReconciled ??
+                (finalOp.isEstimated
+                    ? false
+                    : finalOp.date.compareTo(todayISO()) <= 0),
+            investOpId: finalOp.id,
           ));
-          finalOp = updatedOp.copyWith(linkedTxId: newTxId);
+          finalOp = finalOp.copyWith(linkedTxId: newTxId);
         }
       } else {
         final newTxId = uid();
@@ -342,10 +517,13 @@ extension MoneyStoreInvestments on MoneyStore {
           cat: cat,
           memo: memoText,
           amt: signedAmt,
-          rec: updatedOp.date.compareTo(todayISO()) <= 0,
-          investOpId: updatedOp.id,
+          rec: forceReconciled ??
+              (finalOp.isEstimated
+                  ? false
+                  : finalOp.date.compareTo(todayISO()) <= 0),
+          investOpId: finalOp.id,
         ));
-        finalOp = updatedOp.copyWith(linkedTxId: newTxId);
+        finalOp = finalOp.copyWith(linkedTxId: newTxId);
       }
 
       if (updatedOp.type == InvestOpType.sell && updatedOp.taxCents > 0) {
@@ -416,6 +594,13 @@ extension MoneyStoreInvestments on MoneyStore {
     }
 
     db.investOps[idx] = finalOp;
+    if (triggerForecastRecalc &&
+        (_isCustodyOpType(oldOp.type) || _isCustodyOpType(finalOp.type))) {
+      recalculateEstimatedDividendsForAsset(finalOp.assetId, saveAfter: false);
+      if (oldOp.assetId != finalOp.assetId) {
+        recalculateEstimatedDividendsForAsset(oldOp.assetId, saveAfter: false);
+      }
+    }
     _indexesDirty = true;
     save();
   }
@@ -431,6 +616,9 @@ extension MoneyStoreInvestments on MoneyStore {
       db.txs.removeWhere((t) => t.id == op.linkedTaxTxId);
     }
     db.investOps.removeAt(idx);
+    if (_isCustodyOpType(op.type)) {
+      recalculateEstimatedDividendsForAsset(op.assetId, saveAfter: false);
+    }
     _indexesDirty = true;
     save();
   }
@@ -566,10 +754,13 @@ extension MoneyStoreInvestments on MoneyStore {
   }
 
   /// Consulta proventos anunciados na B3 para FIIs e Ações ativos (Dividendos, JCP e Rendimentos),
-  /// calcula `cotas na Data-Com × valor/cota` (aplicando 15% IR na fonte para JCP)
-  /// e agenda os proventos ainda não registrados na categoria configurada.
+  /// calcula `cotas na Data-Com × valor/cota` (aplicando 15% IR na fonte para JCP),
+  /// promove eventuais previsões mensais do mesmo mês para oficiais e, quando
+  /// `provisionForecasts == true`, projeta previsões mensais até Dezembro do ano seguinte.
   Future<({
     int scheduledCount,
+    int promotedCount,
+    int forecastedCount,
     int skippedCount,
     int queriedAssetsCount,
     int assetsWithB3DataCount,
@@ -580,6 +771,9 @@ extension MoneyStoreInvestments on MoneyStore {
       syncAndScheduleFiiDividends({
     String? dividendCategory,
     int lookbackDays = 15,
+    bool provisionForecasts = true,
+    bool includeStocksInForecast = false,
+    DateTime? nowOverride,
     Map<String, List<FiiDividendEvent>>? preloadedEvents,
   }) async {
     if (dividendCategory != null && dividendCategory.trim().isNotEmpty) {
@@ -597,6 +791,8 @@ extension MoneyStoreInvestments on MoneyStore {
     if (eligibleAssets.isEmpty) {
       return (
         scheduledCount: 0,
+        promotedCount: 0,
+        forecastedCount: 0,
         skippedCount: 0,
         queriedAssetsCount: 0,
         assetsWithB3DataCount: 0,
@@ -609,11 +805,18 @@ extension MoneyStoreInvestments on MoneyStore {
     final eventsByAsset = preloadedEvents ??
         await InvestmentQuoteService.fetchFiiDividends(eligibleAssets);
 
-    final minPayDate = DateTime.now().subtract(Duration(days: lookbackDays));
+    final now = nowOverride ?? DateTime.now();
+    final minPayDate = now.subtract(Duration(days: lookbackDays));
     final minPayIso =
         '${minPayDate.year}-${minPayDate.month.toString().padLeft(2, '0')}-${minPayDate.day.toString().padLeft(2, '0')}';
+    final todayStr =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final curYm = todayStr.substring(0, 7);
+    final endYear = now.year + 1;
 
     int scheduled = 0;
+    int promoted = 0;
+    int forecasted = 0;
     int skipped = 0;
     int assetsWithB3Data = 0;
     int fallbackAssets = 0;
@@ -652,6 +855,9 @@ extension MoneyStoreInvestments on MoneyStore {
           opType = InvestOpType.fiiYield;
         }
 
+        final payYm =
+            ev.paymentDateIso.length >= 7 ? ev.paymentDateIso.substring(0, 7) : '';
+
         for (final entry in qtyByAcc.entries) {
           final accId = entry.key;
           final qty = entry.value;
@@ -664,12 +870,13 @@ extension MoneyStoreInvestments on MoneyStore {
           final netCents = grossCents > irCents ? grossCents - irCents : 0;
           if (netCents <= 0) continue;
 
-          final alreadyExists = db.investOps.any((o) =>
+          final alreadyOfficial = db.investOps.any((o) =>
+              !o.isEstimated &&
               o.assetId == asset.id &&
               o.accountId == accId &&
               o.date == ev.paymentDateIso &&
               o.type == opType);
-          if (alreadyExists) {
+          if (alreadyOfficial) {
             skipped++;
             continue;
           }
@@ -680,32 +887,249 @@ extension MoneyStoreInvestments on MoneyStore {
               : '';
           final memo =
               '${ev.source} ${opType.label} ${ev.relatedTo.isNotEmpty ? "(${ev.relatedTo}) " : ""}· Data-Com ${fmtDate(ev.lastDatePriorIso)} · ${formatInvestQty(qty, asset.assetClass)} × ${formatCurrency(rateCents, asset.currency)}$irNote';
-          addInvestOperation(
-            InvestOperation(
-              assetId: asset.id,
-              accountId: accId,
-              type: opType,
-              date: ev.paymentDateIso,
-              quantity: qty,
-              unitPriceCents: rateCents,
-              taxCents: irCents,
-              totalCents: netCents,
-              memo: memo,
-            ),
-            affectAccountCash: true,
-            dividendCategory: investDividendCategory,
-            forceReconciled: false,
-          );
-          scheduled++;
-          details.add(
-            '${asset.displayCode} (${opType.label}) · ${fmtDate(ev.paymentDateIso)} · ${formatCurrency(netCents, asset.currency)}',
-          );
+
+          final estIdx = payYm.isEmpty
+              ? -1
+              : db.investOps.indexWhere((o) =>
+                  o.isEstimated &&
+                  !_isLinkedTxReconciled(o) &&
+                  o.assetId == asset.id &&
+                  o.accountId == accId &&
+                  o.type == opType &&
+                  o.date.length >= 7 &&
+                  o.date.substring(0, 7) == payYm);
+
+          if (estIdx >= 0) {
+            final existingEst = db.investOps[estIdx];
+            updateInvestOperation(
+              existingEst.copyWith(
+                date: ev.paymentDateIso,
+                quantity: qty,
+                unitPriceCents: rateCents,
+                taxCents: irCents,
+                totalCents: netCents,
+                memo: memo,
+                isEstimated: false,
+                clearEstimatedRate: true,
+              ),
+              affectAccountCash: true,
+              dividendCategory: investDividendCategory,
+              forceReconciled: false,
+              preserveEstimated: false,
+              triggerForecastRecalc: false,
+            );
+            promoted++;
+            details.add(
+              '${asset.displayCode} (${opType.label} · Oficial) · ${fmtDate(ev.paymentDateIso)} · ${formatCurrency(netCents, asset.currency)}',
+            );
+          } else {
+            addInvestOperation(
+              InvestOperation(
+                assetId: asset.id,
+                accountId: accId,
+                type: opType,
+                date: ev.paymentDateIso,
+                quantity: qty,
+                unitPriceCents: rateCents,
+                taxCents: irCents,
+                totalCents: netCents,
+                memo: memo,
+              ),
+              affectAccountCash: true,
+              dividendCategory: investDividendCategory,
+              forceReconciled: false,
+              triggerForecastRecalc: false,
+            );
+            scheduled++;
+            details.add(
+              '${asset.displayCode} (${opType.label}) · ${fmtDate(ev.paymentDateIso)} · ${formatCurrency(netCents, asset.currency)}',
+            );
+          }
+        }
+      }
+
+      // Provisionamento de previsões mensais até Dezembro do ano seguinte
+      final canForecastAsset = provisionForecasts &&
+          (asset.assetClass == InvestAssetClass.fii ||
+              (includeStocksInForecast &&
+                  asset.assetClass == InvestAssetClass.stock));
+      if (!canForecastAsset) continue;
+
+      String? refPayDateIso;
+      double? refRate;
+      InvestOpType? refOpType;
+
+      for (final ev in events) {
+        if (ev.isAmortization || ev.ratePerQuota <= 0) continue;
+        refPayDateIso = ev.paymentDateIso;
+        refRate = ev.ratePerQuota;
+        if (ev.isJcp) {
+          refOpType = InvestOpType.jcp;
+        } else if (asset.assetClass == InvestAssetClass.stock ||
+            ev.isDividend) {
+          refOpType = InvestOpType.dividend;
+        } else {
+          refOpType = InvestOpType.fiiYield;
+        }
+        break;
+      }
+
+      if (refPayDateIso == null || refRate == null || refOpType == null) {
+        final officialOps = db.investOps
+            .where((o) =>
+                o.assetId == asset.id &&
+                !o.isEstimated &&
+                o.type.isIncome &&
+                o.quantity > 0 &&
+                o.date.length >= 10)
+            .toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+        if (officialOps.isNotEmpty) {
+          final lastOp = officialOps.first;
+          refPayDateIso = lastOp.date;
+          refOpType = lastOp.type;
+          final gross = lastOp.totalCents + lastOp.taxCents;
+          refRate = gross > 0
+              ? (gross / 100.0) / lastOp.quantity
+              : lastOp.unitPriceCents / 100.0;
+        }
+      }
+
+      if (refPayDateIso == null ||
+          refRate == null ||
+          refRate <= 0 ||
+          refOpType == null ||
+          refPayDateIso.length < 10) {
+        continue;
+      }
+
+      final refParts = refPayDateIso.split('-');
+      if (refParts.length != 3) continue;
+      final refY = int.tryParse(refParts[0]);
+      final refM = int.tryParse(refParts[1]);
+      final refD = int.tryParse(refParts[2]);
+      if (refY == null || refM == null || refD == null) continue;
+
+      final refYm = refPayDateIso.substring(0, 7);
+      int curY;
+      int curM;
+      if (refYm.compareTo(curYm) >= 0) {
+        curY = refM == 12 ? refY + 1 : refY;
+        curM = refM == 12 ? 1 : refM + 1;
+      } else {
+        final candidateThisMonth = _clampedDateIso(now.year, now.month, refD);
+        if (candidateThisMonth.compareTo(todayStr) >= 0) {
+          curY = now.year;
+          curM = now.month;
+        } else {
+          curY = now.month == 12 ? now.year + 1 : now.year;
+          curM = now.month == 12 ? 1 : now.month + 1;
+        }
+      }
+
+      while (curY < endYear || (curY == endYear && curM <= 12)) {
+        final estDateIso = _clampedDateIso(curY, curM, refD);
+        final estYm = estDateIso.substring(0, 7);
+        final qtyByAcc = InvestmentEngine.openQtyByAccountOnDate(
+          assetId: asset.id,
+          ops: db.investOps,
+          asOfDateIso: estDateIso,
+        );
+
+        for (final entry in qtyByAcc.entries) {
+          final accId = entry.key;
+          final qty = entry.value;
+          if (qty <= 1e-8) continue;
+
+          final hasOfficialInMonth = db.investOps.any((o) =>
+              !o.isEstimated &&
+              o.assetId == asset.id &&
+              o.accountId == accId &&
+              o.type == refOpType &&
+              o.date.length >= 7 &&
+              o.date.substring(0, 7) == estYm);
+          if (hasOfficialInMonth) continue;
+
+          final grossCents = (qty * refRate * 100.0).round();
+          if (grossCents <= 0) continue;
+          final irCents = refOpType == InvestOpType.jcp
+              ? (grossCents * 0.15).round()
+              : 0;
+          final netCents = grossCents > irCents ? grossCents - irCents : 0;
+          if (netCents <= 0) continue;
+
+          final rateCents = (refRate * 100.0).round();
+          final irNote = irCents > 0
+              ? ' · Bruto ${formatCurrency(grossCents, asset.currency)} - IR 15% ${formatCurrency(irCents, asset.currency)}'
+              : '';
+          final estMemo =
+              'Previsão ${refOpType.label} (base ${fmtDate(refPayDateIso)}) · ${formatInvestQty(qty, asset.assetClass)} × ${formatCurrency(rateCents, asset.currency)}$irNote';
+
+          final existingEstIdx = db.investOps.indexWhere((o) =>
+              o.isEstimated &&
+              !_isLinkedTxReconciled(o) &&
+              o.assetId == asset.id &&
+              o.accountId == accId &&
+              o.type == refOpType &&
+              o.date.length >= 7 &&
+              o.date.substring(0, 7) == estYm);
+
+          if (existingEstIdx >= 0) {
+            final existingEst = db.investOps[existingEstIdx];
+            updateInvestOperation(
+              existingEst.copyWith(
+                date: estDateIso,
+                quantity: qty,
+                unitPriceCents: rateCents,
+                taxCents: irCents,
+                totalCents: netCents,
+                memo: estMemo,
+                isEstimated: true,
+                estimatedRatePerQuota: refRate,
+              ),
+              affectAccountCash: true,
+              dividendCategory: investDividendCategory,
+              forceReconciled: false,
+              preserveEstimated: true,
+              triggerForecastRecalc: false,
+            );
+          } else {
+            addInvestOperation(
+              InvestOperation(
+                assetId: asset.id,
+                accountId: accId,
+                type: refOpType,
+                date: estDateIso,
+                quantity: qty,
+                unitPriceCents: rateCents,
+                taxCents: irCents,
+                totalCents: netCents,
+                memo: estMemo,
+                isEstimated: true,
+                estimatedRatePerQuota: refRate,
+              ),
+              affectAccountCash: true,
+              dividendCategory: investDividendCategory,
+              forceReconciled: false,
+              triggerForecastRecalc: false,
+            );
+          }
+          forecasted++;
+        }
+
+        if (curM == 12) {
+          curY++;
+          curM = 1;
+        } else {
+          curM++;
         }
       }
     }
 
     return (
       scheduledCount: scheduled,
+      promotedCount: promoted,
+      forecastedCount: forecasted,
       skippedCount: skipped,
       queriedAssetsCount: eligibleAssets.length,
       assetsWithB3DataCount: assetsWithB3Data,

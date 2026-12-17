@@ -725,6 +725,7 @@ class _ChartsDashboardViewState extends State<ChartsDashboardView> {
       for (final a in widget.store.db.investAssets) a.id: a,
     };
     for (final op in widget.store.db.investOps) {
+      if (op.isEstimated) continue;
       if (op.type != InvestOpType.dividend &&
           op.type != InvestOpType.jcp &&
           op.type != InvestOpType.fiiYield) {

@@ -421,6 +421,8 @@ class InvestOperation {
   String? linkedTaxTxId;
   String memo;
   double createdAt;
+  bool isEstimated;
+  double? estimatedRatePerQuota;
 
   InvestOperation({
     String? id,
@@ -437,6 +439,8 @@ class InvestOperation {
     this.linkedTaxTxId,
     this.memo = '',
     double? createdAt,
+    this.isEstimated = false,
+    this.estimatedRatePerQuota,
   })  : id = (id != null && id.trim().isNotEmpty) ? id.trim() : _genInvestUid(),
         totalCents = totalCents ??
             ((type == InvestOpType.buy || type == InvestOpType.initialPosition)
@@ -463,6 +467,9 @@ class InvestOperation {
       linkedTaxTxId: json['linkedTaxTxId'] as String?,
       memo: json['memo'] as String? ?? '',
       createdAt: (json['createdAt'] as num?)?.toDouble(),
+      isEstimated: json['isEstimated'] == true,
+      estimatedRatePerQuota:
+          (json['estimatedRatePerQuota'] as num?)?.toDouble(),
     );
   }
 
@@ -481,6 +488,9 @@ class InvestOperation {
         if (linkedTaxTxId != null) 'linkedTaxTxId': linkedTaxTxId,
         if (memo.isNotEmpty) 'memo': memo,
         'createdAt': createdAt,
+        if (isEstimated) 'isEstimated': true,
+        if (isEstimated && estimatedRatePerQuota != null)
+          'estimatedRatePerQuota': estimatedRatePerQuota,
       };
 
   InvestOperation copyWith({
@@ -500,6 +510,9 @@ class InvestOperation {
     bool clearLinkedTaxTx = false,
     String? memo,
     double? createdAt,
+    bool? isEstimated,
+    double? estimatedRatePerQuota,
+    bool clearEstimatedRate = false,
   }) {
     return InvestOperation(
       id: id ?? this.id,
@@ -517,6 +530,10 @@ class InvestOperation {
           clearLinkedTaxTx ? null : (linkedTaxTxId ?? this.linkedTaxTxId),
       memo: memo ?? this.memo,
       createdAt: createdAt ?? this.createdAt,
+      isEstimated: isEstimated ?? this.isEstimated,
+      estimatedRatePerQuota: clearEstimatedRate
+          ? null
+          : (estimatedRatePerQuota ?? this.estimatedRatePerQuota),
     );
   }
 }
