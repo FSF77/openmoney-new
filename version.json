@@ -1,29 +1,29 @@
 {
-  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.17",
-  "web": {
-    "version": "2026.12.17",
-    "build": 219,
-    "releaseDate": "17/12/2026"
-  },
-  "build": 219,
-  "notes": "Previsão Mensal de Proventos até Dezembro do Ano Seguinte (Proventos B3): opção padrão para FIIs (com checkbox opcional para Ações) que provisiona os próximos meses até Dez/(Ano+1) com base no último provento oficial, exibindo badge PREVISÃO em Operações e alimentando o Fluxo de Caixa Previsto / Agenda sem inflar os totais realizados nem o Saldo Conciliado. Quando novos proventos oficiais são divulgados ou há compras, vendas, splits ou exclusões de custódia, o sistema promove automaticamente a previsão para oficial e recalcula (ou remove na venda total) as quantidades futuras.",
-  "releaseDate": "17/12/2026",
-  "windows": {
-    "build": 218,
-    "version": "2026.12.16",
-    "sizeMb": 14,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.16.zip",
-    "sha256": "76d1e896443f5e746a6477c86382e6440095f0130b12100b069bc2320a15ed05",
-    "releaseDate": "16/12/2026"
-  },
-  "macos": {
-    "version": "2026.12.17",
-    "build": 219,
-    "releaseDate": "17/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.17.zip",
-    "sha256": "8a58fbd23927e75204b32bccdbeea3a0bd96d132ca987f36e4d09fd3cbb5500d",
-    "sizeMb": 13
-  },
-  "title": "OpenMoney Flutter v2026.12.17"
+    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
+    "version":  "2026.12.17",
+    "web":  {
+                "version":  "2026.12.17",
+                "build":  219,
+                "releaseDate":  "17/12/2026"
+            },
+    "build":  219,
+    "notes":  "Previsão Mensal de Proventos até Dezembro do Ano Seguinte (Proventos B3): opção padrão para FIIs (com checkbox opcional para Ações) que provisiona os próximos meses até Dez/(Ano+1) com base no último provento oficial, exibindo badge PREVISÃO em Operações e alimentando o Fluxo de Caixa Previsto / Agenda sem inflar os totais realizados nem o Saldo Conciliado. Quando novos proventos oficiais são divulgados ou há compras, vendas, splits ou exclusões de custódia, o sistema promove automaticamente a previsão para oficial e recalcula (ou remove na venda total) as quantidades futuras.",
+    "releaseDate":  "17/12/2026",
+    "windows":  {
+                    "build":  219,
+                    "version":  "2026.12.17",
+                    "sizeMb":  14,
+                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.17.zip",
+                    "sha256":  "c66f308f25065f52a5695667333ad5824a31dda02eb73585b492218c8383d416",
+                    "releaseDate":  "17/12/2026"
+                },
+    "macos":  {
+                  "version":  "2026.12.17",
+                  "build":  219,
+                  "releaseDate":  "17/12/2026",
+                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.17.zip",
+                  "sha256":  "8a58fbd23927e75204b32bccdbeea3a0bd96d132ca987f36e4d09fd3cbb5500d",
+                  "sizeMb":  13
+              },
+    "title":  "OpenMoney Flutter v2026.12.17"
 }
