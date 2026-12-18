@@ -1540,7 +1540,7 @@ class _AgendaViewState extends State<AgendaView> {
                 if (isNowDone == wasDone) return;
                 Navigator.of(ctx).pop();
                 setState(() {});
-                if (!context.mounted) return;
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(

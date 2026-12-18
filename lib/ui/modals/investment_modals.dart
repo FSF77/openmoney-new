@@ -290,7 +290,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                             : (_assetClass.isFixedIncome
                                 ? 'Código / Apelido'
                                 : 'Ticker (ex: PETR4, HGLG11, BTC)'),
-                        border: const OutlineInputBorder(),
+                        border: OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -400,7 +400,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                           labelText: _indexer == InvestFixedIncomeIndexer.cdi
                               ? 'Percentual (% do CDI)'
                               : 'Taxa (% a.a.)',
-                          border: const OutlineInputBorder(),
+                          border: OutlineInputBorder(),
                           isDense: true,
                         ),
                       ),
@@ -533,7 +533,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                         labelText: _assetClass.isPension
                             ? 'Saldo Bruto Atual (opcional)'
                             : 'Preço Atualizado (opcional)',
-                        border: const OutlineInputBorder(),
+                        border: OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -1155,7 +1155,7 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                                 _opType == InvestOpType.inplit
                             ? 'Fator (ex: 10)'
                             : 'Quantidade',
-                        border: const OutlineInputBorder(),
+                        border: OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -1175,7 +1175,7 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                                 _opType == InvestOpType.amortization
                             ? 'Valor / Unitário'
                             : 'Preço Unitário',
-                        border: const OutlineInputBorder(),
+                        border: OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -1188,7 +1188,7 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                           const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
                         labelText: 'Taxas / Corretagem',
-                        border: const OutlineInputBorder(),
+                        border: OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -1248,7 +1248,7 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                           helperText: est.oldestDaysHeld > 0
                               ? '$taxDesc · Líquido: ${formatCurrency(netCents, cur)}'
                               : 'Valor líquido estimado: ${formatCurrency(netCents, cur)}',
-                          border: const OutlineInputBorder(),
+                          border: OutlineInputBorder(),
                           isDense: true,
                         ),
                       ),

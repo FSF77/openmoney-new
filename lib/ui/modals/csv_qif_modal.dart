@@ -1653,6 +1653,7 @@ Future<void> showDatabaseFileManagerModal(
                               title: 'Escolher Base OpenMoney (.json)',
                               allowedExtensions: ['json'],
                             );
+                            if (!ctx.mounted) return;
                             if (selected != null && selected.isNotEmpty) {
                               if (store.openDatabaseFromPath(selected)) {
                                 Navigator.pop(ctx);
@@ -1688,6 +1689,7 @@ Future<void> showDatabaseFileManagerModal(
                               title: 'Escolher Local para Salvar Nova Base',
                               defaultName: 'openmoney.json',
                             );
+                            if (!ctx.mounted) return;
                             if (savePath != null && savePath.isNotEmpty) {
                               store.createNewDatabaseAtPath(savePath);
                               Navigator.pop(ctx);
@@ -1718,6 +1720,7 @@ Future<void> showDatabaseFileManagerModal(
                                   title: 'Escolher Base OpenMoney (.json)',
                                   allowedExtensions: ['json'],
                                 );
+                                if (!ctx.mounted) return;
                                 if (selected != null && selected.isNotEmpty) {
                                   if (store.openDatabaseFromPath(selected)) {
                                     Navigator.pop(ctx);
@@ -1752,6 +1755,7 @@ Future<void> showDatabaseFileManagerModal(
                                   title: 'Escolher Local para Salvar Nova Base',
                                   defaultName: 'openmoney.json',
                                 );
+                                if (!ctx.mounted) return;
                                 if (savePath != null && savePath.isNotEmpty) {
                                   store.createNewDatabaseAtPath(savePath);
                                   Navigator.pop(ctx);

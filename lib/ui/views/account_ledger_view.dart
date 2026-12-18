@@ -788,9 +788,7 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                             ],
                           ],
                         ),
-                        if (_buildOverlapSwitchChip(acc, cardOverlap, colors)
-                            case final chip?)
-                          chip,
+                        ?_buildOverlapSwitchChip(acc, cardOverlap, colors),
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -1405,9 +1403,7 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                           color: st.color,
                           icon: st.icon,
                         ),
-                      if (_buildOverlapSwitchChip(acc, cardOverlap, colors)
-                          case final chip?)
-                        chip,
+                      ?_buildOverlapSwitchChip(acc, cardOverlap, colors),
                     ],
                   ),
                 ],
@@ -1592,7 +1588,8 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                             return SizedBox(
                               width: 230,
                               child: DropdownButtonFormField<String>(
-                                value: effectiveIk,
+                                key: ValueKey('ledger_ik_${acc.id}_$effectiveIk'),
+                                initialValue: effectiveIk,
                                 isExpanded: true,
                                 style: TextStyle(
                                   fontSize: 13,
@@ -1761,7 +1758,8 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                           return SizedBox(
                             width: 118,
                             child: DropdownButtonFormField<String>(
-                              value: effectiveMode,
+                              key: ValueKey('ledger_mode_$effectiveMode'),
+                              initialValue: effectiveMode,
                               isExpanded: true,
                               style: TextStyle(
                                 fontSize: 13,

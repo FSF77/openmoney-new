@@ -386,6 +386,7 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
     if (_mode == 'recurring' && _hasEndDate) {
       final endDateVal = validateTransactionDate(_endDateCtrl.text);
       if (!endDateVal.isValid) {
+        if (!mounted) return;
         await showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -659,7 +660,8 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
                   Expanded(
                     flex: 3,
                     child: DropdownButtonFormField<String>(
-                      value: _accId,
+                      key: ValueKey('create_acc_$_accId'),
+                      initialValue: _accId,
                       isExpanded: true,
                       isDense: true,
                       style: TextStyle(fontSize: 13, color: colors.textPrimary),
@@ -786,10 +788,12 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
                     final selIk = (_customIk == null || _customIk!.isEmpty)
                         ? defaultIk
                         : _customIk!;
+                    final effectiveIk = opts.any((o) => o.key == selIk)
+                        ? selIk
+                        : opts.first.key;
                     return DropdownButtonFormField<String>(
-                      value: opts.any((o) => o.key == selIk)
-                          ? selIk
-                          : opts.first.key,
+                      key: ValueKey('create_ik_${targetAcc.id}_$effectiveIk'),
+                      initialValue: effectiveIk,
                       isExpanded: true,
                       isDense: true,
                       style: TextStyle(fontSize: 13, color: colors.textPrimary),

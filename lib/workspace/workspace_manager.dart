@@ -400,13 +400,9 @@ class WorkspaceManager extends ChangeNotifier {
     }
   }
 
-  void reorder(int oldIndex, int newIndex) {
+  void moveTab(int oldIndex, int targetIndex) {
     if (_disposed) return;
     if (oldIndex < 0 || oldIndex >= _tabs.length) return;
-    var targetIndex = newIndex;
-    if (targetIndex > oldIndex) {
-      targetIndex -= 1;
-    }
     if (targetIndex < 0 ||
         targetIndex >= _tabs.length ||
         targetIndex == oldIndex) {
@@ -416,6 +412,11 @@ class WorkspaceManager extends ChangeNotifier {
     _tabs.insert(targetIndex, moved);
     _persistTabsToConfig();
     notifyListeners();
+  }
+
+  void reorder(int oldIndex, int newIndex) {
+    final targetIndex = newIndex > oldIndex ? newIndex - 1 : newIndex;
+    moveTab(oldIndex, targetIndex);
   }
 
   Future<void> close(String id) {

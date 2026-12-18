@@ -1188,7 +1188,7 @@ class _CloudAccountDialogState extends State<_CloudAccountDialog> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             bodyContent,
-                            if (statusBanner != null) statusBanner,
+                            ?statusBanner,
                           ],
                         ),
                       ),
@@ -1223,7 +1223,7 @@ class _CloudAccountDialogState extends State<_CloudAccountDialog> {
                       child: bodyContent,
                     ),
                   ),
-                  if (statusBanner != null) statusBanner,
+                  ?statusBanner,
                 ],
               ),
             ),

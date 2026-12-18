@@ -185,7 +185,7 @@ class _CloudSyncHelpDialogState extends State<_CloudSyncHelpDialog> {
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(vertical: 8),
             itemCount: _topics.length,
-            separatorBuilder: (_, __) => Divider(
+            separatorBuilder: (_, _) => Divider(
               color: colors.borderGlass.withValues(alpha: 0.4),
               height: 1,
             ),

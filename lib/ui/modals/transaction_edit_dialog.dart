@@ -257,6 +257,7 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
 
     final dateVal = validateTransactionDate(_dateCtrl.text);
     if (!dateVal.isValid) {
+      if (!mounted) return;
       setState(() => _dateError = dateVal.error);
       await showDialog(
         context: context,
@@ -275,6 +276,7 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
     }
     final dateChanged = dateVal.isoDate != _effectiveTx.date;
     if (dateVal.isWarning && dateChanged) {
+      if (!mounted) return;
       final isDark = Theme.of(context).brightness == Brightness.dark;
       final ok = await confirmDateWarningDialog(
         context,
@@ -549,7 +551,8 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
           Expanded(
             flex: 3,
             child: DropdownButtonFormField<String>(
-              value: _accId,
+              key: ValueKey('edit_acc_$_accId'),
+              initialValue: _accId,
               isExpanded: true,
               isDense: true,
               style: TextStyle(fontSize: 13, color: colors.textPrimary),
@@ -678,9 +681,11 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
             final selIk = (_customIk == null || _customIk!.isEmpty)
                 ? defaultIk
                 : _customIk!;
+            final effectiveIk =
+                opts.any((o) => o.key == selIk) ? selIk : opts.first.key;
             return DropdownButtonFormField<String>(
-              value:
-                  opts.any((o) => o.key == selIk) ? selIk : opts.first.key,
+              key: ValueKey('edit_ik_${targetAcc.id}_$effectiveIk'),
+              initialValue: effectiveIk,
               isExpanded: true,
               isDense: true,
               style: TextStyle(fontSize: 13, color: colors.textPrimary),
@@ -755,7 +760,8 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
             children: [
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  value: selectedDest,
+                  key: ValueKey('edit_dest_${_accId}_$selectedDest'),
+                  initialValue: selectedDest,
                   isExpanded: true,
                   isDense: true,
                   style: TextStyle(fontSize: 13, color: colors.textPrimary),

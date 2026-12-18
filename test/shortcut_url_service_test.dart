@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/models/openmoney_models.dart';
-import '../lib/services/shortcut_url_service.dart';
-import '../lib/store/money_store.dart';
+import 'package:openmoney/models/openmoney_models.dart';
+import 'package:openmoney/services/shortcut_url_service.dart';
+import 'package:openmoney/store/money_store.dart';
 
 void main() {
   group('ShortcutUrlService Tests', () {

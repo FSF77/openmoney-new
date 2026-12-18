@@ -203,7 +203,7 @@ Future<String?> webPickFileAsVirtualPath({
 
           reader.setProperty(
             'onload'.toJS,
-            ((JSAny? __) {
+            ((JSAny? _) {
               try {
                 final result = reader.getProperty<JSAny?>('result'.toJS);
                 if (result != null) {
@@ -225,7 +225,7 @@ Future<String?> webPickFileAsVirtualPath({
 
           reader.setProperty(
             'onerror'.toJS,
-            ((JSAny? __) {
+            ((JSAny? _) {
               finish(null);
             }).toJS,
           );
@@ -683,6 +683,7 @@ class IOSink implements StreamConsumer<List<int>> {
 
   Future<void> flush() async {}
 
+  @override
   Future<void> close() async {
     if (_file.path.isNotEmpty) {
       _file.writeAsBytesSync(_buffer);

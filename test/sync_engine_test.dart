@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/models/openmoney_models.dart';
-import '../lib/services/cloud_sync_service.dart';
-import '../lib/services/sync_engine.dart';
+import 'package:openmoney/models/openmoney_models.dart';
+import 'package:openmoney/services/cloud_sync_service.dart';
+import 'package:openmoney/services/sync_engine.dart';
 
 void main() {
   group('SyncEngine v2 — Granular Record Diff & Real-Time Merge', () {

@@ -496,7 +496,7 @@ class _PredictionsManagementViewState extends State<PredictionsManagementView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 DropdownButtonFormField<String>(
-                  value: selectedAccId,
+                  initialValue: selectedAccId,
                   decoration: const InputDecoration(labelText: 'Conta'),
                   items: accounts.map((a) => DropdownMenuItem(value: a.id, child: Text(a.name))).toList(),
                   onChanged: (v) { if (v != null) setDlgState(() => selectedAccId = v); },
@@ -575,7 +575,7 @@ class _PredictionsManagementViewState extends State<PredictionsManagementView> {
                 if (mode == 'recurring') ...[
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: freq,
+                    initialValue: freq,
                     isDense: true,
                     style: TextStyle(fontSize: 13, color: colors.textPrimary),
                     decoration: const InputDecoration(

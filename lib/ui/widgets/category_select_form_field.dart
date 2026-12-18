@@ -169,7 +169,7 @@ class CategorySelectFormField extends StatelessWidget {
         barrierLabel: 'Fechar seletor de categoria',
         barrierColor: isMobile ? Colors.black45 : Colors.transparent,
         transitionDuration: const Duration(milliseconds: 120),
-        pageBuilder: (dialogCtx, _, __) {
+        pageBuilder: (dialogCtx, _, _) {
           final popup = _CategorySearchPopup(
             store: store,
             colors: colors,

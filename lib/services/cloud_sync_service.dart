@@ -631,7 +631,7 @@ class CloudSyncService extends ChangeNotifier {
           'password': password,
           if (inviteCode != null && inviteCode.trim().isNotEmpty)
             'inviteCode': inviteCode.trim(),
-          if (initialPayload != null) 'initialPayload': initialPayload,
+          'initialPayload': ?initialPayload,
         }),
       );
 
@@ -886,7 +886,7 @@ class CloudSyncService extends ChangeNotifier {
           'password': password,
           if (inviteCode != null && inviteCode.trim().isNotEmpty)
             'inviteCode': inviteCode.trim(),
-          if (initialPayload != null) 'initialPayload': initialPayload,
+          'initialPayload': ?initialPayload,
         }),
       );
 

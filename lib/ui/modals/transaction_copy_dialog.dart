@@ -264,6 +264,7 @@ class _TransactionCopyDialogState extends State<_TransactionCopyDialog> {
     if (_mode == 'recurring' && _hasEndDate) {
       final endDateVal = validateTransactionDate(_endDateCtrl.text);
       if (!endDateVal.isValid) {
+        if (!mounted) return;
         await showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -559,10 +560,12 @@ class _TransactionCopyDialogState extends State<_TransactionCopyDialog> {
                     final selIk = (_customIk == null || _customIk!.isEmpty)
                         ? defaultIk
                         : _customIk!;
+                    final effectiveIk = opts.any((o) => o.key == selIk)
+                        ? selIk
+                        : opts.first.key;
                     return DropdownButtonFormField<String>(
-                      value: opts.any((o) => o.key == selIk)
-                          ? selIk
-                          : opts.first.key,
+                      key: ValueKey('copy_ik_${targetAcc.id}_$effectiveIk'),
+                      initialValue: effectiveIk,
                       isExpanded: true,
                       isDense: true,
                       style: TextStyle(fontSize: 13, color: colors.textPrimary),

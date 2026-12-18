@@ -658,7 +658,7 @@ extension _CloudAccountConnectedTab on _CloudAccountDialogState {
                   : ListView.separated(
                       shrinkWrap: true,
                       itemCount: _cloudBackups.length,
-                      separatorBuilder: (_, __) =>
+                      separatorBuilder: (_, _) =>
                           Divider(color: colors.borderGlass, height: 1),
                       itemBuilder: (ctx, i) {
                         final b = _cloudBackups[i];

@@ -42,7 +42,7 @@ class WorkspaceTabBar extends StatelessWidget {
                 child: ReorderableListView.builder(
                   scrollDirection: Axis.horizontal,
                   buildDefaultDragHandles: false,
-                  onReorder: manager.reorder,
+                  onReorderItem: manager.moveTab,
                   proxyDecorator: (child, index, animation) {
                     return Material(
                       color: Colors.transparent,

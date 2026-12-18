@@ -74,7 +74,7 @@ class ChartCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (trailing != null) trailing!,
+              ?trailing,
             ],
           ),
           const SizedBox(height: 12),
@@ -146,7 +146,7 @@ class KpiCard extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       color: colors.textSecondary)),
             ),
-            if (delta != null) delta,
+            ?delta,
           ]),
           const SizedBox(height: 10),
           FittedBox(
