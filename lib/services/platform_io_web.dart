@@ -435,6 +435,7 @@ abstract class FileSystemEntity {
   }
 
   FileSystemEntity get absolute => this;
+  String resolveSymbolicLinksSync() => path;
 }
 
 class Directory extends FileSystemEntity {

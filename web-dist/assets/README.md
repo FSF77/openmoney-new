@@ -15,9 +15,9 @@
 
 | Plataforma | Versão | Pacote / Instalador | Tamanho | Data |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **macOS** | **v2026.12.17** (Build 219) | [⬇️ Baixar OpenMoney-macOS-2026.12.17.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.17.zip) | ~13 MB | 17/12/2026 |
-| 🪟 **Windows** | **v2026.12.17** (Build 219) | [⬇️ Baixar OpenMoney-Windows-2026.12.17.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.17.zip) | ~14 MB | 17/12/2026 |
-| 🌐 **Web** | **v2026.12.17** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 17/12/2026 |
+| 🍏 **macOS** | **v2026.12.18** (Build 220) | [⬇️ Baixar OpenMoney-macOS-2026.12.18.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.18.zip) | ~13 MB | 18/12/2026 |
+| 🪟 **Windows** | **v2026.12.18** (Build 220) | [⬇️ Baixar OpenMoney-Windows-2026.12.18.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.18.zip) | ~14 MB | 18/12/2026 |
+| 🌐 **Web** | **v2026.12.18** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 18/12/2026 |
 ### ⚡ Instalação Rápida via Terminal / PowerShell
 
 - **macOS** (Terminal):
@@ -875,6 +875,7 @@ OpenMoneyFlutter/
 ### Guias e Manuais do Usuário (`docs/manual/`)
 - [❓ Perguntas Frequentes (FAQ Completo do OpenMoney)](docs/manual/faq.md)
 - [Guia do Usuário: Boas-Vindas e Primeiros Passos](docs/manual/guia-boas-vindas.md)
+- [Guia do Usuário: Abas de Bases e Contas no Desktop](docs/manual/guia-abas-de-bases.md)
 - [Guia do Usuário: Agenda e Calendário Financeiro](docs/manual/guia-agenda-financeira.md)
 - [Guia do Usuário: Assistente Financeira com IA (Gemini, Claude, ChatGPT, Apple Intelligence e Siri)](docs/manual/guia-assistente-ia.md)
 - [Guia do Usuário: Atualizações do Sistema, Versionamento por Data (CalVer) e Releases](docs/manual/guia-atualizacao-e-versionamento.md)
@@ -937,6 +938,7 @@ OpenMoneyFlutter/
 - [ADR 041: Catálogo de Favorecidos, Seletor Pesquisável e Limpeza de Parcelas](docs/adr/041-payees-catalog-and-searchable-selector.md)
 - [ADR 042: Indentação de Categorias em Lote, Ações Rápidas no Extrato, Auto-Preenchimento de Transferência e Seletor de Logos](docs/adr/042-batch-edit-categories-quick-actions-transfer-autofill-and-logo-picker.md)
 - [ADR 043: Modularização do Backend Cloudflare, Pipeline de CI e Otimização de Rebuilds](docs/adr/043-cloudflare-backend-modularization-and-ci-pipeline.md)
+- [ADR 044: Abas de Múltiplas Bases e Contas no Desktop](docs/adr/044-desktop-workspace-tabs.md)
 
 ---
 
