@@ -198,6 +198,19 @@ class _SettingsViewState extends State<SettingsView> {
                         widget.store.toggleHidePatrimonyBalance(),
                   ),
                 ),
+                if (!kIsWeb) ...[
+                  const Divider(height: 20),
+                  _buildSettingRow(
+                    colors: colors,
+                    title: 'Abas de bases e contas (beta)',
+                    subtitle:
+                        'Permite manter até 5 bases locais e/ou contas Cloud abertas em abas no Desktop (sincronização pausada nas abas em segundo plano).',
+                    trailing: Switch(
+                      value: widget.store.enableWorkspaceTabs,
+                      onChanged: (v) => widget.store.setEnableWorkspaceTabs(v),
+                    ),
+                  ),
+                ],
                 const Divider(height: 20),
                 _buildSettingRow(
                   colors: colors,

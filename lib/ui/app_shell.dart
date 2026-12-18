@@ -42,6 +42,8 @@ import 'views/settings_view.dart';
 import 'widgets/ai_assistant_drawer.dart';
 import 'widgets/command_palette_modal.dart';
 import 'widgets/zoom_control_pill.dart';
+import '../workspace/workspace_manager.dart';
+import 'workspace_tab_bar.dart';
 
 part 'app_shell_sidebar.dart';
 part 'app_shell_screens.dart';
@@ -49,15 +51,23 @@ part 'app_shell_topbar.dart';
 
 class OpenMoneyAppShell extends StatefulWidget {
   final MoneyStore store;
-  const OpenMoneyAppShell({super.key, required this.store});
+  final WorkspaceManager? workspaceManager;
+  const OpenMoneyAppShell({
+    super.key,
+    required this.store,
+    this.workspaceManager,
+  });
 
   @override
   State<OpenMoneyAppShell> createState() => _OpenMoneyAppShellState();
 }
 
 class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
+  static bool _hasCheckedUpdatesThisSession = false;
   late final Listenable _shortcutReadinessListenable;
   late final ValueNotifier<bool> _cloudLoadingGate;
+  final GlobalKey<PopupMenuButtonState<String>> _addWorkspaceMenuKey =
+      GlobalKey<PopupMenuButtonState<String>>();
 
   bool _computeCloudLoadingGate() =>
       widget.store.isCloudMode &&
@@ -79,10 +89,16 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ShortcutUrlService.instance.captureFromCurrentUrl();
       _maybeOpenPendingShortcutModal();
-      UpdateService.showUpdateDialog(context, manual: false);
-      final isSmall = MediaQuery.of(context).size.width < 760;
-      if (isSmall || widget.store.startupView == 'dashboard') {
-        widget.store.navigateTo(NavModule.dashboard);
+      if (!_hasCheckedUpdatesThisSession) {
+        _hasCheckedUpdatesThisSession = true;
+        UpdateService.showUpdateDialog(context, manual: false);
+      }
+      if (!widget.store.hasInitializedShellView) {
+        widget.store.hasInitializedShellView = true;
+        final isSmall = MediaQuery.of(context).size.width < 760;
+        if (isSmall || widget.store.startupView == 'dashboard') {
+          widget.store.navigateTo(NavModule.dashboard);
+        }
       }
     });
   }
@@ -372,6 +388,54 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
             const SingleActivator(LogicalKeyboardKey.slash, control: true, shift: true): () {
               showHelpModal(context, widget.store);
             },
+            if (!kIsWeb &&
+                widget.workspaceManager != null &&
+                widget.workspaceManager!.isEnabled) ...{
+              const SingleActivator(LogicalKeyboardKey.keyT, meta: true): () {
+                if (Navigator.of(context).canPop()) return;
+                _addWorkspaceMenuKey.currentState?.showButtonMenu();
+              },
+              const SingleActivator(LogicalKeyboardKey.keyT, control: true): () {
+                if (Navigator.of(context).canPop()) return;
+                _addWorkspaceMenuKey.currentState?.showButtonMenu();
+              },
+              const SingleActivator(LogicalKeyboardKey.keyW, meta: true): () {
+                if (Navigator.of(context).canPop()) return;
+                final mgr = widget.workspaceManager!;
+                if (mgr.tabs.length > 1) {
+                  mgr.close(mgr.activeId);
+                }
+              },
+              const SingleActivator(LogicalKeyboardKey.keyW, control: true): () {
+                if (Navigator.of(context).canPop()) return;
+                final mgr = widget.workspaceManager!;
+                if (mgr.tabs.length > 1) {
+                  mgr.close(mgr.activeId);
+                }
+              },
+              for (int i = 0; i < WorkspaceManager.maxTabs; i++) ...{
+                SingleActivator(
+                  LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i),
+                  meta: true,
+                ): () {
+                  if (Navigator.of(context).canPop()) return;
+                  final mgr = widget.workspaceManager!;
+                  if (i < mgr.tabs.length) {
+                    mgr.activate(mgr.tabs[i].id);
+                  }
+                },
+                SingleActivator(
+                  LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i),
+                  control: true,
+                ): () {
+                  if (Navigator.of(context).canPop()) return;
+                  final mgr = widget.workspaceManager!;
+                  if (i < mgr.tabs.length) {
+                    mgr.activate(mgr.tabs[i].id);
+                  }
+                },
+              },
+            },
           },
           child: Focus(
             autofocus: true,
@@ -485,8 +549,19 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
                       ),
                     ),
               body: SafeArea(
-                child: Row(
+                child: Column(
                   children: [
+                    if (!kIsWeb &&
+                        isDesktopOrTablet &&
+                        widget.workspaceManager != null &&
+                        widget.workspaceManager!.isEnabled)
+                      WorkspaceTabBar(
+                        manager: widget.workspaceManager!,
+                        addMenuKey: _addWorkspaceMenuKey,
+                      ),
+                    Expanded(
+                      child: Row(
+                        children: [
                     if (isDesktopOrTablet && widget.store.isSidebarVisible)
                       RepaintBoundary(
                         child: Container(
@@ -581,6 +656,9 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
                           store: widget.store,
                         ),
                       ),
+                  ],
+                ),
+                    ),
                   ],
                 ),
               ),

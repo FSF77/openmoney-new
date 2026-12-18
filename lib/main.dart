@@ -9,6 +9,7 @@ import 'ui/app_shell.dart';
 import 'ui/theme/liquid_glass.dart';
 import 'ui/views/auth_view.dart';
 import 'ui/views/biometric_lock_view.dart';
+import 'workspace/workspace_manager.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,27 +18,39 @@ void main() async {
 
   final store = MoneyStore(autoBoot: false);
   store.boot();
+  final workspaceManager = kIsWeb ? null : WorkspaceManager(initialStore: store);
 
-  runApp(OpenMoneyApp(store: store));
+  runApp(OpenMoneyApp(store: store, workspaceManager: workspaceManager));
 }
 
 class OpenMoneyApp extends StatelessWidget {
   final MoneyStore store;
+  final WorkspaceManager? workspaceManager;
 
-  const OpenMoneyApp({super.key, required this.store});
+  const OpenMoneyApp({
+    super.key,
+    required this.store,
+    this.workspaceManager,
+  });
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge(
-        [store, CloudSyncService.instance, BiometricService.instance],
-      ),
+      listenable: workspaceManager ?? store,
       builder: (context, _) {
-        final colors = OpenMoneyColors(store.isDarkMode);
-        final cloud = CloudSyncService.instance;
-        final needsWebAuth = kIsWeb &&
-            (!cloud.isAuthenticated || cloud.isWebAuthFlowInProgress) &&
-            !cloud.isWebOfflineGuestMode;
+        final activeStore = workspaceManager?.activeStore ?? store;
+        return ListenableBuilder(
+          listenable: Listenable.merge(
+            [activeStore, CloudSyncService.instance, BiometricService.instance],
+          ),
+          builder: (context, _) {
+            OpenMoneyColors.activeAccentKey = activeStore.accentColorKey;
+            OpenMoneyColors.activeIsFlatClean = activeStore.isFlatClean;
+            final colors = OpenMoneyColors(activeStore.isDarkMode);
+            final cloud = CloudSyncService.instance;
+            final needsWebAuth = kIsWeb &&
+                (!cloud.isAuthenticated || cloud.isWebAuthFlowInProgress) &&
+                !cloud.isWebOfflineGuestMode;
 
         final themeColorScheme = ColorScheme.fromSeed(
           seedColor: colors.accent,
@@ -72,7 +85,7 @@ class OpenMoneyApp extends StatelessWidget {
         return MaterialApp(
           title: 'OpenMoney',
           debugShowCheckedModeBanner: false,
-          themeMode: store.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+          themeMode: activeStore.isDarkMode ? ThemeMode.dark : ThemeMode.light,
           theme: ThemeData(
             useMaterial3: true,
             colorScheme: themeColorScheme,
@@ -137,22 +150,30 @@ class OpenMoneyApp extends StatelessWidget {
             if (child == null) return const SizedBox.shrink();
             return MediaQuery(
               data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(store.fontScale),
+                textScaler: TextScaler.linear(activeStore.fontScale),
               ),
               child: child,
             );
           },
           home: needsWebAuth
-              ? AuthView(store: store)
+              ? AuthView(store: activeStore)
               : (!kIsWeb &&
-                      store.requireBiometricUnlock &&
+                      activeStore.requireBiometricUnlock &&
                       !BiometricService.instance.isUnlocked)
-                  ? BiometricLockView(store: store)
+                  ? BiometricLockView(store: activeStore)
                   : Scaffold(
                       backgroundColor: colors.bgPrimary,
-                      body: OpenMoneyAppShell(store: store),
+                      body: OpenMoneyAppShell(
+                        key: workspaceManager != null
+                            ? ValueKey(workspaceManager!.activeId)
+                            : null,
+                        store: activeStore,
+                        workspaceManager: workspaceManager,
+                      ),
                     ),
         );
+      },
+    );
       },
     );
   }

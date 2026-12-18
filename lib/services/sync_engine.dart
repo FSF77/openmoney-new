@@ -52,6 +52,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
   final Map<String, SyncChange> _outbox = <String, SyncChange>{};
 
   int _lastSeq = 0;
+  int _generation = 0;
   bool _hasLoadedRemoteState = false;
   bool _isRunning = false;
   bool _isSyncing = false;
@@ -70,12 +71,53 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _compactTimer;
   PlatformWebSocket? _ws;
 
+  @visibleForTesting
+  Future<({int statusCode, String body})> Function({
+    required String method,
+    required String url,
+    Map<String, String>? headers,
+    String? body,
+    Duration timeout,
+  })? httpRequestOverrideForTesting;
+
+  Future<({int statusCode, String body})> _httpRequest({
+    required String method,
+    required String url,
+    Map<String, String>? headers,
+    String? body,
+    Duration timeout = const Duration(seconds: 25),
+  }) {
+    final override = httpRequestOverrideForTesting;
+    if (override != null) {
+      return override(
+        method: method,
+        url: url,
+        headers: headers,
+        body: body,
+        timeout: timeout,
+      );
+    }
+    return platformHttpRequest(
+      method: method,
+      url: url,
+      headers: headers,
+      body: body,
+      timeout: timeout,
+    );
+  }
+
+  MoneyStore? get boundStore => _store;
   int get lastSeq => _lastSeq;
   bool get hasLoadedRemoteState => _hasLoadedRemoteState;
   int get pendingOutboxCount => _outbox.length;
   bool get isSyncing => _isSyncing;
   bool get isWsConnected => _wsConnected;
   bool get isApplyingRemote => _isApplyingRemote;
+
+  bool _isStale(int gen, String expectedUserId) =>
+      gen != _generation ||
+      expectedUserId.isEmpty ||
+      expectedUserId != CloudSyncService.instance.userId;
 
   String _seqStorageKey(String userId) => 'openmoney_sync_seq_v2_$userId';
   String _outboxStorageKey(String userId) => 'openmoney_sync_outbox_v2_$userId';
@@ -639,8 +681,11 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _refreshSessionAndPersist() async {
     final cloud = CloudSyncService.instance;
     if (!cloud.isAuthenticated || cloud.isSessionExpired) return;
+    final gen = _generation;
+    final uid = cloud.userId;
     final prevToken = cloud.authToken;
     final ok = await cloud.refreshSessionIfNeeded();
+    if (_isStale(gen, uid)) return;
     if (ok && cloud.authToken != prevToken) {
       _store?.saveCloudSessionToConfig();
     }
@@ -650,7 +695,11 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     try {
       WidgetsBinding.instance.removeObserver(this);
     } catch (_) {}
+    _generation++;
     _isRunning = false;
+    _isSyncing = false;
+    _pendingForceFullPull = false;
+    _activeSyncFuture = null;
     _hasLoadedRemoteState = false;
     _lastSeq = 0;
     _needsBackupCheck = true;
@@ -690,6 +739,10 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void resetForAccountSwitch(Database db, Map<String, dynamic> prefs) {
+    _generation++;
+    _isSyncing = false;
+    _pendingForceFullPull = false;
+    _activeSyncFuture = null;
     _outbox.clear();
     _baseline.clear();
     _lastSeq = 0;
@@ -739,17 +792,17 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  void _persistState() {
-    final userId = CloudSyncService.instance.userId;
-    if (userId.isEmpty) return;
+  void _persistState({String? userId}) {
+    final targetUserId = userId ?? CloudSyncService.instance.userId;
+    if (targetUserId.isEmpty) return;
     if (_lastSeq > 0) {
-      webLocalStorageSet(_seqStorageKey(userId), _lastSeq.toString());
+      webLocalStorageSet(_seqStorageKey(targetUserId), _lastSeq.toString());
     }
     if (_outbox.isEmpty) {
-      webLocalStorageRemove(_outboxStorageKey(userId));
+      webLocalStorageRemove(_outboxStorageKey(targetUserId));
     } else {
       final list = _outbox.values.map((e) => e.toJson()).toList();
-      webLocalStorageSet(_outboxStorageKey(userId), jsonEncode(list));
+      webLocalStorageSet(_outboxStorageKey(targetUserId), jsonEncode(list));
     }
   }
 
@@ -789,11 +842,11 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
   @visibleForTesting
   void notifyStatusForTesting() => notifyListeners();
 
-  void _persistLocalCache() {
+  void _persistLocalCache({String? userId}) {
     if (_store == null || !_hasLoadedRemoteState) return;
     if (_isSuspiciousEmptyDb(_store!.db)) return;
-    final userId = CloudSyncService.instance.userId;
-    if (userId.isEmpty) return;
+    final targetUserId = userId ?? CloudSyncService.instance.userId;
+    if (targetUserId.isEmpty) return;
     try {
       final payloadMap = _store!.db.toJson();
       final encoded = jsonEncode({
@@ -804,21 +857,24 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       });
       if (kIsWeb) {
         if (encoded.length < 2000000) {
-          webLocalStorageSet(_cacheStorageKey(userId), encoded);
+          webLocalStorageSet(_cacheStorageKey(targetUserId), encoded);
         } else {
-          webLocalStorageRemove(_cacheStorageKey(userId));
+          webLocalStorageRemove(_cacheStorageKey(targetUserId));
         }
       } else {
         // No Desktop/Mobile, grava no arquivo de cache isolado sem limite de 2MB
-        webLocalStorageSet(_cacheStorageKey(userId), encoded);
+        webLocalStorageSet(_cacheStorageKey(targetUserId), encoded);
       }
     } catch (_) {}
   }
 
   void _scheduleClientCompaction() {
+    final gen = _generation;
+    final uid = CloudSyncService.instance.userId;
     _compactTimer?.cancel();
     _compactTimer = Timer(const Duration(seconds: 4), () async {
-      if (!_isRunning ||
+      if (_isStale(gen, uid) ||
+          !_isRunning ||
           _isSyncing ||
           !_hasLoadedRemoteState ||
           _outbox.isNotEmpty ||
@@ -847,7 +903,12 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
   // Captura Automática em store.save()
   // ==========================================================================
 
-  void onLocalSave(Database db, Map<String, dynamic> prefs) {
+  void onLocalSave(
+    Database db,
+    Map<String, dynamic> prefs, {
+    MoneyStore? from,
+  }) {
+    if (from != null && !identical(_store, from)) return;
     if (_isApplyingRemote || !_hasLoadedRemoteState) return;
     final cloud = CloudSyncService.instance;
     if (!cloud.isAuthenticated) return;
@@ -869,8 +930,8 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     for (final ch in diffs) {
       _outbox['${ch.coll}/${ch.id}'] = ch;
     }
-    _persistState();
-    _persistLocalCache();
+    _persistState(userId: cloud.userId);
+    _persistLocalCache(userId: cloud.userId);
 
     if (!webIsOnline()) {
       CloudSyncService.instance.setSyncEngineStatus(
@@ -958,19 +1019,25 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     final wsUrl =
         '$wsBase/api/sync?token=${Uri.encodeQueryComponent(cloud.authToken)}';
 
+    final gen = _generation;
+    final uid = cloud.userId;
+
     _ws?.close();
     _ws = PlatformWebSocket.connect(
       wsUrl,
       onOpen: () {
+        if (_isStale(gen, uid)) return;
         _wsConnected = true;
         _wsFailCount = 0;
         _nextWsAttemptAt = null;
         notifyListeners();
       },
       onMessage: (rawMsg) {
+        if (_isStale(gen, uid)) return;
         _handleWebSocketMessage(rawMsg);
       },
       onClose: () {
+        if (_isStale(gen, uid)) return;
         _wsConnected = false;
         _wsFailCount++;
         // Backoff exponencial caso o Durable Object não esteja vinculado no painel
@@ -1067,6 +1134,10 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<bool> _executeSyncNow({required bool forceFullPull}) async {
     final cloud = CloudSyncService.instance;
+    final gen = _generation;
+    final uid = cloud.userId;
+    if (uid.isEmpty) return false;
+
     _isSyncing = true;
     if (_outbox.isNotEmpty ||
         !_hasLoadedRemoteState ||
@@ -1082,20 +1153,34 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       // 1. Se ainda não carregou o estado inicial em memória (ou foi solicitado pull completo),
       // baixa o snapshot binário Gzip (0.5ms CPU no Worker) + deltas posteriores
       if (!_hasLoadedRemoteState || _lastSeq == 0 || forceFullPull) {
-        final pulled = await _pullFullSnapshotAndDeltas();
+        final pulled = await _pullFullSnapshotAndDeltas(
+          generation: gen,
+          expectedUserId: uid,
+        );
+        if (_isStale(gen, uid)) return false;
         if (!pulled) return false;
       }
 
       // 2. Se há alterações locais na fila (Outbox), envia o lote atômico por registro
       if (_outbox.isNotEmpty) {
-        final pushed = await _flushOutboxBatch();
+        final pushed = await _flushOutboxBatch(
+          generation: gen,
+          expectedUserId: uid,
+        );
+        if (_isStale(gen, uid)) return false;
         if (!pushed) return false;
       } else {
         // 3. Caso contrário, consulta delta incremental leve desde _lastSeq
-        final pulled = await _pullDeltaIncremental(since: _lastSeq);
+        final pulled = await _pullDeltaIncremental(
+          since: _lastSeq,
+          generation: gen,
+          expectedUserId: uid,
+        );
+        if (_isStale(gen, uid)) return false;
         if (!pulled) return false;
       }
 
+      if (_isStale(gen, uid)) return false;
       cloud.setSyncEngineStatus(
         state: CloudSyncState.synced,
         revision: _lastSeq,
@@ -1103,6 +1188,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       );
       return true;
     } catch (e) {
+      if (_isStale(gen, uid)) return false;
       cloud.setSyncEngineStatus(
         state: CloudSyncState.error,
         pendingCount: _outbox.length,
@@ -1110,18 +1196,24 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       );
       return false;
     } finally {
-      _isSyncing = false;
-      notifyListeners();
+      if (gen == _generation) {
+        _isSyncing = false;
+        notifyListeners();
+      }
     }
   }
 
   /// Baixa o snapshot base via stream binário Gzip (suporta bases de 10MB+ sem limite de CPU no Worker)
   /// e aplica em seguida quaisquer registros de delta gravados em user_sync_records.
-  Future<bool> _pullFullSnapshotAndDeltas() async {
+  Future<bool> _pullFullSnapshotAndDeltas({
+    required int generation,
+    required String expectedUserId,
+  }) async {
     final cloud = CloudSyncService.instance;
     CloudDatabaseSnapshot? snap;
     for (int attempt = 0; attempt < 3; attempt++) {
       snap = await cloud.fetchDatabase();
+      if (_isStale(generation, expectedUserId)) return false;
       if (snap != null && snap.payload.isNotEmpty) {
         break;
       }
@@ -1130,6 +1222,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (attempt < 2) {
         await Future.delayed(Duration(milliseconds: 800 * (attempt + 1)));
+        if (_isStale(generation, expectedUserId)) return false;
       }
     }
     if (snap == null || snap.payload.isEmpty) {
@@ -1141,6 +1234,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       payload: snap.payload,
       preferences: snap.preferences,
       newSeq: baseSeq,
+      expectedUserId: expectedUserId,
     );
     _needsBackupCheck = false;
     _lastBackupCheckAt = DateTime.now();
@@ -1148,8 +1242,11 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     if (snap.syncSeq > baseSeq) {
       final deltaOk = await _pullDeltaIncremental(
         since: baseSeq,
+        generation: generation,
+        expectedUserId: expectedUserId,
         allowRecursiveFullPull: false,
       );
+      if (_isStale(generation, expectedUserId)) return false;
       if (!deltaOk) return false;
       _scheduleClientCompaction();
     }
@@ -1158,6 +1255,8 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<bool> _pullDeltaIncremental({
     required int since,
+    required int generation,
+    required String expectedUserId,
     bool allowRecursiveFullPull = true,
   }) async {
     final cloud = CloudSyncService.instance;
@@ -1170,7 +1269,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
         ? '$base/api/sync?since=$since&ensureBackup=1&tzOffset=$tzOffset'
         : '$base/api/sync?since=$since';
 
-    final res = await platformHttpRequest(
+    final res = await _httpRequest(
       method: 'GET',
       url: url,
       headers: {
@@ -1178,12 +1277,8 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       },
       timeout: const Duration(seconds: 25),
     );
+    if (_isStale(generation, expectedUserId)) return false;
 
-    if (res.statusCode == 401) {
-      _closeWebSocket();
-      cloud.markSessionExpired();
-      return false;
-    }
     if (res.statusCode == 401) {
       _closeWebSocket();
       cloud.markSessionExpired();
@@ -1211,7 +1306,10 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     final needFullReload = decoded['fullReloadRequired'] == true;
 
     if (needFullReload && allowRecursiveFullPull) {
-      return await _pullFullSnapshotAndDeltas();
+      return await _pullFullSnapshotAndDeltas(
+        generation: generation,
+        expectedUserId: expectedUserId,
+      );
     }
 
     final rawChanges = decoded['changes'];
@@ -1220,10 +1318,14 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
           .whereType<Map>()
           .map((m) => SyncChange.fromJson(Map<String, dynamic>.from(m)))
           .toList();
-      _applyIncomingDelta(changes, remoteSeq);
+      _applyIncomingDelta(
+        changes,
+        remoteSeq,
+        expectedUserId: expectedUserId,
+      );
     } else if (remoteSeq > _lastSeq) {
       _lastSeq = remoteSeq;
-      _persistState();
+      _persistState(userId: expectedUserId);
     }
 
     if (remoteSnapshotSeq < _lastSeq && _outbox.isEmpty) {
@@ -1233,7 +1335,10 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
-  Future<bool> _flushOutboxBatch() async {
+  Future<bool> _flushOutboxBatch({
+    required int generation,
+    required String expectedUserId,
+  }) async {
     if (_outbox.isEmpty || _store == null || !_hasLoadedRemoteState) {
       return true;
     }
@@ -1243,9 +1348,9 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
 
     final batchEntries = Map<String, SyncChange>.from(_outbox);
     final opId =
-        '${cloud.userId}_${DateTime.now().microsecondsSinceEpoch}_${batchEntries.length}';
+        '${expectedUserId}_${DateTime.now().microsecondsSinceEpoch}_${batchEntries.length}';
 
-    final res = await platformHttpRequest(
+    final res = await _httpRequest(
       method: 'POST',
       url: '$base/api/sync',
       headers: {
@@ -1259,6 +1364,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       }),
       timeout: const Duration(seconds: 25),
     );
+    if (_isStale(generation, expectedUserId)) return false;
 
     if (res.statusCode == 401) {
       _closeWebSocket();
@@ -1280,7 +1386,10 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
 
     final needFullReload = decoded['fullReloadRequired'] == true;
     if (needFullReload) {
-      return await _pullFullSnapshotAndDeltas();
+      return await _pullFullSnapshotAndDeltas(
+        generation: generation,
+        expectedUserId: expectedUserId,
+      );
     }
 
     // Remove da outbox apenas os itens que não sofreram nova edição local durante o request
@@ -1299,18 +1408,22 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
           .whereType<Map>()
           .map((m) => SyncChange.fromJson(Map<String, dynamic>.from(m)))
           .toList();
-      _applyIncomingDelta(remoteChanges, newSeq);
+      _applyIncomingDelta(
+        remoteChanges,
+        newSeq,
+        expectedUserId: expectedUserId,
+      );
     } else {
       _lastSeq = newSeq;
-      _persistState();
-      _persistLocalCache();
+      _persistState(userId: expectedUserId);
+      _persistLocalCache(userId: expectedUserId);
     }
 
     // Agenda compactação binária Gzip em background pelo cliente (zero CPU no Worker)
     _scheduleClientCompaction();
 
     // Notifica outras abas do mesmo navegador instantaneamente (0ms)
-    broadcastWebSyncSignal('sync:${cloud.userId}:$_lastSeq');
+    broadcastWebSyncSignal('sync:$expectedUserId:$_lastSeq');
     return true;
   }
 
@@ -1318,6 +1431,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     required Map<String, dynamic> payload,
     required Map<String, dynamic> preferences,
     required int newSeq,
+    String? expectedUserId,
   }) {
     final store = _store;
     if (store == null) return;
@@ -1364,14 +1478,18 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       seedBaseline(store.db, store.exportPreferencesMap());
       _lastSeq = newSeq > 0 ? newSeq : 1;
       _hasLoadedRemoteState = true;
-      _persistState();
-      _persistLocalCache();
+      _persistState(userId: expectedUserId);
+      _persistLocalCache(userId: expectedUserId);
     } finally {
       _isApplyingRemote = false;
     }
   }
 
-  void _applyIncomingDelta(List<SyncChange> changes, int newSeq) {
+  void _applyIncomingDelta(
+    List<SyncChange> changes,
+    int newSeq, {
+    String? expectedUserId,
+  }) {
     final store = _store;
     if (store == null) return;
     if (!_hasLoadedRemoteState) {
@@ -1403,8 +1521,8 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
         _lastSeq = newSeq;
       }
       _hasLoadedRemoteState = true;
-      _persistState();
-      _persistLocalCache();
+      _persistState(userId: expectedUserId);
+      _persistLocalCache(userId: expectedUserId);
     } finally {
       _isApplyingRemote = false;
     }

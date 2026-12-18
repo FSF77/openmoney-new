@@ -512,6 +512,9 @@ Localizado no diretório de dados da aplicação (`Application Support/OpenMoney
 * `agendaFilters` (`List<string>`, padrão `["bills", "income"]`): Filtros ativos persistidos na tela de Agenda / Calendário (`bills`, `income`, `done`).
 * `investDividendCategory` (`string`, padrão `"Investimentos (-) › Rendimentos"`): Categoria padrão aplicada ao creditar proventos da carteira no caixa da conta de custódia.
 * `investIrCategory` (`string`, padrão `"Investimentos (-) › IR"`): Categoria padrão aplicada ao lançar o IR retido na fonte no resgate/venda de títulos tributados de Renda Fixa / Tesouro Direto.
+* `enableWorkspaceTabs` (`bool`, padrão `false`, somente Desktop): Habilita a barra de abas para manter até 5 bases locais e/ou contas Cloud abertas simultaneamente. Preferência local do dispositivo (não sincronizada com a nuvem).
+* `workspaceTabs` (`List<Map>`, somente Desktop): Lista ordenada de descritores das abas abertas (`id`, `kind`: `'local'` | `'cloud'`, `path?`, `userId?`, `title`, `email?`), usada para restauração preguiçosa (*lazy*) ao reabrir o aplicativo.
+* `activeWorkspaceId` (`string`, somente Desktop): Identificador da aba ativa no momento da última gravação da lista de abas.
 
 ---
 

@@ -285,8 +285,17 @@ extension MoneyStorePreferences on MoneyStore {
 
   void _syncPreferencesOnWeb() {
     if (kIsWeb && CloudSyncService.instance.isAuthenticated) {
-      SyncEngine.instance.onLocalSave(db, exportPreferencesMap());
+      SyncEngine.instance.onLocalSave(db, exportPreferencesMap(), from: this);
     }
+  }
+
+  void setEnableWorkspaceTabs(bool enabled) {
+    if (kIsWeb) return;
+    enableWorkspaceTabs = enabled;
+    final cfg = _readConfig();
+    cfg['enableWorkspaceTabs'] = enabled;
+    _writeConfig(cfg);
+    _notify();
   }
 
   void toggleThemeMode() {

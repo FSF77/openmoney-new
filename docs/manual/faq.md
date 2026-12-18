@@ -502,6 +502,9 @@ Implementa **Streamable HTTP (`POST /api/mcp`, JSON-RPC 2.0, `protocolVersion: "
 ### Como os testes automatizados evitam alterar minha base ou `config.json` real?
 O `MoneyStore` e a camada de I/O nativo (`platform_io_native`) detectam `Platform.environment['FLUTTER_TEST']` e redirecionam automaticamente o diretório de suporte para uma sandbox temporária (`OpenMoney_Test_Support`), garantindo isolamento total da máquina de desenvolvimento ([ADR 031](../adr/031-test-environment-storage-isolation-and-config-guard.md)).
 
+### Posso abrir mais de uma base local ou conta Cloud ao mesmo tempo no Desktop?
+Sim. Nos aplicativos **Desktop (macOS e Windows)**, ative **Abas de bases e contas (beta)** em **Configurações → Geral & Inicialização** para manter até **5 bases locais e/ou contas Cloud** abertas em abas (com alternância via `⌘/Ctrl + 1..5`, reordenação por arrastar e soltar e fechamento via `⌘/Ctrl + W`). Abas Cloud em segundo plano pausam o WebSocket e sincronizam automaticamente ao voltar para a aba. Veja o [Guia de Abas de Bases e Contas](guia-abas-de-bases.md).
+
 ### Como compilar, testar e publicar releases oficiais?
 ```bash
 # 1. Dependências, análise estática e testes

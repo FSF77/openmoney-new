@@ -218,6 +218,8 @@ class MoneyStore extends ChangeNotifier {
   String _lastLocalDbPath = '';
   String get lastLocalDbPath => _lastLocalDbPath;
   bool _allowDestructiveOverwrite = false;
+  bool enableWorkspaceTabs = false;
+  bool hasInitializedShellView = false;
 
   NavModule activeModule = NavModule.account;
   final ValueNotifier<NavModule> navNotifier =
@@ -722,7 +724,7 @@ class MoneyStore extends ChangeNotifier {
 
   MoneyStore({
     bool autoBoot = true,
-    @visibleForTesting String? appSupportDirOverride,
+    String? appSupportDirOverride,
   }) {
     _initPaths(appSupportDirOverride: appSupportDirOverride);
     if (autoBoot) {
@@ -797,6 +799,9 @@ class MoneyStore extends ChangeNotifier {
     AuditLogManager.instance.defaultAppSupportDirPath = _appSupportDirPath;
     final cfg = _readConfig();
     applyPreferencesMap(cfg);
+    if (!kIsWeb && cfg['enableWorkspaceTabs'] is bool) {
+      enableWorkspaceTabs = cfg['enableWorkspaceTabs'] as bool;
+    }
     CloudSyncService.instance.loadSessionFromConfig(cfg);
 
     // 1. Detecção de atualização de versão ou build (Backup Imutável Obrigatório Pré-Update)
@@ -1489,6 +1494,52 @@ class MoneyStore extends ChangeNotifier {
     _debounceSaveTimer = null;
   }
 
+  void flushPendingSave() {
+    if (_debounceSaveTimer == null) return;
+    _debounceSaveTimer!.cancel();
+    _debounceSaveTimer = null;
+    if (isCloudMode || kIsWeb) {
+      SyncEngine.instance.onLocalSave(db, exportPreferencesMap(), from: this);
+    } else if (dbPath.isNotEmpty) {
+      _performDiskWrite();
+    }
+  }
+
+  void reactivateLocalWorkspace() {
+    SyncEngine.instance.stop();
+    _storageMode = 'local';
+    if (!kIsWeb && dbPath.isNotEmpty && !dbPath.startsWith('cloud://')) {
+      _lastLocalDbPath = dbPath;
+      final cfg = _readConfig();
+      cfg['storageMode'] = 'local';
+      cfg['dbPath'] = dbPath;
+      cfg['lastLocalDbPath'] = dbPath;
+      _writeConfig(cfg);
+    }
+    _notify();
+  }
+
+  void reactivateCloudWorkspace({required bool hasValidLocalCache}) {
+    _storageMode = 'cloud';
+    final cloud = CloudSyncService.instance;
+    if (cloud.isAuthenticated) {
+      dbPath = 'cloud://${cloud.userEmail}';
+    }
+    if (!kIsWeb) {
+      final baseCfg = _readConfig();
+      final cfg = cloud.isAuthenticated
+          ? cloud.exportSessionToConfig(baseCfg)
+          : baseCfg;
+      cfg['storageMode'] = 'cloud';
+      if (dbPath.isNotEmpty) {
+        cfg['dbPath'] = dbPath;
+      }
+      _writeConfig(cfg);
+    }
+    SyncEngine.instance.start(this, hasValidLocalCache: hasValidLocalCache);
+    _notify();
+  }
+
   /// Contador monotônico de revisões de dados (incrementado a cada mutação salva
   /// ou alteração remota aplicada). Usado por caches analíticos (IA/Insights)
   /// para invalidação O(1) sem varrer `db.txs`.
@@ -1503,11 +1554,11 @@ class MoneyStore extends ChangeNotifier {
 
     if (isCloudMode || kIsWeb) {
       if (immediate) {
-        SyncEngine.instance.onLocalSave(db, exportPreferencesMap());
+        SyncEngine.instance.onLocalSave(db, exportPreferencesMap(), from: this);
         return;
       }
       _debounceSaveTimer = Timer(const Duration(milliseconds: 350), () {
-        SyncEngine.instance.onLocalSave(db, exportPreferencesMap());
+        SyncEngine.instance.onLocalSave(db, exportPreferencesMap(), from: this);
       });
       return;
     }

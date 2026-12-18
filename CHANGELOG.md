@@ -9,13 +9,13 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 ## [Não Publicado]
 
 ### Adicionado
-- *(Nenhum item pendente)*
+- **Abas de Múltiplas Bases e Contas no Desktop (macOS e Windows — beta):** nova opção **Abas de bases e contas (beta)** em *Configurações → Geral & Inicialização* (desligada por padrão) que permite manter até **5 bases locais (`.json`) e/ou contas OpenMoney Cloud** abertas simultaneamente em abas com reordenação por arrastar e soltar, atalhos `⌘/Ctrl + T`, `⌘/Ctrl + W` e `⌘/Ctrl + 1..5`, tema visual preservado por conta, deduplicação por caminho canônico/`userId`, restauração preguiçosa e sincronização pausada em segundo plano com *catch-up* automático ao focar a aba ([ADR 044](docs/adr/044-desktop-workspace-tabs.md)).
 
 ### Alterado
 - *(Nenhum item pendente)*
 
 ### Corrigido
-- *(Nenhum item pendente)*
+- **Sincronização Cloud (`SyncEngine` — proteção contra troca de conta):** adicionados contador de geração (`_generation`) com verificação de `userId` esperado após cada etapa assíncrona e guarda de identidade do `MoneyStore` em `onLocalSave`, impedindo que respostas HTTP/WebSocket atrasadas ou gravações de uma sessão anterior contaminem o estado, `seq`, cache ou outbox após a troca de conta.
 
 ---
 
