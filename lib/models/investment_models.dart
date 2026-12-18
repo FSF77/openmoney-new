@@ -7,6 +7,7 @@ enum InvestAssetClass {
   bdr,
   fixedIncome,
   tesouro,
+  pension,
   crypto,
   other;
 
@@ -24,6 +25,8 @@ enum InvestAssetClass {
         return 'Renda Fixa';
       case InvestAssetClass.tesouro:
         return 'Tesouro Direto';
+      case InvestAssetClass.pension:
+        return 'Previdência';
       case InvestAssetClass.crypto:
         return 'Criptomoedas';
       case InvestAssetClass.other:
@@ -45,6 +48,8 @@ enum InvestAssetClass {
         return 'RF';
       case InvestAssetClass.tesouro:
         return 'Tesouro';
+      case InvestAssetClass.pension:
+        return 'Prev';
       case InvestAssetClass.crypto:
         return 'Cripto';
       case InvestAssetClass.other:
@@ -61,6 +66,8 @@ enum InvestAssetClass {
 
   bool get isFixedIncome => this == fixedIncome || this == tesouro;
 
+  bool get isPension => this == pension;
+
   int get maxQtyDecimals {
     switch (this) {
       case InvestAssetClass.crypto:
@@ -69,6 +76,7 @@ enum InvestAssetClass {
       case InvestAssetClass.other:
         return 4;
       case InvestAssetClass.fixedIncome:
+      case InvestAssetClass.pension:
         return 2;
       case InvestAssetClass.stock:
       case InvestAssetClass.fii:
@@ -90,6 +98,12 @@ enum InvestAssetClass {
     if (s.contains('etf')) return InvestAssetClass.etf;
     if (s.contains('bdr')) return InvestAssetClass.bdr;
     if (s.contains('tesouro')) return InvestAssetClass.tesouro;
+    if (s.contains('previd') ||
+        s.contains('pgbl') ||
+        s.contains('vgbl') ||
+        s == 'pension') {
+      return InvestAssetClass.pension;
+    }
     if (s.contains('renda fixa') ||
         s.contains('cdb') ||
         s.contains('lci') ||
@@ -240,7 +254,13 @@ class InvestAsset {
   String? liquidity; // 'daily' | 'maturity'
   bool taxExempt;
 
-  // Cotação Atualizada (em centavos inteiros)
+  // Previdência Privada (PGBL / VGBL)
+  String? pensionType; // 'VGBL' | 'PGBL'
+  String? pensionTaxRegime; // 'regressivo' | 'progressivo'
+  String? cnpj;
+  bool isCorporatePension;
+
+  // Cotação Atualizada (em centavos inteiros; em Previdência representa o Saldo Bruto Total)
   int? currentPriceCents;
   String? priceUpdatedAt;
   bool manualPrice;
@@ -261,6 +281,10 @@ class InvestAsset {
     this.maturityDate,
     this.liquidity,
     this.taxExempt = false,
+    this.pensionType,
+    this.pensionTaxRegime,
+    this.cnpj,
+    this.isCorporatePension = false,
     this.currentPriceCents,
     this.priceUpdatedAt,
     this.manualPrice = false,
@@ -273,6 +297,18 @@ class InvestAsset {
             : 'BRL';
 
   bool get isFixedIncome => assetClass.isFixedIncome;
+
+  bool get isPension => assetClass.isPension;
+
+  String get pensionBadgeSummary {
+    if (!isPension) return '';
+    final mod = (pensionType ?? 'VGBL').trim().toUpperCase();
+    final reg = (pensionTaxRegime ?? 'regressivo').toLowerCase() == 'progressivo'
+        ? 'Progressivo'
+        : 'Regressivo';
+    final corp = isCorporatePension ? ' · Corp.' : '';
+    return '$mod · $reg$corp';
+  }
 
   String get displayCode =>
       ticker.trim().isNotEmpty ? ticker.trim().toUpperCase() : name.trim();
@@ -329,6 +365,17 @@ class InvestAsset {
           ? (json['liquidity'] as String).trim()
           : null,
       taxExempt: rawTaxExempt ?? autoExempt,
+      pensionType: (json['pensionType'] as String?)?.trim().isNotEmpty == true
+          ? (json['pensionType'] as String).trim().toUpperCase()
+          : null,
+      pensionTaxRegime:
+          (json['pensionTaxRegime'] as String?)?.trim().isNotEmpty == true
+              ? (json['pensionTaxRegime'] as String).trim().toLowerCase()
+              : null,
+      cnpj: (json['cnpj'] as String?)?.trim().isNotEmpty == true
+          ? (json['cnpj'] as String).trim()
+          : null,
+      isCorporatePension: json['isCorporatePension'] as bool? ?? false,
       currentPriceCents: (json['currentPriceCents'] as num?)?.toInt(),
       priceUpdatedAt: json['priceUpdatedAt'] as String?,
       manualPrice: json['manualPrice'] as bool? ?? false,
@@ -351,6 +398,12 @@ class InvestAsset {
         if (maturityDate != null) 'maturityDate': maturityDate,
         if (liquidity != null) 'liquidity': liquidity,
         if (taxExempt) 'taxExempt': taxExempt,
+        if (pensionType != null && pensionType!.trim().isNotEmpty)
+          'pensionType': pensionType,
+        if (pensionTaxRegime != null && pensionTaxRegime!.trim().isNotEmpty)
+          'pensionTaxRegime': pensionTaxRegime,
+        if (cnpj != null && cnpj!.trim().isNotEmpty) 'cnpj': cnpj,
+        if (isCorporatePension) 'isCorporatePension': isCorporatePension,
         if (currentPriceCents != null) 'currentPriceCents': currentPriceCents,
         if (priceUpdatedAt != null) 'priceUpdatedAt': priceUpdatedAt,
         if (manualPrice) 'manualPrice': manualPrice,
@@ -372,6 +425,10 @@ class InvestAsset {
     String? maturityDate,
     String? liquidity,
     bool? taxExempt,
+    String? pensionType,
+    String? pensionTaxRegime,
+    String? cnpj,
+    bool? isCorporatePension,
     int? currentPriceCents,
     bool clearCurrentPrice = false,
     String? priceUpdatedAt,
@@ -393,6 +450,10 @@ class InvestAsset {
       maturityDate: maturityDate ?? this.maturityDate,
       liquidity: liquidity ?? this.liquidity,
       taxExempt: taxExempt ?? this.taxExempt,
+      pensionType: pensionType ?? this.pensionType,
+      pensionTaxRegime: pensionTaxRegime ?? this.pensionTaxRegime,
+      cnpj: cnpj ?? this.cnpj,
+      isCorporatePension: isCorporatePension ?? this.isCorporatePension,
       currentPriceCents:
           clearCurrentPrice ? null : (currentPriceCents ?? this.currentPriceCents),
       priceUpdatedAt:

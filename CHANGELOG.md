@@ -19,6 +19,16 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.18] — 18/12/2026 (Build 220)
+
+### Adicionado
+- **Previdência Privada (`PGBL` / `VGBL` e Corporativa) em Investimentos e Servidor MCP:** nova classe `Previdência` (`InvestAssetClass.pension`) com modalidade (`VGBL` sobre lucro / `PGBL` sobre total), regime tributário (`Regressivo` 35% → 10% em 10 anos por lote FIFO ou `Progressivo` 15% na fonte), opção de **Aporte da empresa (não debita minha conta)** para planos corporativos, atualização direta do **Saldo Bruto Atual** (com ajuste automático em novos aportes/resgates) e card de **Aportes PGBL no ano** na aba **Análise & Alocação**, com paridade integral no servidor MCP (`cloudflare/api/finance.js`, `mcp.js`, `storage.js`, incluindo exclusão de proventos `[PREVISÃO]` dos totais realizados).
+
+### Alterado
+- **Abas da tela de Investimentos simplificadas (4 abas):** removidas as abas separadas `Renda Fixa` e `Tesouro Direto`, mantendo `Posição Atual`, `Análise & Alocação`, `Aportes` e `Operações` com todos os filtros por classe (incluindo `Renda Fixa`, `Tesouro Direto` e `Previdência`) centralizados em **Posição Atual**.
+
+---
+
 ## [2026.12.17] — 17/12/2026 (Build 219)
 
 ### Adicionado

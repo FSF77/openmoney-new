@@ -43,7 +43,7 @@ class _InvestmentsViewState extends State<InvestmentsView>
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 6, vsync: this);
+    _tabCtrl = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -83,24 +83,36 @@ class _InvestmentsViewState extends State<InvestmentsView>
   }
 
   Future<void> _editPriceInline(AssetPositionSummary pos) async {
+    final isPension = pos.asset.isPension;
     final ctrl = TextEditingController(
-      text: formatInputCents(pos.currentUnitPriceCents),
+      text: formatInputCents(
+        isPension ? pos.currentGrossValueCents : pos.currentUnitPriceCents,
+      ),
     );
     final result = await showDialog<({int? priceCents, bool setAuto})>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Preço Atualizado · ${pos.asset.displayCode}'),
+        title: Text(
+          isPension
+              ? 'Atualizar Saldo Bruto · ${pos.asset.displayCode}'
+              : 'Preço Atualizado · ${pos.asset.displayCode}',
+        ),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Novo Preço Unitário',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: isPension
+                ? 'Saldo Bruto Atual (${pos.asset.currency})'
+                : 'Novo Preço Unitário',
+            helperText: isPension
+                ? 'Informe o saldo bruto atual exibido pelo banco ou seguradora.'
+                : null,
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
-          if (pos.asset.manualPrice)
+          if (pos.asset.manualPrice && !isPension)
             TextButton(
               onPressed: () =>
                   Navigator.of(ctx).pop((priceCents: null, setAuto: true)),
@@ -732,8 +744,6 @@ class _InvestmentsViewState extends State<InvestmentsView>
               Tab(height: 34, text: 'Análise & Alocação'),
               Tab(height: 34, text: 'Aportes'),
               Tab(height: 34, text: 'Operações'),
-              Tab(height: 34, text: 'Renda Fixa'),
-              Tab(height: 34, text: 'Tesouro Direto'),
             ],
           ),
         ),
@@ -747,20 +757,6 @@ class _InvestmentsViewState extends State<InvestmentsView>
               _buildAnalyticsTab(colors, summary, baseCur),
               _buildPlansTab(colors, isMobile, baseCur),
               _buildOperationsTab(colors, isMobile),
-              _buildFixedIncomeListTab(
-                colors,
-                summary,
-                isMobile,
-                assetClass: InvestAssetClass.fixedIncome,
-                emptyMessage: 'Nenhum título de Renda Fixa ativo.',
-              ),
-              _buildFixedIncomeListTab(
-                colors,
-                summary,
-                isMobile,
-                assetClass: InvestAssetClass.tesouro,
-                emptyMessage: 'Nenhum título do Tesouro Direto ativo.',
-              ),
             ],
           ),
         ),

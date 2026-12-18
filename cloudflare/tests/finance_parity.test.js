@@ -4,7 +4,10 @@ import {
   addMonthsYMJs,
   businessDaysAnbimaJs,
   computeAccountBalancesJs,
+  computePortfolioJs,
   invKeyForJs,
+  pensionIrRateJs,
+  pensionRegressiveIrRateJs,
   regressiveIrRateJs,
 } from "../api/finance.js";
 
@@ -49,4 +52,69 @@ test("businessDaysAnbimaJs skips weekends and national holidays (e.g. Tiradentes
   const cache = new Map();
   // 2026-04-20 (segunda) a 2026-04-22 (quarta): 21/04 é Tiradentes (terça) -> 1 dia útil
   assert.equal(businessDaysAnbimaJs("2026-04-20", "2026-04-22", cache), 1);
+});
+
+test("pensionRegressiveIrRateJs and computePortfolioJs handle PGBL/VGBL FIFO IR and exclude isEstimated dividends", () => {
+  assert.equal(pensionRegressiveIrRateJs(365), 35.0);
+  assert.equal(pensionRegressiveIrRateJs(1000), 30.0);
+  assert.equal(pensionRegressiveIrRateJs(1800), 25.0);
+  assert.equal(pensionRegressiveIrRateJs(2500), 20.0);
+  assert.equal(pensionRegressiveIrRateJs(3200), 15.0);
+  assert.equal(pensionRegressiveIrRateJs(4000), 10.0);
+  assert.equal(pensionIrRateJs(365, "progressivo"), 15.0);
+
+  const db = {
+    baseCurrency: "BRL",
+    investAssets: [
+      {
+        id: "vgbl1",
+        ticker: "VGBL-ITAU",
+        name: "Prev VGBL",
+        assetClass: "pension",
+        accountId: "a1",
+        pensionType: "VGBL",
+        pensionTaxRegime: "regressivo",
+        currentPriceCents: 1200000,
+      },
+      {
+        id: "pgbl1",
+        ticker: "PGBL-CORP",
+        name: "Prev PGBL",
+        assetClass: "pension",
+        accountId: "a1",
+        pensionType: "PGBL",
+        pensionTaxRegime: "regressivo",
+        isCorporatePension: true,
+        currentPriceCents: 1050000,
+      },
+      {
+        id: "mxrf1",
+        ticker: "MXRF11",
+        name: "Maxi Renda",
+        assetClass: "fii",
+        accountId: "a1",
+        currentPriceCents: 950,
+      },
+    ],
+    investOps: [
+      { id: "o1", assetId: "vgbl1", accountId: "a1", type: "initialPosition", date: "2020-01-01", quantity: 1, unitPriceCents: 1000000, totalCents: 1000000 },
+      { id: "o2", assetId: "pgbl1", accountId: "a1", type: "buy", date: "2026-06-01", quantity: 1, unitPriceCents: 1000000, totalCents: 1000000 },
+      { id: "o3", assetId: "mxrf1", accountId: "a1", type: "buy", date: "2026-10-01", quantity: 100, unitPriceCents: 950, totalCents: 95000 },
+      { id: "o4", assetId: "mxrf1", accountId: "a1", type: "fiiYield", date: "2026-12-14", quantity: 100, unitPriceCents: 10, totalCents: 950, isEstimated: false },
+      { id: "o5", assetId: "mxrf1", accountId: "a1", type: "fiiYield", date: "2027-01-14", quantity: 100, unitPriceCents: 10, totalCents: 950, isEstimated: true },
+    ],
+  };
+
+  const p = computePortfolioJs(db, { asOfIsoOverride: "2026-12-18" });
+  const vgblPos = p.positions.find((x) => x.asset.id === "vgbl1");
+  const pgblPos = p.positions.find((x) => x.asset.id === "pgbl1");
+  const mxrfPos = p.positions.find((x) => x.asset.id === "mxrf1");
+
+  // VGBL: 20% sobre lucro de R$ 2.000 = R$ 400
+  assert.equal(vgblPos.estimatedTaxCents, 40000);
+  // PGBL: 35% sobre valor bruto total de R$ 10.500 = R$ 3.675
+  assert.equal(pgblPos.estimatedTaxCents, 367500);
+  // Proventos realizados ignoram isEstimated: true
+  assert.equal(mxrfPos.totalDividendsCents, 950);
+  assert.equal(p.totalDividendsCents, 950);
 });

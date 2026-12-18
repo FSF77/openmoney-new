@@ -537,12 +537,65 @@ extension _InvestmentsOperationsTabExt on _InvestmentsViewState {
       baseCurrency: baseCur,
     );
 
+    final curYear = DateTime.now().year;
+    final hasPgbl = widget.store.db.investAssets.any((a) =>
+        !a.inactive &&
+        a.isPension &&
+        (a.pensionType ?? '').trim().toUpperCase() == 'PGBL');
+    final pgblYearCents =
+        hasPgbl ? widget.store.pgblContributionsInYearCents(curYear) : 0;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Wrap(
         spacing: 16,
         runSpacing: 16,
         children: [
+          if (hasPgbl)
+            GlassCard(
+              padding: const EdgeInsets.all(16),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.savings_outlined,
+                            size: 18, color: colors.accent),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Aportes PGBL em $curYear',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      formatCurrency(pgblYearCents, baseCur),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: colors.accent,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Aportes em PGBL são dedutíveis até 12% da renda bruta tributável anual na declaração completa do IRPF.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           GlassCard(
             padding: const EdgeInsets.all(16),
             child: ConstrainedBox(

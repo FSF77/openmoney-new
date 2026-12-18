@@ -414,11 +414,56 @@ extension MoneyStoreInvestments on MoneyStore {
     }
 
     db.investOps.add(finalOp);
+    final pensionIdx = db.investAssets.indexWhere((a) => a.id == finalOp.assetId);
+    if (pensionIdx >= 0) {
+      final pAsset = db.investAssets[pensionIdx];
+      if (pAsset.isPension && pAsset.currentPriceCents != null) {
+        if (finalOp.type == InvestOpType.buy ||
+            finalOp.type == InvestOpType.initialPosition) {
+          db.investAssets[pensionIdx] = pAsset.copyWith(
+            currentPriceCents: pAsset.currentPriceCents! + finalOp.totalCents,
+            priceUpdatedAt: DateTime.now().toIso8601String(),
+          );
+        } else if (finalOp.type == InvestOpType.sell) {
+          final grossOut = finalOp.totalCents + finalOp.taxCents;
+          final nextGross = pAsset.currentPriceCents! - grossOut;
+          db.investAssets[pensionIdx] = pAsset.copyWith(
+            currentPriceCents: nextGross > 0 ? nextGross : 0,
+            priceUpdatedAt: DateTime.now().toIso8601String(),
+          );
+        }
+      }
+    }
     if (triggerForecastRecalc && _isCustodyOpType(finalOp.type)) {
       recalculateEstimatedDividendsForAsset(finalOp.assetId, saveAfter: false);
     }
     _indexesDirty = true;
     save();
+  }
+
+  /// Soma o total aportado (Compras e Posição Inicial) em planos PGBL ativos
+  /// no ano informado, em centavos (útil para acompanhar o limite fiscal de 12% no IRPF).
+  int pgblContributionsInYearCents(int year) {
+    final prefix = '$year-';
+    final pgblIds = db.investAssets
+        .where((a) =>
+            !a.inactive &&
+            a.isPension &&
+            (a.pensionType ?? '').trim().toUpperCase() == 'PGBL')
+        .map((a) => a.id)
+        .toSet();
+    if (pgblIds.isEmpty) return 0;
+    int sum = 0;
+    for (final op in db.investOps) {
+      if (!pgblIds.contains(op.assetId)) continue;
+      if (op.type != InvestOpType.buy &&
+          op.type != InvestOpType.initialPosition) {
+        continue;
+      }
+      if (!op.date.startsWith(prefix)) continue;
+      sum += op.totalCents;
+    }
+    return sum;
   }
 
   void updateInvestOperation(

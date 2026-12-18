@@ -878,7 +878,9 @@ extension _InvestmentsPositionsTabExt on _InvestmentsViewState {
                                                             .ellipsis,
                                                       ),
                                                       Text(
-                                                        p.asset.name,
+                                                        p.asset.isPension
+                                                            ? '${p.asset.name} · ${p.asset.pensionBadgeSummary}'
+                                                            : p.asset.name,
                                                         style: TextStyle(
                                                           fontSize: 10.5,
                                                           color: colors
@@ -1346,7 +1348,9 @@ extension _InvestmentsPositionsTabExt on _InvestmentsViewState {
                 InkWell(
                   onTap: () => _editPriceInline(p),
                   child: Text(
-                    'Atual: ${formatCurrency(p.currentUnitPriceCents, cur)} ✎',
+                    p.asset.isPension
+                        ? 'Saldo Bruto: ${formatCurrency(p.currentGrossValueCents, cur)} ✎'
+                        : 'Atual: ${formatCurrency(p.currentUnitPriceCents, cur)} ✎',
                     style: TextStyle(
                         fontSize: 11.5,
                         color: colors.accent,

@@ -157,27 +157,35 @@ void main() {
     expect(find.text('Ocultar zerados'), findsOneWidget);
     expect(find.text('Corretora'), findsOneWidget);
 
-    // Filtrar por Ações atualiza o rodapé fixo
+    // Filtrar por Ações, Renda Fixa e Tesouro Direto em Posição Atual
     await t.tap(find.text('Ações'));
     await t.pump();
     expect(find.text('Totais (1 ativo)'), findsOneWidget);
 
-    // Abas separadas Renda Fixa e Tesouro Direto sem overflow no mobile
-    final rfTab = find.descendant(
-        of: find.byType(TabBar), matching: find.text('Renda Fixa'));
-    await t.ensureVisible(rfTab);
-    await t.tap(rfTab);
-    await t.pumpAndSettle();
-    expect(t.takeException(), isNull);
-    expect(find.textContaining('CDB 110% CDI'), findsOneWidget);
+    // Abas enxutas: apenas Posição Atual, Análise & Alocação, Aportes e Operações
+    expect(
+      find.descendant(of: find.byType(TabBar), matching: find.text('Renda Fixa')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+          of: find.byType(TabBar), matching: find.text('Tesouro Direto')),
+      findsNothing,
+    );
 
-    final tesouroTab = find.descendant(
-        of: find.byType(TabBar), matching: find.text('Tesouro Direto'));
-    await t.ensureVisible(tesouroTab);
-    await t.tap(tesouroTab);
-    await t.pumpAndSettle();
+    final rfChip = find.text('Renda Fixa').first;
+    await t.ensureVisible(rfChip);
+    await t.tap(rfChip);
+    await t.pump();
     expect(t.takeException(), isNull);
-    expect(find.textContaining('TESOURO IPCA+ 2029'), findsOneWidget);
+    expect(find.textContaining('CDB 110% CDI'), findsWidgets);
+
+    final tesouroChip = find.text('Tesouro Direto').first;
+    await t.ensureVisible(tesouroChip);
+    await t.tap(tesouroChip);
+    await t.pump();
+    expect(t.takeException(), isNull);
+    expect(find.textContaining('TESOURO IPCA+ 2029'), findsWidgets);
   });
 
   testWidgets(

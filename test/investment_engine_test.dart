@@ -1405,6 +1405,142 @@ void main() {
       );
     });
 
+    test('Previdência Privada (PGBL/VGBL): tabela regressiva 35%→10%, progressivo 15%, resgate FIFO, saldo manual e aporte corporativo', () {
+      // 1) Faixas da tabela regressiva da Previdência (Lei 11.053/2004)
+      expect(InvestmentEngine.pensionRegressiveIrRate(365), 35.0);
+      expect(InvestmentEngine.pensionRegressiveIrRate(1000), 30.0);
+      expect(InvestmentEngine.pensionRegressiveIrRate(1800), 25.0);
+      expect(InvestmentEngine.pensionRegressiveIrRate(2500), 20.0);
+      expect(InvestmentEngine.pensionRegressiveIrRate(3200), 15.0);
+      expect(InvestmentEngine.pensionRegressiveIrRate(4000), 10.0);
+      expect(
+        InvestmentEngine.pensionIrRate(365, taxRegime: 'progressivo'),
+        15.0,
+      );
+
+      final store = MoneyStore(autoBoot: false);
+      store.db = Database(
+        accounts: [
+          Account(id: 'itau', name: 'Itaú', type: 'Investimento', opening: 0),
+        ],
+      );
+
+      // 2) VGBL Regressivo (IR somente sobre lucro)
+      final vgbl = InvestAsset(
+        id: 'vgbl1',
+        ticker: 'VGBL-ITAU',
+        name: 'Prev Itaú VGBL',
+        assetClass: InvestAssetClass.pension,
+        accountId: 'itau',
+        pensionType: 'VGBL',
+        pensionTaxRegime: 'regressivo',
+        manualPrice: true,
+        currentPriceCents: 1200000, // R$ 12.000 bruto
+      );
+      store.addOrUpdateInvestAsset(vgbl);
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'vgbl_buy1',
+          assetId: 'vgbl1',
+          accountId: 'itau',
+          type: InvestOpType.initialPosition,
+          date: '2020-01-01', // > 6 anos em 2026-12-18 -> 20%
+          quantity: 1,
+          unitPriceCents: 1000000, // R$ 10.000 aplicado
+          totalCents: 1000000,
+        ),
+        affectAccountCash: false,
+      );
+      // Como currentPriceCents já existia (12.000), o initialPosition somou +10.000 -> ajustar saldo manual para R$ 12.000
+      store.updateAssetManualPrice('vgbl1', 1200000, manual: true);
+
+      final vgblAsset = store.investAssetById('vgbl1')!;
+      final vgblPos = InvestmentEngine.computeAssetPosition(
+        vgblAsset,
+        store.db.investOps.where((o) => o.assetId == 'vgbl1').toList(),
+        asOfDateIso: '2026-12-18',
+      );
+      expect(vgblPos.currentGrossValueCents, 1200000);
+      // Lucro = R$ 2.000; 2543 dias (6–8 anos) -> 20% de R$ 2.000 = R$ 400
+      expect(vgblPos.estimatedTaxCents, 40000);
+      expect(vgblPos.currentNetValueCents, 1160000);
+
+      // 3) PGBL Regressivo Corporativo (IR sobre valor bruto total)
+      final pgbl = InvestAsset(
+        id: 'pgbl1',
+        ticker: 'PGBL-CORP',
+        name: 'Prev Empresa PGBL',
+        assetClass: InvestAssetClass.pension,
+        accountId: 'itau',
+        pensionType: 'PGBL',
+        pensionTaxRegime: 'regressivo',
+        isCorporatePension: true,
+        manualPrice: true,
+      );
+      store.addOrUpdateInvestAsset(pgbl);
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'pgbl_buy1',
+          assetId: 'pgbl1',
+          accountId: 'itau',
+          type: InvestOpType.buy,
+          date: '2026-06-01',
+          quantity: 1,
+          unitPriceCents: 500000, // R$ 5.000 meu aporte
+          totalCents: 500000,
+        ),
+        affectAccountCash: true,
+      );
+      store.updateAssetManualPrice('pgbl1', 550000, manual: true); // R$ 5.500
+      // Aporte corporativo (empresa) não debita conta e soma no saldo bruto manual
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'pgbl_corp',
+          assetId: 'pgbl1',
+          accountId: 'itau',
+          type: InvestOpType.buy,
+          date: '2026-07-01',
+          quantity: 1,
+          unitPriceCents: 500000, // R$ 5.000 contrapartida
+          totalCents: 500000,
+          memo: 'Contrapartida da empresa',
+        ),
+        affectAccountCash: false,
+      );
+
+      final pgblAsset = store.investAssetById('pgbl1')!;
+      expect(pgblAsset.currentPriceCents, 1050000); // 5.500 + 5.000 = 10.500
+      expect(store.pgblContributionsInYearCents(2026), 1000000); // R$ 10.000 no ano
+
+      final pgblPos = InvestmentEngine.computeAssetPosition(
+        pgblAsset,
+        store.db.investOps.where((o) => o.assetId == 'pgbl1').toList(),
+        asOfDateIso: '2026-12-18',
+      );
+      expect(pgblPos.currentGrossValueCents, 1050000);
+      // PGBL <= 2 anos -> 35% sobre o valor bruto total (R$ 10.500 * 35% = R$ 3.675)
+      expect(pgblPos.estimatedTaxCents, 367500);
+
+      // 4) Resgate parcial FIFO em PGBL vs VGBL
+      final sellPgblIr = InvestmentEngine.estimateSellIr(
+        asset: pgblAsset,
+        priorOps: store.db.investOps.where((o) => o.assetId == 'pgbl1').toList(),
+        sellDateIso: '2026-12-18',
+        sellQty: 1,
+        grossSellCents: 525000, // resgate metade (R$ 5.250)
+      );
+      expect(sellPgblIr.irCents, 183750); // 35% de 5.250
+
+      final sellVgblIr = InvestmentEngine.estimateSellIr(
+        asset: vgblAsset,
+        priorOps: store.db.investOps.where((o) => o.assetId == 'vgbl1').toList(),
+        sellDateIso: '2026-12-18',
+        sellQty: 0.5,
+        grossSellCents: 600000, // metade: custo 5.000, lucro 1.000 -> 20% = 200
+      );
+      expect(sellVgblIr.irCents, 20000);
+    });
+
     test('InvestmentInsightsEngine analisa diversificação, IR, vencimento e alimenta contexto da IA Local', () {
       final now = DateTime.now();
       String fmtIso(DateTime d) =>

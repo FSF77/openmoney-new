@@ -56,8 +56,13 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
   final _subTypeCtrl = TextEditingController();
   final _rateCtrl = TextEditingController();
   final _maturityCtrl = TextEditingController();
+  final _cnpjCtrl = TextEditingController();
   final _priceCtrl = TextEditingController();
   final _memoCtrl = TextEditingController();
+
+  late String _pensionType;
+  late String _pensionTaxRegime;
+  late bool _isCorporatePension;
 
   @override
   void initState() {
@@ -80,6 +85,9 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
     _manualPrice = e?.manualPrice ?? false;
     _inactive = e?.inactive ?? false;
     _liquidity = e?.liquidity ?? 'daily';
+    _pensionType = e?.pensionType ?? 'VGBL';
+    _pensionTaxRegime = e?.pensionTaxRegime ?? 'regressivo';
+    _isCorporatePension = e?.isCorporatePension ?? false;
 
     if (e != null) {
       _tickerCtrl.text = e.ticker;
@@ -87,6 +95,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
       _subTypeCtrl.text = e.subType ?? '';
       if (e.ratePct != null) _rateCtrl.text = e.ratePct.toString().replaceAll('.', ',');
       if (e.maturityDate != null) _maturityCtrl.text = fmtDate(e.maturityDate!);
+      _cnpjCtrl.text = e.cnpj ?? '';
       if (e.currentPriceCents != null) {
         _priceCtrl.text = formatInputCents(e.currentPriceCents!);
       }
@@ -103,6 +112,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
     _subTypeCtrl.dispose();
     _rateCtrl.dispose();
     _maturityCtrl.dispose();
+    _cnpjCtrl.dispose();
     _priceCtrl.dispose();
     _memoCtrl.dispose();
     super.dispose();
@@ -148,12 +158,22 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
       maturityDate: _assetClass.isFixedIncome ? maturityIso : null,
       liquidity: _assetClass.isFixedIncome ? _liquidity : null,
       taxExempt: _assetClass.isFixedIncome ? _taxExempt : false,
+      pensionType: _assetClass.isPension ? _pensionType : null,
+      pensionTaxRegime: _assetClass.isPension ? _pensionTaxRegime : null,
+      cnpj: _assetClass.isPension && _cnpjCtrl.text.trim().isNotEmpty
+          ? _cnpjCtrl.text.trim()
+          : null,
+      isCorporatePension: _assetClass.isPension ? _isCorporatePension : false,
       currentPriceCents: parsedPrice ?? widget.existing?.currentPriceCents,
       priceUpdatedAt: parsedPrice != null
           ? DateTime.now().toIso8601String()
           : widget.existing?.priceUpdatedAt,
-      manualPrice: _manualPrice || (parsedPrice != null && _assetClass.isFixedIncome),
-      priceSource: _manualPrice ? 'Manual' : widget.existing?.priceSource,
+      manualPrice: _manualPrice ||
+          _assetClass.isPension ||
+          (parsedPrice != null && _assetClass.isFixedIncome),
+      priceSource: (_manualPrice || _assetClass.isPension)
+          ? 'Manual'
+          : widget.existing?.priceSource,
       memo: _memoCtrl.text.trim().isNotEmpty ? _memoCtrl.text.trim() : null,
       inactive: _inactive,
     );
@@ -250,6 +270,8 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                     _assetClass = v;
                     if (v == InvestAssetClass.tesouro) {
                       _subTypeCtrl.text = 'Tesouro Direto';
+                    } else if (v == InvestAssetClass.pension) {
+                      _manualPrice = true;
                     }
                   });
                 },
@@ -263,9 +285,11 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                       controller: _tickerCtrl,
                       textCapitalization: TextCapitalization.characters,
                       decoration: InputDecoration(
-                        labelText: _assetClass.isFixedIncome
-                            ? 'Código / Apelido'
-                            : 'Ticker (ex: PETR4, HGLG11, BTC)',
+                        labelText: _assetClass.isPension
+                            ? 'Código / Apelido (ex: PGBL-ITAU)'
+                            : (_assetClass.isFixedIncome
+                                ? 'Código / Apelido'
+                                : 'Ticker (ex: PETR4, HGLG11, BTC)'),
                         border: const OutlineInputBorder(),
                         isDense: true,
                       ),
@@ -405,6 +429,98 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                   onChanged: (v) => setState(() => _taxExempt = v),
                 ),
               ],
+              if (_assetClass.isPension) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _pensionType,
+                        decoration: const InputDecoration(
+                          labelText: 'Modalidade',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'VGBL', child: Text('VGBL')),
+                          DropdownMenuItem(value: 'PGBL', child: Text('PGBL')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _pensionType = v);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _pensionTaxRegime,
+                        decoration: const InputDecoration(
+                          labelText: 'Regime Tributário',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'regressivo',
+                            child: Text('Regressivo (35% → 10%)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'progressivo',
+                            child: Text('Progressivo (15% fonte)'),
+                          ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _pensionTaxRegime = v);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _subTypeCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Perfil / Subtipo (ex: Renda Fixa, Multimercado)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _cnpjCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'CNPJ do fundo (opcional)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text(
+                    'Previdência corporativa (contrapartida da empresa)',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  subtitle: Text(
+                    _pensionType == 'PGBL'
+                        ? 'PGBL: IR incide sobre o valor total · dedutível até 12% no IRPF'
+                        : 'VGBL: IR incide somente sobre os rendimentos',
+                    style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                  ),
+                  value: _isCorporatePension,
+                  onChanged: (v) => setState(() => _isCorporatePension = v),
+                ),
+              ],
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -413,9 +529,11 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                       controller: _priceCtrl,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Preço Atualizado (opcional)',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: _assetClass.isPension
+                            ? 'Saldo Bruto Atual (opcional)'
+                            : 'Preço Atualizado (opcional)',
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -667,8 +785,8 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
     final asset = widget.store.investAssetById(_assetId);
     if (asset == null ||
         _opType != InvestOpType.sell ||
-        !asset.isFixedIncome ||
-        asset.taxExempt) {
+        (!asset.isFixedIncome && !asset.isPension) ||
+        (asset.isFixedIncome && asset.taxExempt)) {
       return (irCents: 0, effectiveRatePct: 0.0, oldestDaysHeld: 0);
     }
     final qty = _parseDoubleBr(_qtyCtrl.text);
@@ -1085,9 +1203,10 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                 decoration: InputDecoration(
                   labelText: _opType == InvestOpType.sell &&
                           selectedAsset != null &&
-                          selectedAsset.isFixedIncome &&
-                          !selectedAsset.taxExempt
-                      ? 'Valor Bruto da Venda ($cur) — editável'
+                          ((selectedAsset.isFixedIncome &&
+                                  !selectedAsset.taxExempt) ||
+                              selectedAsset.isPension)
+                      ? 'Valor Bruto do Resgate / Venda ($cur) — editável'
                       : 'Total da Operação ($cur) — editável',
                   helperText:
                       'Altere o total para recalcular o preço unitário automaticamente',
@@ -1097,13 +1216,22 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
               ),
               if (_opType == InvestOpType.sell &&
                   selectedAsset != null &&
-                  selectedAsset.isFixedIncome &&
-                  !selectedAsset.taxExempt) ...[
+                  ((selectedAsset.isFixedIncome && !selectedAsset.taxExempt) ||
+                      selectedAsset.isPension)) ...[
                 const SizedBox(height: 12),
                 Builder(builder: (context) {
                   final est = _estimateIr();
                   final taxCents = parseCents(_taxCtrl.text) ?? 0;
                   final netCents = total > taxCents ? total - taxCents : 0;
+                  final isProgressivo = selectedAsset.isPension &&
+                      (selectedAsset.pensionTaxRegime ?? 'regressivo')
+                              .toLowerCase() ==
+                          'progressivo';
+                  final taxDesc = selectedAsset.isPension
+                      ? (isProgressivo
+                          ? '${selectedAsset.pensionType ?? "VGBL"} Progressivo: 15% fonte (ajuste IRPF)'
+                          : '${selectedAsset.pensionType ?? "VGBL"} Regressivo est.: ${est.effectiveRatePct.toStringAsFixed(1)}% (${est.oldestDaysHeld} dias)')
+                      : 'Tabela regressiva est.: ${est.effectiveRatePct.toStringAsFixed(1)}% (${est.oldestDaysHeld} dias)';
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1118,7 +1246,7 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                         decoration: InputDecoration(
                           labelText: 'IR Retido na Fonte ($cur)',
                           helperText: est.oldestDaysHeld > 0
-                              ? 'Tabela regressiva est.: ${est.effectiveRatePct.toStringAsFixed(1)}% (${est.oldestDaysHeld} dias) · Líquido: ${formatCurrency(netCents, cur)}'
+                              ? '$taxDesc · Líquido: ${formatCurrency(netCents, cur)}'
                               : 'Valor líquido estimado: ${formatCurrency(netCents, cur)}',
                           border: const OutlineInputBorder(),
                           isDense: true,
@@ -1219,6 +1347,29 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                   ),
                   value: _affectCash,
                   onChanged: (v) => setState(() => _affectCash = v),
+                ),
+              if (selectedAsset != null &&
+                  selectedAsset.isPension &&
+                  (_opType == InvestOpType.buy ||
+                      _opType == InvestOpType.initialPosition))
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text(
+                    'Aporte da empresa (contrapartida corporativa — não debita minha conta)',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                  value: !_affectCash,
+                  onChanged: (v) {
+                    final isCorp = v ?? false;
+                    setState(() {
+                      _affectCash = !isCorp;
+                      if (isCorp && _memoCtrl.text.trim().isEmpty) {
+                        _memoCtrl.text = 'Contrapartida da empresa';
+                      }
+                    });
+                  },
                 ),
               if (_opType.isIncome && _affectCash) ...[
                 const SizedBox(height: 6),

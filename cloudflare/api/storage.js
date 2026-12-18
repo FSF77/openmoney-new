@@ -963,7 +963,7 @@ export const MCP_TOOLS = [
       properties: {
         assetClass: {
           type: "string",
-          description: "Filtrar por classe: stock, fii, etf, bdr, fixedIncome, tesouro, crypto, other",
+          description: "Filtrar por classe: stock, fii, etf, bdr, fixedIncome, tesouro, pension, crypto, other",
         },
         accountId: {
           type: "string",

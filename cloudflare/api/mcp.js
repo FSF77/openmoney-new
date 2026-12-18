@@ -695,9 +695,25 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
     report += `- **Caixa Livre em Corretoras:** ${formatCurrencyCents(investCash, baseCur)}\n`;
     report += `- **Aplicado (Custo):** ${formatCurrencyCents(portfolio.totalCostBasisCents, baseCur)}\n`;
     report += `- **Valor Atual Bruto:** ${formatCurrencyCents(portfolio.totalMarketValueGrossCents, baseCur)}\n`;
-    report += `- **IR Estimado (Renda Fixa):** ${formatCurrencyCents(portfolio.totalEstimatedTaxCents, baseCur)} | **Líquido Estimado:** ${formatCurrencyCents(portfolio.totalMarketValueNetCents, baseCur)}\n`;
+    report += `- **IR Estimado (RF/Previdência):** ${formatCurrencyCents(portfolio.totalEstimatedTaxCents, baseCur)} | **Líquido Estimado:** ${formatCurrencyCents(portfolio.totalMarketValueNetCents, baseCur)}\n`;
     report += `- **Rentabilidade Aberta (Bruta):** ${formatCurrencyCents(portfolio.totalUnrealizedPnlCents, baseCur)} (${portfolio.totalUnrealizedPnlPct.toFixed(2)}%)\n`;
-    report += `- **Lucro Realizado + Proventos:** ${formatCurrencyCents(portfolio.totalRealizedPnlCents + portfolio.totalDividendsCents, baseCur)} (Realiz.: ${formatCurrencyCents(portfolio.totalRealizedPnlCents, baseCur)} | Prov.: ${formatCurrencyCents(portfolio.totalDividendsCents, baseCur)})\n\n`;
+    report += `- **Lucro Realizado + Proventos:** ${formatCurrencyCents(portfolio.totalRealizedPnlCents + portfolio.totalDividendsCents, baseCur)} (Realiz.: ${formatCurrencyCents(portfolio.totalRealizedPnlCents, baseCur)} | Prov.: ${formatCurrencyCents(portfolio.totalDividendsCents, baseCur)})\n`;
+    const curYearStr = `${brNow.getUTCFullYear()}-`;
+    const pgblIds = new Set(
+      (Array.isArray(db.investAssets) ? db.investAssets : [])
+        .filter((a) => !a.inactive && a.assetClass === "pension" && String(a.pensionType || "").toUpperCase() === "PGBL")
+        .map((a) => a.id)
+    );
+    if (pgblIds.size > 0) {
+      let pgblYearCents = 0;
+      for (const o of Array.isArray(db.investOps) ? db.investOps : []) {
+        if (!pgblIds.has(o.assetId)) continue;
+        if (o.type !== "buy" && o.type !== "initialPosition") continue;
+        if (String(o.date || "").startsWith(curYearStr)) pgblYearCents += Number(o.totalCents || 0);
+      }
+      report += `- **Aportes PGBL em ${brNow.getUTCFullYear()}:** ${formatCurrencyCents(pgblYearCents, baseCur)} *(dedutível até 12% da renda bruta tributável no IRPF)*\n`;
+    }
+    report += `\n`;
 
     const classEntries = Object.entries(portfolio.byClass).sort((a, b) => b[1] - a[1]);
     if (classEntries.length > 0 && portfolio.totalMarketValueGrossCents > 0) {
@@ -789,7 +805,10 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
       const irInfo = p.estimatedTaxCents > 0
         ? ` | Líq.: ${formatCurrencyCents(p.currentNetValueCents, cur)} (IR ${p.irRatePct.toFixed(1)}%)`
         : "";
-      return `- **${p.asset.ticker}** (${INVEST_CLASS_LABELS_JS[p.asset.assetClass] || p.asset.assetClass}) | Qtde: ${p.currentQty} | PM Compra: ${formatCurrencyCents(p.avgBuyPriceCents, cur)} | Preço: ${formatCurrencyCents(p.currentUnitPriceCents, cur)} | Bruto: **${formatCurrencyCents(p.currentGrossValueCents, cur)}**${irInfo} | Rentab.: ${formatCurrencyCents(p.unrealizedPnlCents, cur)} (${p.unrealizedPnlPct.toFixed(2)}%) | Prov.: ${formatCurrencyCents(p.totalDividendsCents, cur)}`;
+      const pensionMeta = p.asset.assetClass === "pension"
+        ? ` · ${String(p.asset.pensionType || "VGBL").toUpperCase()} ${String(p.asset.pensionTaxRegime || "regressivo").toLowerCase() === "progressivo" ? "Progressivo" : "Regressivo"}${p.asset.isCorporatePension ? " · Corp." : ""}`
+        : "";
+      return `- **${p.asset.ticker}** (${INVEST_CLASS_LABELS_JS[p.asset.assetClass] || p.asset.assetClass}${pensionMeta}) | Qtde: ${p.currentQty} | PM Compra: ${formatCurrencyCents(p.avgBuyPriceCents, cur)} | Preço: ${formatCurrencyCents(p.currentUnitPriceCents, cur)} | Bruto: **${formatCurrencyCents(p.currentGrossValueCents, cur)}**${irInfo} | Rentab.: ${formatCurrencyCents(p.unrealizedPnlCents, cur)} (${p.unrealizedPnlPct.toFixed(2)}%) | Prov.: ${formatCurrencyCents(p.totalDividendsCents, cur)}`;
     });
     return `### Posições da Carteira (${list.length}):\n\n${lines.join("\n")}`;
   }
@@ -834,8 +853,9 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
       const acc = accMap.get(op.accountId);
       const cur = a?.currency || db.baseCurrency || "BRL";
       const taxStr = op.taxCents > 0 ? ` | IR: ${formatCurrencyCents(op.taxCents, cur)}` : "";
+      const estTag = op.isEstimated ? " [PREVISÃO]" : "";
       const memoStr = op.memo ? ` — "${op.memo}"` : "";
-      return `- **${op.date}** | ${INVEST_OP_LABELS_JS[op.type] || op.type} | **${a?.ticker || op.assetId}** | Qtde: ${op.quantity} × ${formatCurrencyCents(op.unitPriceCents, cur)} = **${formatCurrencyCents(op.totalCents, cur)}**${taxStr} | ${acc?.name || op.accountId}${memoStr}`;
+      return `- **${op.date}** | ${INVEST_OP_LABELS_JS[op.type] || op.type}${estTag} | **${a?.ticker || op.assetId}** | Qtde: ${op.quantity} × ${formatCurrencyCents(op.unitPriceCents, cur)} = **${formatCurrencyCents(op.totalCents, cur)}**${taxStr} | ${acc?.name || op.accountId}${memoStr}`;
     });
     return `### Operações de Investimentos (${sliced.length} de ${ops.length}):\n\n${lines.join("\n")}`;
   }
@@ -949,6 +969,17 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
 
     db.investOps.push(op);
     syncChanges.push({ coll: "investOps", id: op.id, data: op, deleted: false });
+    if (asset.assetClass === "pension" && asset.currentPriceCents != null) {
+      if (opType === "buy" || opType === "initialPosition") {
+        asset.currentPriceCents = Number(asset.currentPriceCents) + totalCents;
+        asset.priceUpdatedAt = new Date().toISOString();
+        syncChanges.push({ coll: "investAssets", id: asset.id, data: asset, deleted: false });
+      } else if (opType === "sell") {
+        asset.currentPriceCents = Math.max(0, Number(asset.currentPriceCents) - (totalCents + taxCents));
+        asset.priceUpdatedAt = new Date().toISOString();
+        syncChanges.push({ coll: "investAssets", id: asset.id, data: asset, deleted: false });
+      }
+    }
     await saveDecryptedUserDatabase(env, userId, db, preferences, syncChanges);
 
     return `Operação registrada: **${INVEST_OP_LABELS_JS[opType] || opType}** de **${qty} ${asset.ticker}** em **${date}** (${formatCurrencyCents(totalCents, asset.currency || db.baseCurrency || "BRL")}) na conta **${targetAcc.name}**.`;

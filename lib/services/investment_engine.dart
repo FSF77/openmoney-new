@@ -194,6 +194,26 @@ class InvestmentEngine {
     return 15.0;
   }
 
+  /// Tabela Regressiva da Previdência Privada (Lei 11.053/2004):
+  /// ≤2a: 35% · 2–4a: 30% · 4–6a: 25% · 6–8a: 20% · 8–10a: 15% · >10a: 10%.
+  static double pensionRegressiveIrRate(int daysHeld) {
+    if (daysHeld <= 730) return 35.0;
+    if (daysHeld <= 1460) return 30.0;
+    if (daysHeld <= 2190) return 25.0;
+    if (daysHeld <= 2920) return 20.0;
+    if (daysHeld <= 3650) return 15.0;
+    return 10.0;
+  }
+
+  /// Alíquota de IR na fonte para Previdência Privada:
+  /// Progressivo: 15% na fonte (com ajuste na DAA); Regressivo: tabela por prazo.
+  static double pensionIrRate(int daysHeld, {String? taxRegime}) {
+    if ((taxRegime ?? 'regressivo').trim().toLowerCase() == 'progressivo') {
+      return 15.0;
+    }
+    return pensionRegressiveIrRate(daysHeld);
+  }
+
   static double _annualRateForFixedIncome(
     InvestAsset asset,
     MarketIndicators indicators,
@@ -270,7 +290,7 @@ class InvestmentEngine {
           if (currentQty > 1e-8) {
             avgBuyPriceCents = (currentCostBasisCents / currentQty).round();
           }
-          if (asset.isFixedIncome) {
+          if (asset.isFixedIncome || asset.isPension) {
             rfLots.add((date: op.date, costCents: opCost));
           }
           break;
@@ -296,7 +316,8 @@ class InvestmentEngine {
             currentQty = 0.0;
             currentCostBasisCents = 0;
             rfLots.clear();
-          } else if (asset.isFixedIncome && rfLots.isNotEmpty) {
+          } else if ((asset.isFixedIncome || asset.isPension) &&
+              rfLots.isNotEmpty) {
             var remainingToDeduct = costBasisSold;
             while (remainingToDeduct > 0 && rfLots.isNotEmpty) {
               final first = rfLots.first;
@@ -408,6 +429,57 @@ class InvestmentEngine {
         final grossProfit = currentGrossValueCents - currentCostBasisCents;
         if (grossProfit > 0 && irRatePct > 0) {
           estimatedTaxCents = (grossProfit * (irRatePct / 100.0)).round();
+        }
+      } else if (asset.isPension) {
+        currentGrossValueCents =
+            asset.currentPriceCents ?? currentCostBasisCents;
+        currentUnitPriceCents = currentQty > 1e-8
+            ? (currentGrossValueCents / currentQty).round()
+            : currentGrossValueCents;
+
+        final isPgbl =
+            (asset.pensionType ?? 'VGBL').trim().toUpperCase() == 'PGBL';
+        if (rfLots.isNotEmpty) {
+          final totalLotCost =
+              rfLots.fold<int>(0, (sum, l) => sum + l.costCents);
+          double taxSum = 0.0;
+          double totalBase = 0.0;
+          int oldestDays = 0;
+          for (final lot in rfLots) {
+            final lotDate = _parseDateSafe(lot.date);
+            final lotDays = max(0, asOf.difference(lotDate).inDays);
+            if (lotDays > oldestDays) oldestDays = lotDays;
+            final share = totalLotCost > 0
+                ? lot.costCents / totalLotCost
+                : 1.0 / rfLots.length;
+            final lotGross = currentGrossValueCents * share;
+            final lotBase =
+                isPgbl ? lotGross : max(0.0, lotGross - lot.costCents);
+            final rate = pensionIrRate(
+              lotDays,
+              taxRegime: asset.pensionTaxRegime,
+            );
+            totalBase += lotBase;
+            taxSum += lotBase * (rate / 100.0);
+          }
+          daysHeld = oldestDays;
+          estimatedTaxCents = taxSum.round();
+          irRatePct = totalBase > 0
+              ? (taxSum / totalBase) * 100.0
+              : pensionIrRate(oldestDays, taxRegime: asset.pensionTaxRegime);
+        } else {
+          final oldestDate = sortedOps.isNotEmpty
+              ? _parseDateSafe(sortedOps.first.date)
+              : asOf;
+          daysHeld = max(0, asOf.difference(oldestDate).inDays);
+          irRatePct =
+              pensionIrRate(daysHeld, taxRegime: asset.pensionTaxRegime);
+          final taxBase = isPgbl
+              ? currentGrossValueCents
+              : max(0, currentGrossValueCents - currentCostBasisCents);
+          if (taxBase > 0 && irRatePct > 0) {
+            estimatedTaxCents = (taxBase * (irRatePct / 100.0)).round();
+          }
         }
       } else {
         currentGrossValueCents = (currentQty * currentUnitPriceCents).round();
@@ -603,8 +675,8 @@ class InvestmentEngine {
     required int grossSellCents,
     int feesCents = 0,
   }) {
-    if (!asset.isFixedIncome ||
-        asset.taxExempt ||
+    if ((!asset.isFixedIncome && !asset.isPension) ||
+        (asset.isFixedIncome && asset.taxExempt) ||
         sellQty <= 1e-8 ||
         grossSellCents <= 0) {
       return (irCents: 0, effectiveRatePct: 0.0, oldestDaysHeld: 0);
@@ -657,6 +729,8 @@ class InvestmentEngine {
     int totalProfit = 0;
     int oldestDays = 0;
 
+    final isPgbl = asset.isPension &&
+        (asset.pensionType ?? 'VGBL').trim().toUpperCase() == 'PGBL';
     for (final lot in lots) {
       if (remToSell <= 1e-8) break;
       final usedQty = min(remToSell, lot.qty);
@@ -664,15 +738,18 @@ class InvestmentEngine {
           ? (lot.costCents * (usedQty / lot.qty)).round()
           : 0;
       final lotProceeds = (netBeforeTax * (usedQty / sellQty)).round();
-      final lotProfit = max(0, lotProceeds - usedCost);
+      final lotTaxBase =
+          isPgbl ? lotProceeds : max(0, lotProceeds - usedCost);
 
       final lotDt = _parseDateSafe(lot.date);
       final days = max(0, sellDt.difference(lotDt).inDays);
       if (days > oldestDays) oldestDays = days;
-      final rate = regressiveIrRate(days, taxExempt: false);
+      final rate = asset.isPension
+          ? pensionIrRate(days, taxRegime: asset.pensionTaxRegime)
+          : regressiveIrRate(days, taxExempt: false);
 
-      totalProfit += lotProfit;
-      totalIr += lotProfit * (rate / 100.0);
+      totalProfit += lotTaxBase;
+      totalIr += lotTaxBase * (rate / 100.0);
       remToSell -= usedQty;
     }
 
