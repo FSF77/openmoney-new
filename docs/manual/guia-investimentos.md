@@ -1,6 +1,6 @@
-# Guia do Usuário: Carteira de Investimentos (Ações, FIIs, Renda Fixa, Tesouro e Cripto)
+# Guia do Usuário: Carteira de Investimentos (Ações, FIIs, Renda Fixa, Tesouro, Previdência e Cripto)
 
-Gerencie sua carteira de **Ações**, **FIIs**, **ETFs**, **BDRs**, **Renda Fixa (CDB, RDB, LC, LCI, LCA, Debêntures, CRI/CRA)**, **Tesouro Direto** e **Criptomoedas** diretamente no OpenMoney (macOS, Windows, Web e Mobile), com cálculo automático de **Preço Médio de Compra e Venda**, **IR Regressivo**, **Proventos** e **Saldo Atualizado da Conta de Investimentos**.
+Gerencie sua carteira de **Ações**, **FIIs**, **ETFs**, **BDRs**, **Renda Fixa (CDB, RDB, LC, LCI, LCA, Debêntures, CRI/CRA)**, **Tesouro Direto**, **Previdência Privada (PGBL / VGBL e Corporativa)** e **Criptomoedas** diretamente no OpenMoney (macOS, Windows, Web e Mobile), com cálculo automático de **Preço Médio de Compra e Venda**, **IR Regressivo**, **Proventos** e **Saldo Atualizado da Conta de Investimentos**.
 
 ---
 
@@ -70,11 +70,39 @@ Se você já transferia dinheiro da Conta Corrente (ex: *Nubank*) para a Conta I
 - **Previsão mensal automática até Dezembro do ano seguinte:** com a opção **Provisionar previsão mensal** marcada (padrão para FIIs, com opção de incluir Ações), o OpenMoney também projeta os meses futuros até o fim do próximo ano usando o último rendimento oficial, para dar visibilidade no **Fluxo de Caixa Previsto** e na **Agenda**. Quando o valor oficial do mês sai, a previsão é substituída automaticamente pelos dados oficiais (sem duplicar); se você comprar ou vender cotas, as quantidades futuras são recalculadas na hora (e removidas em caso de venda total).
 - A categoria padrão é **`Investimentos (+) › Dividendos`** (customizável diretamente no modal de agendamento ou nos lançamentos de proventos).
 
+### Exemplo 5: Previdência Privada (PGBL / VGBL e Corporativa) — Como Incluir e Acompanhar
+
+#### Passo 1: Cadastrar o plano de Previdência
+1. Em **Investimentos**, clique em **+ Novo Ativo**.
+2. Em **Classe do Ativo**, selecione **Previdência**.
+3. Preencha **Código / Apelido** (ex: `PGBL-ITAU`, `VGBL-XP` ou `PREV-EMPRESA`), **Nome** e a **Conta / Corretora de Custódia**.
+4. Configure os campos específicos da previdência:
+   - **Modalidade:** **VGBL** *(IR incide apenas sobre o rendimento)* ou **PGBL** *(IR incide sobre o valor bruto total; dedutível até 12% da renda bruta tributável anual na declaração completa do IRPF)*.
+   - **Regime Tributário:** **Regressivo (`35% → 10%` em 10 anos por lote)** ou **Progressivo (`15%` na fonte com ajuste no IRPF)**.
+   - **Perfil / Subtipo** (opcional, ex: *Renda Fixa*, *Multimercado*, *Inflação*, *Ações*) e **CNPJ do fundo** (opcional).
+   - **Previdência corporativa (contrapartida da empresa):** ative se o plano recebe depósitos da sua empresa.
+5. Em **Saldo Bruto Atual (opcional)**, informe o saldo bruto atual exibido no app do banco/seguradora e clique em **Salvar Ativo**.
+
+#### Passo 2: Lançar Posição Inicial, Aportes Mensais e Contrapartida da Empresa
+- **Se você já tinha o plano antes:** clique em **+ Nova Operação**, escolha **Posição Inicial**, informe a **Data de início** (ou do aporte antigo), **Quantidade** `1` e o **Total Aplicado** (quanto saiu do seu bolso/acumulado). Se não quiser mexer no saldo atual da sua conta corrente/investimento, deixe **"Movimentar caixa da conta selecionada" DESMARCADO**. *(Dica: se já informou o Saldo Bruto Atual no Passo 1 e lançar a Posição Inicial depois, confira na sequência pelo clique no saldo se ele está exatamente igual ao do banco.)*
+- **Aportes mensais seus:** você pode automatizar pela aba **Aportes** (`+ Novo Plano`) ou lançar manualmente como **Compra** (`Quantidade = 1`, `Preço/Total = valor do aporte`). Sempre que você lança uma nova **Compra**, o OpenMoney já soma automaticamente o aporte ao **Saldo Bruto Atual**.
+- **Contrapartida da empresa (Previdência Corporativa):** quando a empresa depositar a parte dela, lance uma **Compra** com o valor depositado pela empresa e marque o checkbox **"Aporte da empresa (contrapartida corporativa — não debita minha conta)"** — assim o valor entra no plano e no saldo bruto sem debitar sua conta bancária.
+
+#### Passo 3: Como Acompanhar e Atualizar o Saldo
+1. Na aba **Posição Atual**, use o filtro de classe **Previdência** para isolar seus planos (ou veja tudo junto na carteira consolidada).
+2. Quando quiser atualizar a rentabilidade (ex: 1× por mês ou após conferir o extrato do banco/seguradora), clique diretamente sobre o valor na coluna **Preço Atual** (ou **`Saldo Bruto: ... ✎`** no mobile), digite o novo **Saldo Bruto Atual** e salve.
+3. O sistema recalcula na hora:
+   - **Valor Aplicado** × **Saldo Bruto Atual** e **Rentabilidade (`R$` e `%`)**;
+   - **IR Estimado** por lote FIFO (aplicando `35% → 10%` ou `15%` sobre o **rendimento** no VGBL ou sobre o **bruto total** no PGBL) e **Valor Líquido Estimado**;
+   - **Aportes PGBL no ano:** na aba **Análise & Alocação**, um card exclusivo soma automaticamente tudo o que foi aportado em planos **PGBL** no ano atual para você acompanhar o limite fiscal de 12% no IRPF.
+
+#### Passo 4: Resgate (`Venda`)
+- Ao resgatar parcial ou totalmente, registre uma operação de **Venda** informando o **Valor Bruto do Resgate** — o OpenMoney pré-calcula automaticamente o **IR Retido na Fonte** por lote FIFO conforme a modalidade (`PGBL`/`VGBL`) e o regime (`Regressivo`/`Progressivo`), credita na conta e atualiza/zera o saldo do plano.
+
 ---
 
 ## 3. Multi-Corretora, Detalhes, Inativação e Exclusão
 
-- **Previdência Privada (PGBL / VGBL e Corporativa):** cadastre o ativo na classe **Previdência**, escolhendo a modalidade (**VGBL** ou **PGBL**), o regime (**Regressivo 35% → 10%** ou **Progressivo 15% fonte**), o perfil/CNPJ (opcional) e se há contrapartida da empresa. Para atualizar o saldo, clique no valor atual na aba **Posição Atual** e informe o **Saldo Bruto Atual** do seu banco/seguradora — o OpenMoney calcula rentabilidade, IR estimado por lote FIFO (VGBL sobre o lucro / PGBL sobre o total) e, para planos PGBL, exibe o total aportado no ano na aba **Análise & Alocação**. Nos aportes corporativos, marque **Aporte da empresa (não debita minha conta)** para somar no saldo sem afetar sua conta corrente.
 - **Mesmo ativo em mais de uma corretora:** a custódia fica vinculada à **operação**. Você pode comprar `PETR4` na XP e também na Rico usando o seletor **"Conta / Corretora de Custódia"** em cada operação. O filtro por corretora mostra a posição individual de cada conta, enquanto a visão geral consolida seu Preço Médio unificado.
 - **Ver e editar movimentações de um ativo:** clique diretamente sobre o nome/código do ativo na tabela **Posição Atual** (ou no card no mobile) para abrir o histórico completo do título, com botões para **Editar** ou **Excluir** qualquer operação (sempre com confirmação). Em telas pequenas/mobile, o cabeçalho do modal exibe o título e o nome do ativo em largura total com os botões **Ativo** e **+ Operação** posicionados logo abaixo, e cada operação é organizada em múltiplas linhas para facilitar a leitura sem espremer textos ou valores.
 - **Inativar ou Excluir um ativo:** abra **Editar Ativo** para ativar **"Ativo inativo (arquivado)"** (oculta da lista principal e de novos lançamentos, preservando o histórico; pode ser exibido pelo filtro **"Mostrar inativos"**) ou clique em **Excluir Ativo** (com opção de remover também os lançamentos vinculados no caixa).
@@ -90,14 +118,13 @@ Se você já transferia dinheiro da Conta Corrente (ex: *Nubank*) para a Conta I
   - **Indicadores Renda Fixa:** **CDI**, **Selic**, **IPCA** e a **série histórica diária oficial do CDI** (BCB SGS `12`), além do **calendário bancário oficial ANBIMA** embutido (descontando fins de semana e feriados nacionais como Carnaval, Sexta-Feira Santa, Corpus Christi e 20/11). Com isso, CDBs pós-fixados acompanham automaticamente as mudanças da taxa do CDI dia a dia, e CDBs pré-fixados/IPCA+ contam os dias úteis bancários exatos.
 - **Saldo Bruto como padrão (com Líquido e IR complementar):**
   - Assim como os bancos e corretoras, a coluna **Valor Atual**, os cards de resumo e o patrimônio total exibem o **Valor Bruto** atualizado do ativo.
-  - Quando há IR estimado (ex: CDBs e Tesouro Direto), o **Valor Líquido Estimado** e o **IR Estimado** aparecem logo abaixo como informação complementar e na aba **Renda Fixa & Tesouro**.
+  - Quando há IR estimado (ex: CDBs, Tesouro Direto e Previdência), o **Valor Líquido Estimado** e o **IR Estimado** aparecem logo abaixo como informação complementar.
 - **Edição manual de preço:** clique sobre o preço na coluna **Preço Atual** para editar manualmente (exibe badge **`M`**). Para reativar a atualização automática, clique no preço e selecione **"Voltar p/ Automático"**.
 - **Ordenação, Filtros e Responsividade:**
   - A tabela sempre abre ordenada por **Ativo (A → Z)** e permite clicar em qualquer coluna (ou usar o seletor **Ordenar por**) para ordenar por Ativo, Classe, Quantidade, Valores, Rentabilidade ou Proventos.
   - Em telas menores e dispositivos móveis, os 6 botões superiores aparecem como ícones compactos com `Tooltip`, os cartões de resumo se organizam lado a lado em grade **2×2** recolhível e a barra de filtros pode ser ocultada/expandida com 1 toque.
 - **Relatórios e Exportação:**
-  - **Posição Atual:** exibe Ativo, Classe, Qtde, Valor Compra (Aplicado), PM Compra, PM Venda, Preço Atualizado, Valor Atual Bruto (com Líquido estimado em Renda Fixa), Rentabilidade (R$ e %) e Proventos, além de um **rodapé fixo** que soma **Valor Compra**, **Valor Atual** e **Rentabilidade** conforme os filtros aplicados.
-  - **Renda Fixa** e **Tesouro Direto** *(abas separadas)*: exibem em layout responsivo (mobile e desktop) o indexador, vencimento, dias corridos, valor bruto atual, valor líquido estimado, IR estimado e valor aplicado. Títulos vencidos ou vencendo hoje exibem badge de destaque (`VENCIDO` / `VENCE HOJE`) e o botão **Resgatar** com 1 clique (que abre a tela de Venda já pré-preenchida com data de vencimento, quantidade, valor bruto estimado e IR regressivo).
+  - **Posição Atual:** exibe Ativo, Classe, Qtde, Valor Compra (Aplicado), PM Compra, PM Venda, Preço Atualizado, Valor Atual Bruto (com Líquido estimado em Renda Fixa e Previdência), Rentabilidade (R$ e %) e Proventos, além de um **rodapé fixo** que soma **Valor Compra**, **Valor Atual** e **Rentabilidade** conforme os filtros aplicados. Use os filtros de classe (**Renda Fixa**, **Tesouro Direto**, **Previdência**, **Ações**, **FIIs**, etc.) para visualizar cada grupo em segundos — títulos vencidos ou vencendo hoje também exibem alertas de vencimento e botão **Resgatar** com 1 clique.
   - **Alertas na Agenda e em Vencimentos:** títulos de Renda Fixa e Tesouro Direto com data de vencimento também aparecem automaticamente no calendário da **Agenda** (com botão **Resgatar**) e na seção **Vencimentos de Renda Fixa & Tesouro** da tela **Contas a Pagar & Receber**, além dos alertas de vencido/vencendo em **Análise & Alocação** e **Gráficos**.
   - **Análise & Alocação + IA Local:** além do gráfico de alocação por classe (`fl_chart`), exibe o painel **Análise de IA Local** (100% offline e instantâneo) com **Score de Diversificação**, mix de indexadores da Renda Fixa, alertas de concentração, radar de queda de alíquota de IR (≤ 30 dias), vencimentos próximos (≤ 90 dias), caixa parado em corretora, maiores altas/baixas e *Yield on Cost*. Clicar em **Perguntar à IA** (ou em qualquer insight) abre o Assistente IA do OpenMoney (incluindo **Apple Intelligence** offline) já com os dados completos da sua carteira no contexto.
   - **Painel de Gráficos (aba Gráficos):** seletor superior **Tudo · Finanças · Investimentos**, subindicador de **Liquidez imediata** (`Corrente + Dinheiro + Poupança + Caixinha + Cofrinhos + Caixa livre`) no card **Reserva de emergência**, gráficos de **Proventos mensais** (Dividendos, JCP e FIIs com % de cobertura das despesas), **Alocação da carteira** (Por Classe, Por Corretora e Indexador RF), **Aplicado × Valor atual por classe**, **Escada de vencimentos (RF & Tesouro)** e fusão dos alertas prioritários em **Insights automáticos**.
@@ -120,4 +147,4 @@ Se você já transferia dinheiro da Conta Corrente (ex: *Nubank*) para a Conta I
 
 - **Schema `v: 7` (`openmoney.json`):** campos opcionais `investAssets`, `investOps`, `investIndicators` (incluindo `cdiDailySeries`) no objeto `Database`, e `investOpId` em `Transaction` (omitidos quando vazios/nulos). Ver [Dicionário de Dados](../architecture/dicionario-de-dados.md) e [ADR 039](../adr/039-investment-portfolio-management.md).
 - **Cloud Sync v2:** coleções granulares `investAssets/<id>`, `investOps/<id>` e `meta/investIndicators` sincronizadas via WebSocket/D1 entre Desktop, Web e Mobile.
-- **Proxy CORS (Web):** endpoints `GET /api/market/quotes` e `GET /api/market/indicators?cdiFrom=YYYY-MM-DD` em Cloudflare Pages Functions (`functions/api/[[route]].js`).
+- **Proxy CORS (Web):** endpoints `GET /api/market/quotes`, `GET /api/market/indicators?cdiFrom=YYYY-MM-DD`, `GET /api/market/tesouro` e `GET /api/market/fii-dividends` em Cloudflare Pages Functions (`cloudflare/api/routes/market.js`).
