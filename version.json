@@ -1,29 +1,29 @@
 {
-  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.20",
-  "web": {
-    "version": "2026.12.20",
-    "build": 223,
-    "releaseDate": "20/12/2026"
-  },
-  "build": 223,
-  "notes": "• Novo: Fundos de Investimento com catálogo oficial CVM (FIF), cotas com precisão de 6/8 casas, IOF regressivo + IR FIFO, operação Come-cotas (com lembrete em Maio/Nov), integração com Aportes e paridade no servidor MCP.\n• Correção: ajustado layout do seletor Regime Tributário no cadastro de Fundos e Previdência.",
-  "releaseDate": "20/12/2026",
-  "windows": {
-    "build": 222,
-    "version": "2026.12.18",
-    "sizeMb": 14,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.18.zip",
-    "sha256": "a0648394b3ea6a8abeed92ff25079147fc7c520f0a3dfd5efaa5ec1313bfa2b0",
-    "releaseDate": "18/12/2026"
-  },
-  "macos": {
-    "version": "2026.12.20",
-    "build": 223,
-    "releaseDate": "20/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip",
-    "sha256": "11f86b29fdf9de05b847bdfc0dc837735113997015b01388f5fe2a156ef8543c",
-    "sizeMb": 13
-  },
-  "title": "OpenMoney Flutter v2026.12.20"
+    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
+    "version":  "2026.12.20",
+    "web":  {
+                "version":  "2026.12.20",
+                "build":  223,
+                "releaseDate":  "20/12/2026"
+            },
+    "build":  223,
+    "notes":  "• Novo: Fundos de Investimento com catálogo oficial CVM (FIF), cotas com precisão de 6/8 casas, IOF regressivo + IR FIFO, operação Come-cotas (com lembrete em Maio/Nov), integração com Aportes e paridade no servidor MCP.\n• Correção: ajustado layout do seletor Regime Tributário no cadastro de Fundos e Previdência.",
+    "releaseDate":  "20/12/2026",
+    "windows":  {
+                    "build":  223,
+                    "version":  "2026.12.20",
+                    "sizeMb":  14,
+                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip",
+                    "sha256":  "053257397f3aee0da44b80504a812717bd009fa8f9e7cfc316fca8fa4b31f53d",
+                    "releaseDate":  "20/12/2026"
+                },
+    "macos":  {
+                  "version":  "2026.12.20",
+                  "build":  223,
+                  "releaseDate":  "20/12/2026",
+                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip",
+                  "sha256":  "11f86b29fdf9de05b847bdfc0dc837735113997015b01388f5fe2a156ef8543c",
+                  "sizeMb":  13
+              },
+    "title":  "OpenMoney Flutter v2026.12.20"
 }
