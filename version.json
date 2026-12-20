@@ -7,7 +7,7 @@
     "releaseDate": "20/12/2026"
   },
   "build": 223,
-  "notes": "OpenMoney Flutter v2026.12.20 (Build 223) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
+  "notes": "• Novo: Fundos de Investimento com catálogo oficial CVM (FIF), cotas com precisão de 6/8 casas, IOF regressivo + IR FIFO, operação Come-cotas (com lembrete em Maio/Nov), integração com Aportes e paridade no servidor MCP.\n• Correção: ajustado layout do seletor Regime Tributário no cadastro de Fundos e Previdência.",
   "releaseDate": "20/12/2026",
   "windows": {
     "build": 222,

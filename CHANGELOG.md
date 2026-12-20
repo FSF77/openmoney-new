@@ -19,6 +19,16 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.20] — 20/12/2026 (Build 223)
+
+### Adicionado
+- **Fundos de Investimento (`InvestAssetClass.fund` — Catálogo CVM + IOF/IR + Come-cotas):** busca pesquisável por nome ou CNPJ no catálogo oficial CVM FIF (atualizado diariamente via GitHub Actions na branch `funds-data` com CORS e `ETag`, funcionando em Desktop e Web), suporte a 6 casas decimais nas cotas, precisão de até 8 casas em `quotaValue`, cálculo automático de IOF regressivo (< 30 dias) + IR FIFO (`Longo Prazo`, `Curto Prazo`, `Ações 15%`, `Isento`), operação dedicada **`Come-cotas`** com lembrete automático em Maio/Novembro, integração com **Aportes** e paridade integral no servidor MCP (`cloudflare/api/finance.js`, `mcp.js`, `storage.js`).
+
+### Corrigido
+- **Modal de Novo Ativo (Fundos e Previdência):** corrigido overflow horizontal no seletor *Regime Tributário*.
+
+---
+
 ## [2026.12.18] — 18/12/2026 (Build 221)
 
 ### Adicionado
@@ -32,7 +42,6 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 ## [2026.12.18] — 18/12/2026 (Build 220)
 
 ### Adicionado
-- **Fundos de Investimento (`InvestAssetClass.fund` — Catálogo CVM + IOF/IR + Come-cotas):** busca pesquisável por nome ou CNPJ no catálogo oficial CVM FIF (atualizado diariamente via GitHub Actions na branch `funds-data` com CORS e `ETag`, funcionando em Desktop e Web), suporte a 6 casas decimais nas cotas, precisão de até 8 casas em `quotaValue`, cálculo automático de IOF regressivo (< 30 dias) + IR FIFO (`Longo Prazo`, `Curto Prazo`, `Ações 15%`, `Isento`), operação dedicada **`Come-cotas`** com lembrete automático em Maio/Novembro, integração com **Aportes** e paridade integral no servidor MCP (`cloudflare/api/finance.js`, `mcp.js`, `storage.js`).
 - **Previdência Privada (`PGBL` / `VGBL` e Corporativa) em Investimentos e Servidor MCP:** nova classe `Previdência` (`InvestAssetClass.pension`) com modalidade (`VGBL` sobre lucro / `PGBL` sobre total), regime tributário (`Regressivo` 35% → 10% em 10 anos por lote FIFO ou `Progressivo` 15% na fonte), opção de **Aporte da empresa (não debita minha conta)** para planos corporativos, atualização direta do **Saldo Bruto Atual** (com ajuste automático em novos aportes/resgates) e card de **Aportes PGBL no ano** na aba **Análise & Alocação**, com paridade integral no servidor MCP (`cloudflare/api/finance.js`, `mcp.js`, `storage.js`, incluindo exclusão de proventos `[PREVISÃO]` dos totais realizados).
 
 ### Alterado
