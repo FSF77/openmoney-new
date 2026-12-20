@@ -1,29 +1,29 @@
 {
-  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.20",
-  "web": {
-    "version": "2026.12.20",
-    "build": 225,
-    "releaseDate": "20/12/2026"
-  },
-  "build": 225,
-  "notes": "Carteira de Investimentos (Abatimento de Custo Médio em Vendas Parciais): corrigido erro de arredondamento de centavos no custo remanescente (currentCostBasisCents) após vendas parciais de Ações, FIIs, ETFs, BDRs, Renda Fixa e Cripto, passando a deduzir a fração exata custoTotal (qtdVendida / qtdAtual) em vez de multiplicar pelo preço médio inteiro (avgBuyPriceCents), tanto no app quanto no servidor MCP (cloudflare/api/finance.js). | Modais de Ativo e Operação (Campo Observação): exibido o campo Observação (opcional) no modal de Novo / Editar Ativo e reposicionado o campo Observação no modal de Nova / Editar Operação logo abaixo da conta de custódia com dica de taxa contratada para Renda Fixa / Tesouro Direto.",
-  "releaseDate": "20/12/2026",
-  "windows": {
-    "build": 224,
-    "version": "2026.12.20",
-    "sizeMb": 14,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip",
-    "sha256": "bc199fd6d78485e11a7f80fcc6c211e7c2186f552ea45290bc148ab1cd883b0d",
-    "releaseDate": "20/12/2026"
-  },
-  "macos": {
-    "version": "2026.12.20",
-    "build": 225,
-    "releaseDate": "20/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip",
-    "sha256": "879f50847235f51f9d3480bc8dc3225cad6035eaf7e403973f88bd89f5b91cd8",
-    "sizeMb": 13
-  },
-  "title": "OpenMoney Flutter v2026.12.20"
+    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
+    "version":  "2026.12.20",
+    "web":  {
+                "version":  "2026.12.20",
+                "build":  225,
+                "releaseDate":  "20/12/2026"
+            },
+    "build":  225,
+    "notes":  "Carteira de Investimentos (Abatimento de Custo Médio em Vendas Parciais): corrigido erro de arredondamento de centavos no custo remanescente (currentCostBasisCents) após vendas parciais de Ações, FIIs, ETFs, BDRs, Renda Fixa e Cripto, passando a deduzir a fração exata custoTotal (qtdVendida / qtdAtual) em vez de multiplicar pelo preço médio inteiro (avgBuyPriceCents), tanto no app quanto no servidor MCP (cloudflare/api/finance.js). | Modais de Ativo e Operação (Campo Observação): exibido o campo Observação (opcional) no modal de Novo / Editar Ativo e reposicionado o campo Observação no modal de Nova / Editar Operação logo abaixo da conta de custódia com dica de taxa contratada para Renda Fixa / Tesouro Direto.",
+    "releaseDate":  "20/12/2026",
+    "windows":  {
+                    "build":  225,
+                    "version":  "2026.12.20",
+                    "sizeMb":  14,
+                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip",
+                    "sha256":  "0cdc899ebe42c82f7c9c39ed58637ef253ec1f0d989a98ef5166dc1a6b27ad00",
+                    "releaseDate":  "20/12/2026"
+                },
+    "macos":  {
+                  "version":  "2026.12.20",
+                  "build":  225,
+                  "releaseDate":  "20/12/2026",
+                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip",
+                  "sha256":  "879f50847235f51f9d3480bc8dc3225cad6035eaf7e403973f88bd89f5b91cd8",
+                  "sizeMb":  13
+              },
+    "title":  "OpenMoney Flutter v2026.12.20"
 }

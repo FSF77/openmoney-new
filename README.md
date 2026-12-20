@@ -16,9 +16,8 @@
 | Plataforma | Versão | Pacote / Instalador | Tamanho | Data |
 | :--- | :--- | :--- | :--- | :--- |
 | 🍏 **macOS** | **v2026.12.20** (Build 225) | [⬇️ Baixar OpenMoney-macOS-2026.12.20.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip) | ~13 MB | 20/12/2026 |
-| 🪟 **Windows** | **v2026.12.20** (Build 224) | [⬇️ Baixar OpenMoney-Windows-2026.12.20.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip) | ~14 MB | 20/12/2026 |
+| 🪟 **Windows** | **v2026.12.20** (Build 225) | [⬇️ Baixar OpenMoney-Windows-2026.12.20.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip) | ~14 MB | 20/12/2026 |
 | 🌐 **Web** | **v2026.12.20** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 20/12/2026 |
-
 ### ⚡ Instalação Rápida via Terminal / PowerShell
 
 - **macOS** (Terminal):
