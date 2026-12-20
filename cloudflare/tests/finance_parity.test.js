@@ -12,6 +12,10 @@ import {
   pensionRegressiveIrRateJs,
   regressiveIrRateJs,
 } from "../api/finance.js";
+import {
+  normalizeYahooSearchQuotesJs,
+  parseTesouroCsvCatalogJs,
+} from "../api/routes/market.js";
 
 test("invKeyForJs computes due-month competence including dueDay <= closeDay rollover", () => {
   const card = { closeDay: 23, dueDay: 3 };
@@ -155,4 +159,56 @@ test("iofRegressiveRateJs, fundIrRateJs, comeCotas and exact quotaValue in compu
   assert.equal(pos.currentGrossValueCents, 114000); // 95 * 12,00
   // Lucro = 1140 - 1000 = 140; 353 dias (181-360d) -> 20% = 28,00 (2800 cents)
   assert.equal(pos.estimatedTaxCents, 2800);
+});
+
+test("parseTesouroCsvCatalogJs and normalizeYahooSearchQuotesJs preserve bonds and normalize tickers", () => {
+  const csv = [
+    "Tipo Titulo;Data Vencimento;Data Base;Taxa Compra Manha;Taxa Venda Manha;PU Compra Manha;PU Venda Manha;PU Base Manha",
+    "Tesouro IPCA+;15/05/2029;18/12/2026;7,45;7,57;4068,96;4050,12;4050,12",
+    "Tesouro Selic;01/03/2029;18/12/2026;0,10;0,11;18150,00;18140,00;18140,00",
+  ].join("\n");
+  const { bonds, catalog } = parseTesouroCsvCatalogJs(csv);
+  assert.equal(bonds["ipca:2029"].puVenda, 4050.12);
+  assert.equal(catalog.length, 2);
+  assert.equal(catalog[0].title, "Tesouro Selic 2029");
+  assert.equal(catalog[1].maturityDate, "2029-05-15");
+
+  const y = normalizeYahooSearchQuotesJs(
+    [
+      { symbol: "^BVSP", quoteType: "INDEX", shortname: "IBOV" },
+      { symbol: "PETR4.SA", quoteType: "EQUITY", longname: "Petrobras PN" },
+      { symbol: "IVVB11.SA", quoteType: "ETF", longname: "iShares S&P 500" },
+    ],
+    "etf"
+  );
+  assert.equal(y.length, 2);
+  assert.equal(y[0].ticker, "IVVB11");
+  assert.equal(y[0].currency, "BRL");
+  assert.equal(y[0].exchange, "B3");
+});
+
+test("computePortfolioJs calculates Tesouro FIFO IR lot-by-lot across distinct tax brackets", () => {
+  const db = {
+    baseCurrency: "BRL",
+    investAssets: [
+      {
+        id: "t2040",
+        ticker: "TESOURO IPCA+ 2040",
+        name: "Tesouro IPCA+ 2040",
+        assetClass: "tesouro",
+        accountId: "a1",
+        indexer: "ipca",
+        currentPriceCents: 200000,
+      },
+    ],
+    investOps: [
+      { id: "o1", assetId: "t2040", accountId: "a1", type: "buy", date: "2024-01-10", quantity: 1.0, unitPriceCents: 180000, totalCents: 180000 },
+      { id: "o2", assetId: "t2040", accountId: "a1", type: "buy", date: "2026-10-01", quantity: 1.0, unitPriceCents: 180000, totalCents: 180000 },
+    ],
+  };
+
+  const p = computePortfolioJs(db, { asOfIsoOverride: "2026-12-20" });
+  assert.equal(p.positions[0].currentGrossValueCents, 400000);
+  // 200,00 * 15% (3000) + 200,00 * 22,5% (4500) = 7500 cents
+  assert.equal(p.positions[0].estimatedTaxCents, 7500);
 });

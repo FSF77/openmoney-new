@@ -371,60 +371,96 @@ export function computePortfolioJs(db, { accountFilterId = null, asOfIsoOverride
     if (currentQty > 1e-8) {
       if (isFixed) {
         const oldestIso = rfLots.length > 0 ? rfLots[0].date : (ops[0]?.date || asOfIso);
-        const d1 = new Date(`${oldestIso}T00:00:00Z`);
-        const d2 = new Date(`${asOfIso}T00:00:00Z`);
-        daysHeld = Math.max(0, Math.floor((d2.getTime() - d1.getTime()) / 86400000));
-        irRate = regressiveIrRateJs(daysHeld, Boolean(asset.taxExempt));
+        const useUnitPrice =
+          (asset.manualPrice && asset.currentPriceCents != null) ||
+          (asset.currentPriceCents != null && !asset.manualPrice && asset.assetClass === "tesouro");
 
-        if ((asset.manualPrice && asset.currentPriceCents != null) ||
-            (asset.currentPriceCents != null && !asset.manualPrice && asset.assetClass === "tesouro")) {
+        if (useUnitPrice) {
           unitPrice = Number(asset.currentPriceCents);
           grossVal = Math.round(currentQty * unitPrice);
-        } else {
-          const idx = asset.indexer || "cdi";
-          const rPct = Number(asset.ratePct ?? (idx === "cdi" ? 100 : idx === "prefixado" ? 10 : 0));
-          let annual = 0;
-          if (idx === "cdi") annual = (Number(ind.cdiAnnual || 11.15) / 100) * (rPct / 100);
-          else if (idx === "selic") annual = (Number(ind.selicAnnual || 11.25) + rPct) / 100;
-          else if (idx === "ipca") annual = (1 + Number(ind.ipca12m || 4.5) / 100) * (1 + rPct / 100) - 1;
-          else annual = rPct / 100;
-
-          const calcFactor = (lotIso) => {
-            if (idx === "cdi" && Object.keys(cdiSeries).length > 0) {
-              const s = new Date(`${lotIso}T00:00:00Z`);
-              const e = new Date(`${asOfIso}T00:00:00Z`);
-              if (s >= e) return 1;
-              const pct = rPct / 100;
-              const fallback = Math.pow(1 + Math.max(-0.99, annual), 1 / 252);
-              let fac = 1;
-              for (let t = s.getTime(); t < e.getTime(); t += 86400000) {
-                const dt = new Date(t);
-                const iso = dt.toISOString().slice(0, 10);
-                if (cdiSeries[iso] != null) {
-                  fac *= 1 + (Number(cdiSeries[iso]) / 100) * pct;
-                } else if (isAnbimaBusinessDayJs(dt, holidayCache)) {
-                  fac *= fallback;
-                }
-              }
-              return fac;
-            }
-            const bd = businessDaysAnbimaJs(lotIso, asOfIso, holidayCache);
-            return Math.pow(1 + Math.max(-0.99, annual), bd / 252);
-          };
-
-          let sumGross = 0;
-          if (rfLots.length > 0) {
-            for (const lot of rfLots) sumGross += lot.costCents * calcFactor(lot.date);
-          } else {
-            sumGross = currentCost * calcFactor(oldestIso);
-          }
-          grossVal = Math.round(sumGross);
-          unitPrice = Math.round(grossVal / currentQty);
         }
 
-        const grossProfit = grossVal - currentCost;
-        if (grossProfit > 0 && irRate > 0) {
-          estTax = Math.round(grossProfit * (irRate / 100));
+        const idx = asset.indexer || "cdi";
+        const rPct = Number(asset.ratePct ?? (idx === "cdi" ? 100 : idx === "prefixado" ? 10 : 0));
+        let annual = 0;
+        if (idx === "cdi") annual = (Number(ind.cdiAnnual || 11.15) / 100) * (rPct / 100);
+        else if (idx === "selic") annual = (Number(ind.selicAnnual || 11.25) + rPct) / 100;
+        else if (idx === "ipca") annual = (1 + Number(ind.ipca12m || 4.5) / 100) * (1 + rPct / 100) - 1;
+        else annual = rPct / 100;
+
+        const calcFactor = (lotIso) => {
+          if (idx === "cdi" && Object.keys(cdiSeries).length > 0) {
+            const s = new Date(`${lotIso}T00:00:00Z`);
+            const e = new Date(`${asOfIso}T00:00:00Z`);
+            if (s >= e) return 1;
+            const pct = rPct / 100;
+            const fallback = Math.pow(1 + Math.max(-0.99, annual), 1 / 252);
+            let fac = 1;
+            for (let t = s.getTime(); t < e.getTime(); t += 86400000) {
+              const dt = new Date(t);
+              const iso = dt.toISOString().slice(0, 10);
+              if (cdiSeries[iso] != null) {
+                fac *= 1 + (Number(cdiSeries[iso]) / 100) * pct;
+              } else if (isAnbimaBusinessDayJs(dt, holidayCache)) {
+                fac *= fallback;
+              }
+            }
+            return fac;
+          }
+          const bd = businessDaysAnbimaJs(lotIso, asOfIso, holidayCache);
+          return Math.pow(1 + Math.max(-0.99, annual), bd / 252);
+        };
+
+        if (rfLots.length > 0) {
+          const totalLotCost = rfLots.reduce((s, l) => s + l.costCents, 0);
+          let sumGross = 0;
+          let sumTax = 0;
+          let sumProfit = 0;
+          let oldestDays = 0;
+          const d2 = new Date(`${asOfIso}T00:00:00Z`);
+          for (const lot of rfLots) {
+            const d1 = new Date(`${lot.date}T00:00:00Z`);
+            const lotDays = Math.max(0, Math.floor((d2.getTime() - d1.getTime()) / 86400000));
+            if (lotDays > oldestDays) oldestDays = lotDays;
+            let lotGross = 0;
+            if (useUnitPrice) {
+              const share =
+                totalLotCost > 0 ? lot.costCents / totalLotCost : 1 / rfLots.length;
+              lotGross = grossVal * share;
+            } else {
+              lotGross = lot.costCents * calcFactor(lot.date);
+              sumGross += lotGross;
+            }
+            const lotProfit = Math.max(0, lotGross - lot.costCents);
+            if (lotProfit > 0) {
+              const lotRate = regressiveIrRateJs(lotDays, Boolean(asset.taxExempt));
+              sumTax += lotProfit * (lotRate / 100);
+              sumProfit += lotProfit;
+            }
+          }
+          if (!useUnitPrice) {
+            grossVal = Math.round(sumGross);
+            unitPrice = Math.round(grossVal / currentQty);
+          }
+          daysHeld = oldestDays;
+          estTax = Math.round(sumTax);
+          irRate =
+            sumProfit > 0
+              ? Math.round((sumTax / sumProfit) * 10000) / 100
+              : regressiveIrRateJs(oldestDays, Boolean(asset.taxExempt));
+        } else {
+          const d1 = new Date(`${oldestIso}T00:00:00Z`);
+          const d2 = new Date(`${asOfIso}T00:00:00Z`);
+          daysHeld = Math.max(0, Math.floor((d2.getTime() - d1.getTime()) / 86400000));
+          irRate = regressiveIrRateJs(daysHeld, Boolean(asset.taxExempt));
+          if (!useUnitPrice) {
+            grossVal = Math.round(currentCost * calcFactor(oldestIso));
+            unitPrice = Math.round(grossVal / currentQty);
+          }
+          const grossProfit = grossVal - currentCost;
+          if (grossProfit > 0 && irRate > 0) {
+            estTax = Math.round(grossProfit * (irRate / 100));
+          }
         }
       } else if (isPension) {
         grossVal = asset.currentPriceCents != null ? Number(asset.currentPriceCents) : currentCost;

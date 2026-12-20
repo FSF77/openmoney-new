@@ -161,18 +161,32 @@ class CvmFundCatalogService {
     }
   }
 
+  static bool isLikelyPensionFund(CvmFundEntry entry) {
+    final norm = _foldAccents(entry.name);
+    return RegExp(r'\b(prev|previd|previdenc\w*|pgbl|vgbl|aposent\w*)\b')
+            .hasMatch(norm) ||
+        norm.contains('previd');
+  }
+
   List<CvmFundEntry> search(
     List<CvmFundEntry> catalog,
     String query, {
     int limit = 40,
+    bool preferPension = false,
   }) {
     final q = _foldAccents(query.trim());
     final digits = query.replaceAll(RegExp(r'\D'), '');
     if (q.isEmpty && digits.isEmpty) {
+      if (preferPension) {
+        final prevOnly =
+            catalog.where(isLikelyPensionFund).take(limit).toList();
+        if (prevOnly.isNotEmpty) return prevOnly;
+      }
       return catalog.take(limit).toList();
     }
     final tokens = q.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
     final out = <CvmFundEntry>[];
+    final maxScan = preferPension ? limit * 4 : limit;
     for (final entry in catalog) {
       if (digits.isNotEmpty && entry.cnpj.contains(digits)) {
         out.add(entry);
@@ -184,8 +198,15 @@ class CvmFundCatalogService {
         );
         if (matchesAll) out.add(entry);
       }
-      if (out.length >= limit) break;
+      if (out.length >= maxScan) break;
     }
-    return out;
+    if (preferPension && out.length > 1) {
+      out.sort((a, b) {
+        final pa = isLikelyPensionFund(a) ? 1 : 0;
+        final pb = isLikelyPensionFund(b) ? 1 : 0;
+        return pb.compareTo(pa);
+      });
+    }
+    return out.length > limit ? out.sublist(0, limit) : out;
   }
 }

@@ -1041,5 +1041,28 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "openmoney_search_market_assets",
+    description:
+      "Pesquisa ativos e títulos disponíveis no mercado (Ações, FIIs, ETFs, BDRs, Criptomoedas, Tesouro Direto, Fundos CVM ou Previdência) para consultar ticker, CNPJ, nome oficial, moeda e PU/cota antes de cadastrar ou operar.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description: "Termo de busca (nome, ticker, CNPJ ou ano do título)",
+        },
+        assetClass: {
+          type: "string",
+          enum: ["stock", "fii", "etf", "bdr", "crypto", "tesouro", "fund", "pension"],
+          description: "Classe do ativo (padrão: stock)",
+        },
+        limit: {
+          type: "number",
+          description: "Quantidade máxima de resultados (padrão: 15, máximo: 30)",
+        },
+      },
+    },
+  },
 ];
 

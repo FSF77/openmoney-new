@@ -18,6 +18,11 @@ import {
   computePortfolioJs,
   invKeyForJs,
 } from "./finance.js";
+import {
+  fetchTesouroMarketDataJs,
+  searchCryptoMarketAssetsJs,
+  searchYahooMarketAssetsJs,
+} from "./routes/market.js";
 
 export async function executeMcpTool(name, args, userId, permissions, env, tokenId) {
   if (name === "openmoney_get_financial_overview" || name === "openmoney_list_accounts") {
@@ -860,6 +865,131 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
       return `- **${op.date}** | ${INVEST_OP_LABELS_JS[op.type] || op.type}${estTag} | **${a?.ticker || op.assetId}** | Qtde: ${op.quantity} × ${formatCurrencyCents(op.unitPriceCents, cur)} = **${formatCurrencyCents(op.totalCents, cur)}**${taxStr} | ${acc?.name || op.accountId}${memoStr}`;
     });
     return `### Operações de Investimentos (${sliced.length} de ${ops.length}):\n\n${lines.join("\n")}`;
+  }
+
+  if (name === "openmoney_search_market_assets") {
+    const q = String(args.query || "").trim();
+    const assetClass = String(args.assetClass || "stock").trim().toLowerCase();
+    const rawLimit = Number(args.limit || 15);
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit > 0
+        ? Math.min(30, Math.floor(rawLimit))
+        : 15;
+    const foldAccents = (s) =>
+      String(s || "")
+        .toLowerCase()
+        .replace(/[áàâãä]/g, "a")
+        .replace(/[éèêë]/g, "e")
+        .replace(/[íìîï]/g, "i")
+        .replace(/[óòôõö]/g, "o")
+        .replace(/[úùûü]/g, "u")
+        .replace(/ç/g, "c");
+
+    if (assetClass === "tesouro") {
+      const { catalog } = await fetchTesouroMarketDataJs();
+      const qNorm = foldAccents(q);
+      const filtered = (
+        qNorm
+          ? catalog.filter(
+              (c) =>
+                foldAccents(c.title).includes(qNorm) ||
+                foldAccents(c.tipo).includes(qNorm) ||
+                c.maturityDate.includes(qNorm)
+            )
+          : catalog
+      ).slice(0, limit);
+      if (filtered.length === 0) {
+        return `Nenhum título do Tesouro Direto encontrado para "${q}".`;
+      }
+      const lines = filtered.map((c) => {
+        const rateStr = c.rateCompra ? ` | Taxa: ${c.rateCompra.toFixed(2)}%` : "";
+        return `- **${c.title}** | Venc.: ${c.maturityDate} | Indexador: ${c.indexer}${rateStr} | PU Venda: R$ ${c.puVenda.toFixed(2)} (Ref: ${c.dataBase})`;
+      });
+      return `### Títulos do Tesouro Direto (${filtered.length}):\n\n${lines.join("\n")}`;
+    }
+
+    if (assetClass === "crypto") {
+      const items = await searchCryptoMarketAssetsJs(q, limit);
+      if (items.length === 0) {
+        return `Nenhuma criptomoeda encontrada para "${q}".`;
+      }
+      const lines = items.map(
+        (c) => `- **${c.ticker}** — ${c.name} (${c.source})`
+      );
+      return `### Criptomoedas (${items.length}):\n\n${lines.join("\n")}`;
+    }
+
+    if (assetClass === "fund" || assetClass === "pension") {
+      try {
+        const cvmRes = await fetch(
+          "https://raw.githubusercontent.com/FSF77/openmoney-new/funds-data/funds_cvm.json",
+          {
+            signal: AbortSignal.timeout(8000),
+            headers: { "User-Agent": "OpenMoney-Worker/1.0" },
+          }
+        );
+        if (!cvmRes.ok) {
+          return "Catálogo CVM temporariamente indisponível.";
+        }
+        const cvmJson = await cvmRes.json();
+        const rawFunds = Array.isArray(cvmJson?.funds) ? cvmJson.funds : [];
+        const qNorm = foldAccents(q);
+        const qDigits = q.replace(/\D/g, "");
+        const isPrev = (fName) =>
+          /\b(prev|previd|previdenc\w*|pgbl|vgbl|aposent\w*)\b/.test(
+            foldAccents(fName)
+          );
+        const matches = [];
+        for (const f of rawFunds) {
+          if (!Array.isArray(f) || f.length < 6) continue;
+          const cnpj = String(f[0] || "");
+          const fName = String(f[1] || "");
+          if (qDigits && cnpj.includes(qDigits)) {
+            matches.push(f);
+          } else if (qNorm) {
+            const tokens = qNorm.split(/\s+/).filter(Boolean);
+            const hay = `${foldAccents(fName)} ${foldAccents(f[2])}`;
+            if (tokens.every((t) => hay.includes(t))) matches.push(f);
+          } else if (assetClass === "pension" && isPrev(fName)) {
+            matches.push(f);
+          } else if (assetClass === "fund" && !qNorm && !qDigits) {
+            matches.push(f);
+          }
+          if (matches.length >= limit * 3) break;
+        }
+        if (assetClass === "pension") {
+          matches.sort((a, b) => (isPrev(b[1]) ? 1 : 0) - (isPrev(a[1]) ? 1 : 0));
+        }
+        const sliced = matches.slice(0, limit);
+        if (sliced.length === 0) {
+          return `Nenhum fundo encontrado na CVM para "${q}".`;
+        }
+        const fmtCnpj = (d) =>
+          d.length === 14
+            ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`
+            : d;
+        const lines = sliced.map((f) => {
+          const qv = Number(f[4] || 0);
+          const qStr = qv > 0 ? ` | Cota: ${qv.toFixed(6)} (${f[5]})` : "";
+          return `- **${f[1]}** | CNPJ: \`${fmtCnpj(String(f[0]))}\` | ${f[2]} | Regime: ${f[3]}${qStr}`;
+        });
+        return `### Fundos CVM (${sliced.length}):\n\n${lines.join("\n")}`;
+      } catch (_) {
+        return "Erro ao consultar catálogo CVM.";
+      }
+    }
+
+    if (q.length < 2) {
+      return "Informe pelo menos 2 caracteres em `query` para buscar Ações, FIIs, ETFs ou BDRs.";
+    }
+    const items = await searchYahooMarketAssetsJs(q, assetClass, limit);
+    if (items.length === 0) {
+      return `Nenhum ativo encontrado para "${q}" (${assetClass}).`;
+    }
+    const lines = items.map(
+      (c) => `- **${c.ticker}** — ${c.name} (${c.exchange} · ${c.currency})`
+    );
+    return `### Ativos Encontrados (${items.length}):\n\n${lines.join("\n")}`;
   }
 
   if (name === "openmoney_create_investment_operation") {

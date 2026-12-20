@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../models/openmoney_models.dart';
 import '../../services/b3_import_service.dart';
 import '../../services/cvm_fund_catalog_service.dart';
 import '../../services/investment_engine.dart';
+import '../../services/investment_quote_service.dart';
 import '../../services/native_file_picker.dart';
 import '../../services/platform_io.dart';
 import '../../store/money_store.dart';
@@ -67,6 +69,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
   late String _fundClassification;
   late String _fundTaxRegime;
   String? _quotaDate;
+  String? _pickedPriceSource;
 
   @override
   void initState() {
@@ -203,12 +206,13 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
           : widget.existing?.priceUpdatedAt,
       manualPrice: _manualPrice ||
           _assetClass.isPension ||
-          (parsedPrice != null && _assetClass.isFixedIncome),
+          (parsedPrice != null && _assetClass == InvestAssetClass.fixedIncome),
       priceSource: (_manualPrice || _assetClass.isPension)
           ? 'Manual'
-          : (_assetClass.isFund && _quotaDate != null
-              ? 'CVM'
-              : widget.existing?.priceSource),
+          : (_pickedPriceSource ??
+              (_assetClass.isFund && _quotaDate != null
+                  ? 'CVM'
+                  : widget.existing?.priceSource)),
       memo: _memoCtrl.text.trim().isNotEmpty ? _memoCtrl.text.trim() : null,
       inactive: _inactive,
     );
@@ -217,14 +221,18 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
     Navigator.of(context).pop(asset);
   }
 
-  Future<void> _openCvmFundPicker() async {
+  Future<void> _openCvmFundPicker({bool forPension = false}) async {
     final catalogFuture = CvmFundCatalogService.instance.getCatalog();
     final searchCtrl = TextEditingController();
     final selected = await showDialog<CvmFundEntry>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          title: const Text('Selecionar Fundo na Lista CVM'),
+          title: Text(
+            forPension
+                ? 'Buscar Fundo de Previdência na CVM'
+                : 'Selecionar Fundo na Lista CVM',
+          ),
           content: SizedBox(
             width: 520,
             height: 440,
@@ -247,13 +255,17 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                 if (catalog.isEmpty) {
                   return const Center(
                     child: Text(
-                      'Catálogo CVM ainda não disponível.\nVocê pode preencher CNPJ, Classificação, Regime e Cota manualmente.',
+                      'Catálogo CVM ainda não disponível.\nVocê pode preencher os dados manualmente.',
                       textAlign: TextAlign.center,
                     ),
                   );
                 }
-                final matches = CvmFundCatalogService.instance
-                    .search(catalog, searchCtrl.text, limit: 50);
+                final matches = CvmFundCatalogService.instance.search(
+                  catalog,
+                  searchCtrl.text,
+                  limit: 50,
+                  preferPension: forPension,
+                );
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -270,7 +282,9 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '${catalog.length} fundos FIF ativos na CVM · ${CvmFundCatalogService.instance.cachedUpdatedAt ?? ""}',
+                      forPension
+                          ? 'Preenche Nome e CNPJ do fundo aberto · o Saldo Bruto continua manual'
+                          : '${catalog.length} fundos FIF ativos na CVM · ${CvmFundCatalogService.instance.cachedUpdatedAt ?? ""}',
                       style: TextStyle(
                         fontSize: 11,
                         color: Theme.of(ctx).textTheme.bodySmall?.color,
@@ -333,19 +347,612 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
         if (_tickerCtrl.text.trim().isEmpty) {
           _tickerCtrl.text = selected.shortAlias;
         }
-        _fundClassification = selected.classification;
-        _fundTaxRegime = selected.taxRegime;
-        _quotaDate = selected.quotaDate;
-        _manualPrice = false;
-        if (selected.quotaValue > 0) {
-          _priceCtrl.text = selected.quotaValue
-              .toStringAsFixed(6)
-              .replaceAll(RegExp(r'0+$'), '')
-              .replaceAll(RegExp(r'\.$'), '')
-              .replaceAll('.', ',');
+        if (forPension) {
+          final upper = selected.name.toUpperCase();
+          if (upper.contains('PGBL')) {
+            _pensionType = 'PGBL';
+          } else if (upper.contains('VGBL')) {
+            _pensionType = 'VGBL';
+          }
+          if (_subTypeCtrl.text.trim().isEmpty) {
+            _subTypeCtrl.text = selected.classification;
+          }
+          _manualPrice = true;
+        } else {
+          _fundClassification = selected.classification;
+          _fundTaxRegime = selected.taxRegime;
+          _quotaDate = selected.quotaDate;
+          _manualPrice = false;
+          _pickedPriceSource = 'CVM';
+          if (selected.quotaValue > 0) {
+            _priceCtrl.text = selected.quotaValue
+                .toStringAsFixed(6)
+                .replaceAll(RegExp(r'0+$'), '')
+                .replaceAll(RegExp(r'\.$'), '')
+                .replaceAll('.', ',');
+          }
         }
       });
     }
+  }
+
+  Future<void> _openTesouroPicker() async {
+    final catalogFuture = InvestmentQuoteService.fetchTesouroCatalog();
+    final searchCtrl = TextEditingController();
+    final selected = await showDialog<TesouroCatalogEntry>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Selecionar Título do Tesouro Direto'),
+          content: SizedBox(
+            width: 520,
+            height: 440,
+            child: FutureBuilder<List<TesouroCatalogEntry>>(
+              future: catalogFuture,
+              builder: (ctx, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 12),
+                        Text('Carregando títulos vigentes do Tesouro Direto...'),
+                      ],
+                    ),
+                  );
+                }
+                final catalog = snap.data ?? const <TesouroCatalogEntry>[];
+                if (catalog.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'Não foi possível carregar os títulos do Tesouro Transparente agora.\nVocê pode preencher o título manualmente.',
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+                final q = searchCtrl.text.trim().toLowerCase();
+                final matches = q.isEmpty
+                    ? catalog
+                    : catalog
+                        .where((b) =>
+                            b.title.toLowerCase().contains(q) ||
+                            b.tipo.toLowerCase().contains(q) ||
+                            b.maturityDateBr.contains(q))
+                        .toList();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: searchCtrl,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        labelText: 'Filtrar (ex: IPCA, Selic, 2029, Renda+)',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      onChanged: (_) => setDlgState(() {}),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${catalog.length} títulos vigentes · Data-base ${catalog.first.dataBaseIso}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(ctx).textTheme.bodySmall?.color,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: matches.isEmpty
+                          ? const Center(
+                              child: Text('Nenhum título encontrado.'),
+                            )
+                          : ListView.separated(
+                              itemCount: matches.length,
+                              separatorBuilder: (_, _) =>
+                                  const Divider(height: 1),
+                              itemBuilder: (ctx, i) {
+                                final b = matches[i];
+                                final rateStr = b.rateCompra != null
+                                    ? ' · Taxa ${b.rateCompra!.toStringAsFixed(2).replaceAll('.', ',')}%'
+                                    : '';
+                                final puStr =
+                                    'PU R\$ ${formatInputCents((b.puVenda * 100).round())}';
+                                return ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    b.title,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    'Venc. ${b.maturityDateBr} · ${b.indexer.label}$rateStr · $puStr',
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                  onTap: () => Navigator.of(ctx).pop(b),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    searchCtrl.dispose();
+    if (selected != null && mounted) {
+      setState(() {
+        _nameCtrl.text = selected.title;
+        _tickerCtrl.text = selected.tickerAlias;
+        _subTypeCtrl.text = 'Tesouro Direto';
+        _indexer = selected.indexer;
+        _maturityCtrl.text = selected.maturityDateBr;
+        _taxExempt = false;
+        _currency = 'BRL';
+        _manualPrice = false;
+        _pickedPriceSource = 'Tesouro Direto';
+        if (selected.rateCompra != null && selected.rateCompra! > 0) {
+          _rateCtrl.text = selected.rateCompra!
+              .toStringAsFixed(2)
+              .replaceAll('.', ',');
+        }
+        _priceCtrl.text = formatInputCents((selected.puVenda * 100).round());
+      });
+    }
+  }
+
+  Future<void> _openMarketAssetPicker() async {
+    final searchCtrl = TextEditingController();
+    Timer? debounce;
+    int reqSeq = 0;
+    bool loading = false;
+    List<MarketAssetSearchResult> results = _assetClass == InvestAssetClass.crypto
+        ? await InvestmentQuoteService.searchMarketAssets(
+            '',
+            assetClass: InvestAssetClass.crypto,
+            limit: 30,
+          )
+        : const [];
+    if (!mounted) {
+      searchCtrl.dispose();
+      return;
+    }
+
+    List<String> suggestionsForClass() {
+      switch (_assetClass) {
+        case InvestAssetClass.fii:
+          return const ['HGLG11', 'MXRF11', 'XPML11', 'KNRI11'];
+        case InvestAssetClass.etf:
+          return const ['IVVB11', 'BOVA11', 'VOO', 'QQQ'];
+        case InvestAssetClass.bdr:
+          return const ['AAPL34', 'MSFT34', 'NVDC34', 'GOGL34'];
+        case InvestAssetClass.crypto:
+          return const ['Bitcoin', 'Ethereum', 'Solana', 'USDC'];
+        default:
+          return const ['Petrobras', 'Itaú', 'WEG', 'Apple'];
+      }
+    }
+
+    final selected = await showDialog<MarketAssetSearchResult>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          Future<void> runSearch(String query) async {
+            final mySeq = ++reqSeq;
+            setDlgState(() => loading = true);
+            final list = await InvestmentQuoteService.searchMarketAssets(
+              query,
+              assetClass: _assetClass,
+              limit: 25,
+            );
+            if (mySeq != reqSeq || !ctx.mounted) return;
+            setDlgState(() {
+              results = list;
+              loading = false;
+            });
+          }
+
+          void onQueryChanged(String val) {
+            debounce?.cancel();
+            if (_assetClass != InvestAssetClass.crypto &&
+                val.trim().length < 2) {
+              reqSeq++;
+              setDlgState(() {
+                results = const [];
+                loading = false;
+              });
+              return;
+            }
+            debounce = Timer(
+              const Duration(milliseconds: 350),
+              () => runSearch(val),
+            );
+          }
+
+          return AlertDialog(
+            title: Text('Buscar ${_assetClass.label}'),
+            content: SizedBox(
+              width: 520,
+              height: 440,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: searchCtrl,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      labelText: _assetClass == InvestAssetClass.crypto
+                          ? 'Buscar por nome ou sigla (ex: BTC, Solana)'
+                          : 'Buscar por nome ou ticker (mín. 2 letras)',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                      suffixIcon: loading
+                          ? const Padding(
+                              padding: EdgeInsets.all(10),
+                              child: SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : null,
+                    ),
+                    onChanged: onQueryChanged,
+                  ),
+                  const SizedBox(height: 8),
+                  if (searchCtrl.text.trim().isEmpty) ...[
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: suggestionsForClass()
+                          .map(
+                            (s) => ActionChip(
+                              label: Text(s, style: const TextStyle(fontSize: 11.5)),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                searchCtrl.text = s;
+                                runSearch(s);
+                              },
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Expanded(
+                    child: results.isEmpty
+                        ? Center(
+                            child: Text(
+                              loading
+                                  ? 'Consultando ativos...'
+                                  : (searchCtrl.text.trim().length < 2 &&
+                                          _assetClass != InvestAssetClass.crypto
+                                      ? 'Digite pelo menos 2 caracteres ou toque em uma sugestão acima.'
+                                      : 'Nenhum ativo encontrado para essa busca.'),
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        : ListView.separated(
+                            itemCount: results.length,
+                            separatorBuilder: (_, _) =>
+                                const Divider(height: 1),
+                            itemBuilder: (ctx, i) {
+                              final item = results[i];
+                              return ListTile(
+                                dense: true,
+                                title: Row(
+                                  children: [
+                                    Text(
+                                      item.ticker,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 1,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(4),
+                                        color: Theme.of(ctx)
+                                            .colorScheme
+                                            .primaryContainer,
+                                      ),
+                                      child: Text(
+                                        '${item.exchange} · ${item.currency}',
+                                        style: const TextStyle(fontSize: 10),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                subtitle: Text(
+                                  item.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                                onTap: () => Navigator.of(ctx).pop(item),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancelar'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    debounce?.cancel();
+    searchCtrl.dispose();
+    if (selected != null && mounted) {
+      setState(() {
+        _tickerCtrl.text = selected.ticker;
+        _nameCtrl.text = selected.name;
+        if (selected.currency == 'USD' || selected.currency == 'EUR') {
+          _currency = selected.currency;
+        } else {
+          _currency = 'BRL';
+        }
+        _manualPrice = false;
+        _pickedPriceSource = null;
+      });
+    }
+  }
+
+  Future<void> _openFixedIncomeTemplatePicker() async {
+    const templates = [
+      (
+        label: 'CDB % CDI',
+        subType: 'CDB',
+        indexer: InvestFixedIncomeIndexer.cdi,
+        exempt: false,
+        defaultRate: '100',
+      ),
+      (
+        label: 'LCI % CDI (Isento)',
+        subType: 'LCI',
+        indexer: InvestFixedIncomeIndexer.cdi,
+        exempt: true,
+        defaultRate: '90',
+      ),
+      (
+        label: 'LCA % CDI (Isento)',
+        subType: 'LCA',
+        indexer: InvestFixedIncomeIndexer.cdi,
+        exempt: true,
+        defaultRate: '90',
+      ),
+      (
+        label: 'CDB IPCA+',
+        subType: 'CDB',
+        indexer: InvestFixedIncomeIndexer.ipca,
+        exempt: false,
+        defaultRate: '6,5',
+      ),
+      (
+        label: 'CDB Prefixado',
+        subType: 'CDB',
+        indexer: InvestFixedIncomeIndexer.prefixado,
+        exempt: false,
+        defaultRate: '12,5',
+      ),
+      (
+        label: 'Debênture Incentivada',
+        subType: 'Debênture',
+        indexer: InvestFixedIncomeIndexer.ipca,
+        exempt: true,
+        defaultRate: '7,0',
+      ),
+    ];
+    const issuers = [
+      'Nubank',
+      'Banco Inter',
+      'Itaú Unibanco',
+      'Bradesco',
+      'Santander',
+      'Banco do Brasil',
+      'Caixa Econômica',
+      'BTG Pactual',
+      'XP Investimentos',
+      'C6 Bank',
+      'Banco Sofisa Direto',
+      'Banco Daycoval',
+      'Banco Pine',
+      'Banco Master',
+      'Banco BMG',
+      'Banco Bari',
+      'Banco Mercantil',
+      'PagBank',
+      'Mercado Pago',
+      'PicPay',
+      'Sicredi',
+      'Sicoob',
+      'Banco Pan',
+      'Neon',
+    ];
+
+    int selectedTpl = 0;
+    final searchCtrl = TextEditingController();
+    final res = await showDialog<({int tplIndex, String? issuer})>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          final q = searchCtrl.text.trim().toLowerCase();
+          final filteredIssuers = q.isEmpty
+              ? issuers
+              : issuers.where((i) => i.toLowerCase().contains(q)).toList();
+          return AlertDialog(
+            title: const Text('Modelos de Renda Fixa e Emissores'),
+            content: SizedBox(
+              width: 500,
+              height: 430,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    '1. Escolha o modelo do título:',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: List.generate(templates.length, (i) {
+                      return ChoiceChip(
+                        label: Text(
+                          templates[i].label,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        selected: selectedTpl == i,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) => setDlgState(() => selectedTpl = i),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    '2. Escolha o banco emissor (opcional):',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: searchCtrl,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      labelText: 'Filtrar banco / emissor',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onChanged: (_) => setDlgState(() {}),
+                  ),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: filteredIssuers.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (ctx, i) {
+                        final issuer = filteredIssuers[i];
+                        return ListTile(
+                          dense: true,
+                          title: Text(issuer),
+                          trailing: Text(
+                            templates[selectedTpl].subType,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          onTap: () => Navigator.of(ctx).pop(
+                            (tplIndex: selectedTpl, issuer: issuer),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(
+                  (tplIndex: selectedTpl, issuer: null),
+                ),
+                child: const Text('Aplicar só o modelo'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    searchCtrl.dispose();
+    if (res != null && mounted) {
+      final tpl = templates[res.tplIndex];
+      setState(() {
+        _subTypeCtrl.text = tpl.subType;
+        _indexer = tpl.indexer;
+        _taxExempt = tpl.exempt;
+        _currency = 'BRL';
+        if (_rateCtrl.text.trim().isEmpty || _rateCtrl.text.trim() == '100') {
+          _rateCtrl.text = tpl.defaultRate;
+        }
+        if (res.issuer != null) {
+          _nameCtrl.text = '${tpl.subType} ${res.issuer}';
+          if (_tickerCtrl.text.trim().isEmpty) {
+            final shortIssuer = res.issuer!
+                .toUpperCase()
+                .replaceAll(RegExp(r'[^A-Z0-9]+'), ' ')
+                .trim()
+                .split(' ')
+                .take(2)
+                .join('-');
+            _tickerCtrl.text = '${tpl.subType.toUpperCase()}-$shortIssuer';
+          }
+        }
+      });
+    }
+  }
+
+  Widget? _buildClassCatalogButton() {
+    if (_assetClass.isFund) {
+      return OutlinedButton.icon(
+        onPressed: () => _openCvmFundPicker(forPension: false),
+        icon: const Icon(Icons.search, size: 18),
+        label: const Text('Buscar Fundo na Lista CVM (Nome ou CNPJ)'),
+      );
+    }
+    if (_assetClass.isPension) {
+      return OutlinedButton.icon(
+        onPressed: () => _openCvmFundPicker(forPension: true),
+        icon: const Icon(Icons.search, size: 18),
+        label: const Text('Buscar Fundo de Previdência na CVM (Opcional)'),
+      );
+    }
+    if (_assetClass == InvestAssetClass.tesouro) {
+      return OutlinedButton.icon(
+        onPressed: _openTesouroPicker,
+        icon: const Icon(Icons.account_balance, size: 18),
+        label: const Text('Selecionar Título do Tesouro Direto'),
+      );
+    }
+    if (_assetClass == InvestAssetClass.fixedIncome) {
+      return OutlinedButton.icon(
+        onPressed: _openFixedIncomeTemplatePicker,
+        icon: const Icon(Icons.bolt, size: 18),
+        label: const Text('Modelos Rápidos e Bancos Emissores'),
+      );
+    }
+    if (_assetClass.isVariableIncome) {
+      return OutlinedButton.icon(
+        onPressed: _openMarketAssetPicker,
+        icon: const Icon(Icons.search, size: 18),
+        label: Text('Buscar ${_assetClass.label} por Nome ou Ticker'),
+      );
+    }
+    return null;
   }
 
   Future<void> _confirmDeleteAsset() async {
@@ -397,6 +1004,185 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
     }
   }
 
+  Future<void> _openMergeAssetsDialog() async {
+    final existing = widget.existing;
+    if (existing == null) return;
+
+    final targetTesouroKey = existing.assetClass == InvestAssetClass.tesouro
+        ? InvestmentQuoteService.tesouroBondKeyForAsset(existing)
+        : null;
+
+    final candidates = widget.store.db.investAssets
+        .where((a) =>
+            a.id != existing.id &&
+            !a.inactive &&
+            a.assetClass == existing.assetClass)
+        .toList();
+    if (candidates.isEmpty) return;
+
+    bool isSameTesouro(InvestAsset a) =>
+        targetTesouroKey != null &&
+        InvestmentQuoteService.tesouroBondKeyForAsset(a) == targetTesouroKey;
+
+    candidates.sort((a, b) {
+      final sa = isSameTesouro(a) ? 1 : 0;
+      final sb = isSameTesouro(b) ? 1 : 0;
+      if (sa != sb) return sb.compareTo(sa);
+      return a.displayCode.compareTo(b.displayCode);
+    });
+
+    final selectedIds = <String>{
+      for (final c in candidates)
+        if (isSameTesouro(c)) c.id,
+    };
+    bool preserveSourceRate = true;
+    bool preserveTargetRate = existing.name.contains('/');
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Consolidar Ativos neste Cadastro'),
+          content: SizedBox(
+            width: 520,
+            height: 430,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'As compras, posições iniciais e proventos dos ativos marcados serão movidos para "${existing.name}" sem alterar o caixa das contas.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(ctx).textTheme.bodySmall?.color,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text(
+                    'Guardar taxa/nome original na observação de cada operação',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                  value: preserveSourceRate,
+                  onChanged: (v) =>
+                      setDlgState(() => preserveSourceRate = v ?? true),
+                ),
+                if (existing.name.contains('/'))
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      'Também guardar a taxa atual deste ativo nas compras dele',
+                      style: TextStyle(fontSize: 12.5),
+                    ),
+                    value: preserveTargetRate,
+                    onChanged: (v) =>
+                        setDlgState(() => preserveTargetRate = v ?? true),
+                  ),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: candidates.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (ctx, i) {
+                      final c = candidates[i];
+                      final checked = selectedIds.contains(c.id);
+                      final same = isSameTesouro(c);
+                      final opsCount = widget.store.db.investOps
+                          .where((o) => o.assetId == c.id)
+                          .length;
+                      return CheckboxListTile(
+                        dense: true,
+                        value: checked,
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                c.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            if (same) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(4),
+                                  color: Theme.of(ctx)
+                                      .colorScheme
+                                      .primaryContainer,
+                                ),
+                                child: const Text(
+                                  'Mesmo título',
+                                  style: TextStyle(fontSize: 10),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        subtitle: Text(
+                          '${c.displayCode} · $opsCount operação(ões)',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        onChanged: (v) {
+                          setDlgState(() {
+                            if (v == true) {
+                              selectedIds.add(c.id);
+                            } else {
+                              selectedIds.remove(c.id);
+                            }
+                          });
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: selectedIds.isEmpty
+                  ? null
+                  : () => Navigator.of(ctx).pop(true),
+              child: Text('Consolidar ${selectedIds.length} ativo(s)'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed == true && selectedIds.isNotEmpty && mounted) {
+      final movedOps = widget.store.mergeInvestAssets(
+        targetAssetId: existing.id,
+        sourceAssetIds: selectedIds.toList(),
+        preserveSourceRateInMemo: preserveSourceRate,
+        preserveTargetRateInMemo: preserveTargetRate,
+      );
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${selectedIds.length} ativo(s) consolidado(s) ($movedOps operação(ões) movida(s)) em ${existing.displayCode}.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -444,15 +1230,11 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                   });
                 },
               ),
-              if (_assetClass.isFund) ...[
+              if (_buildClassCatalogButton() case final catalogBtn?) ...[
                 const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _openCvmFundPicker,
-                    icon: const Icon(Icons.search, size: 18),
-                    label: const Text('Buscar Fundo na Lista CVM (Nome ou CNPJ)'),
-                  ),
+                  child: catalogBtn,
                 ),
               ],
               const SizedBox(height: 12),
@@ -852,7 +1634,32 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                   ),
                 ],
               ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _memoCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Observação (opcional)',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
               if (widget.existing != null) ...[
+                if (widget.store.db.investAssets.any((a) =>
+                    a.id != widget.existing!.id &&
+                    !a.inactive &&
+                    a.assetClass == _assetClass)) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _openMergeAssetsDialog,
+                      icon: const Icon(Icons.merge_type, size: 18),
+                      label: const Text(
+                        'Consolidar / Mesclar outros ativos neste...',
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 6),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -1633,6 +2440,17 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                   },
                 );
               }),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _memoCtrl,
+                decoration: InputDecoration(
+                  labelText: selectedAsset != null && selectedAsset.isFixedIncome
+                      ? 'Observação (ex: taxa contratada IPCA + 7,25%)'
+                      : 'Observação (opcional)',
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
               const SizedBox(height: 6),
               if (_opType != InvestOpType.split &&
                   _opType != InvestOpType.inplit &&
@@ -1692,15 +2510,6 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                   onChanged: (v) => _dividendCat = v,
                 ),
               ],
-              const SizedBox(height: 8),
-              TextField(
-                controller: _memoCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Observação (opcional)',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
             ],
           ),
         ),

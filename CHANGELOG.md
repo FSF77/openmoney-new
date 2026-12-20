@@ -19,6 +19,21 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.20] — 20/12/2026 (Build 224)
+
+### Adicionado
+- **Fundos de Investimento (`InvestAssetClass.fund` — Catálogo CVM + IOF/IR + Come-cotas):** busca pesquisável por nome ou CNPJ no catálogo oficial CVM FIF (atualizado diariamente via GitHub Actions na branch `funds-data` com CORS e `ETag`, funcionando em Desktop e Web), suporte a 6 casas decimais nas cotas, precisão de até 8 casas em `quotaValue`, cálculo automático de IOF regressivo (< 30 dias) + IR FIFO (`Longo Prazo`, `Curto Prazo`, `Ações 15%`, `Isento`), operação dedicada.
+- **Busca e Seleção de Ativos em Todas as Classes (`+ Novo Ativo` e MCP):** além da lista CVM de **Fundos**, o modal de cadastro/edição agora oferece seleção assistida para todas as demais classes (mantendo edição manual e ativos já cadastrados 100% intactos):
+- **Tesouro Direto:** lista pesquisável dos títulos vigentes extraída do CSV oficial do Tesouro Transparente, preenchendo automaticamente nome oficial, indexador, **data de vencimento exata** e PU atual (com `manualPrice: false` para manter atualizações automáticas);
+- **Ações, FIIs, ETFs e BDRs (B3 e Exterior):** busca em tempo real por nome ou ticker via Yahoo Finance Search (direto no Desktop e via `GET /api/market/search` na Web), preenchendo ticker, nome e moeda (`BRL`/`USD`/`EUR`);
+- **Criptomoedas:** lista instantânea das principais moedas + busca estendida via CoinGecko;
+- **Previdência Privada:** busca opcional no catálogo CVM priorizando fundos `PREV`/`PGBL`/`VGBL` para preencher nome e CNPJ (mantendo o saldo bruto manual);
+- **Renda Fixa Privada:** modelos rápidos de 1 clique (`CDB % CDI`, `LCI/LCA Isentos`, `CDB IPCA+`, `CDB Prefixado`, `Debênture Incentivada`) e lista de bancos emissores comuns;
+- **Servidor MCP:** nova ferramenta somente-leitura `openmoney_search_market_assets` para consultar tickers, CNPJs e títulos do Tesouro antes de operar.
+- **Consolidação de Ativos e IR Lote a Lote (FIFO) em Tesouro Direto e Renda Fixa:** botão **Consolidar / Mesclar outros ativos neste...** no modal **Editar Ativo** (com pré-seleção automática para títulos do mesmo Tesouro Direto), unificando compras/proventos/planos sem mexer no caixa e preservando a taxa original na observação de cada operação; cálculo da prévia **`Líq.`** e do IR estimado atualizado para soma lote a lote (FIFO) tanto no app quanto no MCP (`cloudflare/api/finance.js`).
+
+---
+
 ## [2026.12.20] — 20/12/2026 (Build 223)
 
 ### Adicionado

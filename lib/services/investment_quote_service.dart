@@ -48,6 +48,60 @@ class FiiDividendEvent {
   bool get isDividend => label.toUpperCase().contains('DIVIDEND');
 }
 
+class TesouroCatalogEntry {
+  final String key;
+  final String title;
+  final String tipo;
+  final String family;
+  final InvestFixedIncomeIndexer indexer;
+  final String maturityDateIso; // YYYY-MM-DD
+  final String dataBaseIso;
+  final double? rateCompra;
+  final double puVenda;
+
+  const TesouroCatalogEntry({
+    required this.key,
+    required this.title,
+    required this.tipo,
+    required this.family,
+    required this.indexer,
+    required this.maturityDateIso,
+    required this.dataBaseIso,
+    this.rateCompra,
+    required this.puVenda,
+  });
+
+  String get maturityDateBr {
+    final parts = maturityDateIso.split('-');
+    if (parts.length != 3) return maturityDateIso;
+    return '${parts[2]}/${parts[1]}/${parts[0]}';
+  }
+
+  String get tickerAlias => title.toUpperCase();
+}
+
+class MarketAssetSearchResult {
+  final String ticker;
+  final String rawSymbol;
+  final String name;
+  final String currency;
+  final String exchange;
+  final String quoteType;
+  final String source;
+  final InvestAssetClass? assetClassHint;
+
+  const MarketAssetSearchResult({
+    required this.ticker,
+    required this.rawSymbol,
+    required this.name,
+    required this.currency,
+    required this.exchange,
+    required this.quoteType,
+    required this.source,
+    this.assetClassHint,
+  });
+}
+
 class InvestmentQuoteService {
   static String _workerBaseUrl() {
     final base = CloudSyncService.instance.apiBaseUrl.trim();
@@ -1256,5 +1310,481 @@ class InvestmentQuoteService {
       }
     }
     return results;
+  }
+
+  static const List<({String symbol, String name})> topCryptoCatalog = [
+    (symbol: 'BTC', name: 'Bitcoin'),
+    (symbol: 'ETH', name: 'Ethereum'),
+    (symbol: 'SOL', name: 'Solana'),
+    (symbol: 'USDC', name: 'USD Coin'),
+    (symbol: 'USDT', name: 'Tether'),
+    (symbol: 'BNB', name: 'BNB'),
+    (symbol: 'XRP', name: 'XRP'),
+    (symbol: 'ADA', name: 'Cardano'),
+    (symbol: 'DOGE', name: 'Dogecoin'),
+    (symbol: 'LTC', name: 'Litecoin'),
+    (symbol: 'LINK', name: 'Chainlink'),
+    (symbol: 'AVAX', name: 'Avalanche'),
+    (symbol: 'DOT', name: 'Polkadot'),
+    (symbol: 'TRX', name: 'TRON'),
+    (symbol: 'SHIB', name: 'Shiba Inu'),
+    (symbol: 'UNI', name: 'Uniswap'),
+    (symbol: 'ARB', name: 'Arbitrum'),
+    (symbol: 'OP', name: 'Optimism'),
+    (symbol: 'NEAR', name: 'NEAR Protocol'),
+    (symbol: 'SUI', name: 'Sui'),
+    (symbol: 'TON', name: 'Toncoin'),
+    (symbol: 'POL', name: 'Polygon (POL)'),
+    (symbol: 'AAVE', name: 'Aave'),
+    (symbol: 'ATOM', name: 'Cosmos'),
+    (symbol: 'XLM', name: 'Stellar'),
+    (symbol: 'BCH', name: 'Bitcoin Cash'),
+    (symbol: 'APT', name: 'Aptos'),
+    (symbol: 'HBAR', name: 'Hedera'),
+  ];
+
+  static int _tesouroFamilyPriority(String family) {
+    switch (family) {
+      case 'selic':
+        return 0;
+      case 'prefixado':
+        return 1;
+      case 'prefixado_juros':
+        return 2;
+      case 'ipca':
+        return 3;
+      case 'ipca_juros':
+        return 4;
+      case 'renda_mais':
+        return 5;
+      case 'educa_mais':
+        return 6;
+      case 'igpm':
+        return 7;
+      case 'igpm_juros':
+        return 8;
+      default:
+        return 9;
+    }
+  }
+
+  static List<TesouroCatalogEntry> parseTesouroCatalogCsv(String? body) {
+    if (body == null || body.isEmpty) return const [];
+    final raw = <TesouroCatalogEntry>[];
+    String maxDataBase = '';
+    final lines = body.split(RegExp(r'\r?\n'));
+    for (int i = 0; i < lines.length; i++) {
+      final line = lines[i].trim();
+      if (line.isEmpty || (i == 0 && line.toLowerCase().contains('tipo titulo'))) {
+        continue;
+      }
+      final cols = line.split(';');
+      if (cols.length < 7) continue;
+
+      final tipo = cols[0].trim();
+      final vencParts = cols[1].trim().split('/');
+      final baseParts = cols[2].trim().split('/');
+      if (vencParts.length != 3 || baseParts.length != 3) continue;
+
+      final vencYear = int.tryParse(vencParts[2]);
+      if (vencYear == null) continue;
+      final maturityDateIso =
+          '${vencParts[2].padLeft(4, '0')}-${vencParts[1].padLeft(2, '0')}-${vencParts[0].padLeft(2, '0')}';
+      final dataBaseIso =
+          '${baseParts[2].padLeft(4, '0')}-${baseParts[1].padLeft(2, '0')}-${baseParts[0].padLeft(2, '0')}';
+
+      final rateCompraRaw =
+          double.tryParse(cols[3].trim().replaceAll(',', '.'));
+      final rateCompra =
+          (rateCompraRaw != null && rateCompraRaw > 0) ? rateCompraRaw : null;
+
+      double? pu = double.tryParse(cols[6].trim().replaceAll(',', '.'));
+      if ((pu == null || pu <= 0) && cols.length >= 8) {
+        pu = double.tryParse(cols[7].trim().replaceAll(',', '.'));
+      }
+      if (pu == null || pu <= 0) continue;
+
+      final key = tesouroBondKeyFromText(
+        tipo,
+        maturityDateIso: maturityDateIso,
+      );
+      if (key == null) continue;
+      final family = key.split(':').first;
+
+      if (dataBaseIso.compareTo(maxDataBase) > 0) {
+        maxDataBase = dataBaseIso;
+      }
+
+      String title;
+      if (family == 'renda_mais' && vencYear > 2020) {
+        title = 'Tesouro Renda+ ${vencYear - 19}';
+      } else if (family == 'educa_mais' && vencYear > 2010) {
+        title = 'Tesouro Educa+ ${vencYear - 4}';
+      } else if (tipo.contains(vencYear.toString())) {
+        title = tipo;
+      } else {
+        title = '$tipo $vencYear';
+      }
+
+      final InvestFixedIncomeIndexer indexer;
+      if (family == 'selic') {
+        indexer = InvestFixedIncomeIndexer.selic;
+      } else if (family == 'prefixado' || family == 'prefixado_juros') {
+        indexer = InvestFixedIncomeIndexer.prefixado;
+      } else {
+        indexer = InvestFixedIncomeIndexer.ipca;
+      }
+
+      raw.add(TesouroCatalogEntry(
+        key: key,
+        title: title,
+        tipo: tipo,
+        family: family,
+        indexer: indexer,
+        maturityDateIso: maturityDateIso,
+        dataBaseIso: dataBaseIso,
+        rateCompra: rateCompra,
+        puVenda: pu,
+      ));
+    }
+
+    final dedup = <String, TesouroCatalogEntry>{};
+    for (final entry in raw) {
+      if (entry.dataBaseIso != maxDataBase) continue;
+      final dedupKey = '${entry.family}:${entry.maturityDateIso}';
+      dedup.putIfAbsent(dedupKey, () => entry);
+    }
+
+    final out = dedup.values.toList()
+      ..sort((a, b) {
+        final pDiff = _tesouroFamilyPriority(a.family) -
+            _tesouroFamilyPriority(b.family);
+        if (pDiff != 0) return pDiff;
+        return a.maturityDateIso.compareTo(b.maturityDateIso);
+      });
+    return out;
+  }
+
+  static List<TesouroCatalogEntry>? _cachedTesouroCatalog;
+  static DateTime? _cachedTesouroFetchedAt;
+
+  static Future<List<TesouroCatalogEntry>> fetchTesouroCatalog({
+    bool force = false,
+  }) async {
+    final now = DateTime.now();
+    if (!force &&
+        _cachedTesouroCatalog != null &&
+        _cachedTesouroCatalog!.isNotEmpty &&
+        _cachedTesouroFetchedAt != null &&
+        now.difference(_cachedTesouroFetchedAt!).inMinutes < 30) {
+      return _cachedTesouroCatalog!;
+    }
+
+    if (kIsWeb) {
+      final uri = Uri.parse('${_workerBaseUrl()}/api/market/tesouro');
+      final body = await _httpGetText(uri);
+      if (body != null) {
+        try {
+          final decoded = jsonDecode(body);
+          if (decoded is Map && decoded['catalog'] is List) {
+            final list = <TesouroCatalogEntry>[];
+            for (final item in decoded['catalog'] as List) {
+              if (item is! Map) continue;
+              final title = item['title']?.toString().trim() ?? '';
+              final key = item['key']?.toString().trim() ?? '';
+              final maturityDateIso =
+                  item['maturityDate']?.toString().trim() ?? '';
+              final pu = (item['puVenda'] as num?)?.toDouble() ?? 0.0;
+              if (title.isEmpty || maturityDateIso.isEmpty || pu <= 0) {
+                continue;
+              }
+              list.add(TesouroCatalogEntry(
+                key: key,
+                title: title,
+                tipo: item['tipo']?.toString() ?? title,
+                family: item['family']?.toString() ?? 'ipca',
+                indexer: InvestFixedIncomeIndexer.fromString(
+                  item['indexer']?.toString(),
+                ),
+                maturityDateIso: maturityDateIso,
+                dataBaseIso: item['dataBase']?.toString() ?? '',
+                rateCompra: (item['rateCompra'] as num?)?.toDouble(),
+                puVenda: pu,
+              ));
+            }
+            if (list.isNotEmpty) {
+              _cachedTesouroCatalog = list;
+              _cachedTesouroFetchedAt = now;
+            }
+            return list;
+          }
+        } catch (_) {}
+      }
+      return _cachedTesouroCatalog ?? const [];
+    }
+
+    final csvBody = await _httpGetText(
+      Uri.parse(_tesouroTransparenteCsvUrl),
+      maxBytes: 32768,
+      headers: const {
+        'Range': 'bytes=0-32767',
+        'Accept': 'text/csv,text/plain,*/*',
+      },
+    );
+    final parsed = parseTesouroCatalogCsv(csvBody);
+    if (parsed.isNotEmpty) {
+      _cachedTesouroCatalog = parsed;
+      _cachedTesouroFetchedAt = now;
+    }
+    return parsed.isNotEmpty ? parsed : (_cachedTesouroCatalog ?? const []);
+  }
+
+  static List<MarketAssetSearchResult> parseYahooSearchJson(
+    String? body, {
+    InvestAssetClass? preferredClass,
+  }) {
+    if (body == null || body.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is! Map || decoded['quotes'] is! List) return const [];
+      final quotes = decoded['quotes'] as List;
+      const allowedTypes = {'EQUITY', 'ETF', 'MUTUALFUND'};
+      final seen = <String>{};
+      final scored = <({int score, MarketAssetSearchResult item})>[];
+
+      for (final q in quotes) {
+        if (q is! Map) continue;
+        final rawSymbol = (q['symbol']?.toString() ?? '').trim().toUpperCase();
+        final quoteType =
+            (q['quoteType']?.toString() ?? '').trim().toUpperCase();
+        if (rawSymbol.isEmpty || !allowedTypes.contains(quoteType)) continue;
+
+        final isB3 = rawSymbol.endsWith('.SA');
+        final ticker = isB3
+            ? rawSymbol.substring(0, rawSymbol.length - 3)
+            : rawSymbol;
+        if (ticker.isEmpty) continue;
+
+        String currency = 'USD';
+        String exchange =
+            (q['exchDisp']?.toString() ?? q['exchange']?.toString() ?? '')
+                .trim();
+        if (isB3) {
+          currency = 'BRL';
+          exchange = 'B3';
+        } else if (RegExp(r'\.(DE|PA|AS|MI|MC)$', caseSensitive: false)
+            .hasMatch(rawSymbol)) {
+          currency = 'EUR';
+          if (exchange.isEmpty) exchange = 'EU';
+        } else if (exchange.isEmpty) {
+          exchange = 'Intl';
+        }
+
+        final dedupKey = '$ticker:$currency';
+        if (!seen.add(dedupKey)) continue;
+
+        final name =
+            (q['longname']?.toString() ?? q['shortname']?.toString() ?? ticker)
+                .trim();
+        final upperName = _normalizeAccents(name).toUpperCase();
+
+        InvestAssetClass hint = InvestAssetClass.stock;
+        if (quoteType == 'ETF') {
+          hint = InvestAssetClass.etf;
+        } else if (isB3 &&
+            RegExp(r'^[A-Z]{4}(32|33|34|35|39)$').hasMatch(ticker)) {
+          hint = InvestAssetClass.bdr;
+        } else if (isB3 &&
+            (RegExp(r'^[A-Z]{4}11$').hasMatch(ticker) ||
+                upperName.contains('FII') ||
+                upperName.contains('IMOB') ||
+                upperName.contains('REAL ESTATE'))) {
+          hint = InvestAssetClass.fii;
+        }
+
+        int score = isB3 ? 20 : 10;
+        if (preferredClass == InvestAssetClass.fii) {
+          if (isB3 && RegExp(r'^[A-Z]{4}11$').hasMatch(ticker)) score += 100;
+          if (upperName.contains('FII') || upperName.contains('IMOB')) {
+            score += 40;
+          }
+        } else if (preferredClass == InvestAssetClass.etf) {
+          if (quoteType == 'ETF') score += 100;
+        } else if (preferredClass == InvestAssetClass.bdr) {
+          if (isB3 && RegExp(r'^[A-Z]{4}(32|33|34|35|39)$').hasMatch(ticker)) {
+            score += 100;
+          }
+        } else if (preferredClass == InvestAssetClass.stock) {
+          if (isB3 && RegExp(r'^[A-Z]{4}[3456]$').hasMatch(ticker)) {
+            score += 100;
+          } else if (!isB3 && quoteType == 'EQUITY') {
+            score += 60;
+          }
+        }
+
+        scored.add((
+          score: score,
+          item: MarketAssetSearchResult(
+            ticker: ticker,
+            rawSymbol: rawSymbol,
+            name: name.isNotEmpty ? name : ticker,
+            currency: currency,
+            exchange: exchange,
+            quoteType: quoteType,
+            source: 'Yahoo Finance',
+            assetClassHint: hint,
+          ),
+        ));
+      }
+
+      scored.sort((a, b) => b.score.compareTo(a.score));
+      return scored.map((e) => e.item).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static List<MarketAssetSearchResult> parseCoinGeckoSearchJson(String? body) {
+    if (body == null || body.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is! Map || decoded['coins'] is! List) return const [];
+      final out = <MarketAssetSearchResult>[];
+      final seen = <String>{};
+      for (final c in decoded['coins'] as List) {
+        if (c is! Map) continue;
+        final sym = (c['symbol']?.toString() ?? '').trim().toUpperCase();
+        final name = (c['name']?.toString() ?? '').trim();
+        if (sym.isEmpty || name.isEmpty || !seen.add(sym)) continue;
+        out.add(MarketAssetSearchResult(
+          ticker: sym,
+          rawSymbol: '$sym-BRL',
+          name: name,
+          currency: 'BRL',
+          exchange: 'CoinGecko',
+          quoteType: 'CRYPTOCURRENCY',
+          source: 'CoinGecko',
+          assetClassHint: InvestAssetClass.crypto,
+        ));
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<List<MarketAssetSearchResult>> searchMarketAssets(
+    String query, {
+    required InvestAssetClass assetClass,
+    int limit = 20,
+  }) async {
+    final trimmed = query.trim();
+
+    if (assetClass == InvestAssetClass.crypto) {
+      final qNorm = _normalizeAccents(trimmed);
+      final out = <MarketAssetSearchResult>[];
+      final seen = <String>{};
+      for (final c in topCryptoCatalog) {
+        if (qNorm.isEmpty ||
+            c.symbol.toLowerCase().contains(qNorm) ||
+            _normalizeAccents(c.name).contains(qNorm)) {
+          seen.add(c.symbol);
+          out.add(MarketAssetSearchResult(
+            ticker: c.symbol,
+            rawSymbol: '${c.symbol}-BRL',
+            name: c.name,
+            currency: 'BRL',
+            exchange: 'Crypto',
+            quoteType: 'CRYPTOCURRENCY',
+            source: 'Catálogo Cripto',
+            assetClassHint: InvestAssetClass.crypto,
+          ));
+        }
+      }
+      if (trimmed.length >= 2 && out.length < limit) {
+        final extra = kIsWeb
+            ? await _fetchWorkerMarketSearch(
+                trimmed,
+                type: 'crypto',
+                limit: limit,
+              )
+            : parseCoinGeckoSearchJson(
+                await _httpGetText(
+                  Uri.parse(
+                    'https://api.coingecko.com/api/v3/search?query=${Uri.encodeQueryComponent(trimmed)}',
+                  ),
+                  timeout: const Duration(seconds: 6),
+                ),
+              );
+        for (final item in extra) {
+          if (seen.add(item.ticker)) {
+            out.add(item);
+            if (out.length >= limit) break;
+          }
+        }
+      }
+      return out.length > limit ? out.sublist(0, limit) : out;
+    }
+
+    if (trimmed.length < 2) return const [];
+
+    if (kIsWeb) {
+      return _fetchWorkerMarketSearch(
+        trimmed,
+        type: assetClass.name,
+        limit: limit,
+      );
+    }
+
+    final uri = Uri.parse(
+      'https://query1.finance.yahoo.com/v1/finance/search'
+      '?q=${Uri.encodeQueryComponent(trimmed)}'
+      '&quotesCount=20&newsCount=0&lang=pt-BR&region=BR',
+    );
+    final body = await _httpGetText(uri, timeout: const Duration(seconds: 7));
+    final parsed = parseYahooSearchJson(body, preferredClass: assetClass);
+    return parsed.length > limit ? parsed.sublist(0, limit) : parsed;
+  }
+
+  static Future<List<MarketAssetSearchResult>> _fetchWorkerMarketSearch(
+    String query, {
+    required String type,
+    int limit = 20,
+  }) async {
+    final uri = Uri.parse(
+      '${_workerBaseUrl()}/api/market/search'
+      '?q=${Uri.encodeQueryComponent(query)}'
+      '&type=${Uri.encodeQueryComponent(type)}'
+      '&limit=$limit',
+    );
+    final body = await _httpGetText(uri, timeout: const Duration(seconds: 8));
+    if (body == null) return const [];
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is! Map || decoded['results'] is! List) return const [];
+      final out = <MarketAssetSearchResult>[];
+      for (final item in decoded['results'] as List) {
+        if (item is! Map) continue;
+        final ticker = (item['ticker']?.toString() ?? '').trim();
+        final name = (item['name']?.toString() ?? '').trim();
+        if (ticker.isEmpty || name.isEmpty) continue;
+        final hintRaw = item['assetClassHint']?.toString();
+        out.add(MarketAssetSearchResult(
+          ticker: ticker,
+          rawSymbol: item['rawSymbol']?.toString() ?? ticker,
+          name: name,
+          currency: item['currency']?.toString() ?? 'BRL',
+          exchange: item['exchange']?.toString() ?? '',
+          quoteType: item['quoteType']?.toString() ?? '',
+          source: item['source']?.toString() ?? 'Mercado',
+          assetClassHint: hintRaw != null
+              ? InvestAssetClass.fromString(hintRaw)
+              : null,
+        ));
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
   }
 }

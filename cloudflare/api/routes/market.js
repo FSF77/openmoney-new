@@ -1,6 +1,409 @@
 // Auto-extracted from functions/api/[[route]].js
 import { corsHeaders, jsonResponse } from "../http.js";
 
+export const TOP_CRYPTO_CATALOG_JS = [
+  { symbol: "BTC", name: "Bitcoin" },
+  { symbol: "ETH", name: "Ethereum" },
+  { symbol: "SOL", name: "Solana" },
+  { symbol: "USDC", name: "USD Coin" },
+  { symbol: "USDT", name: "Tether" },
+  { symbol: "BNB", name: "BNB" },
+  { symbol: "XRP", name: "XRP" },
+  { symbol: "ADA", name: "Cardano" },
+  { symbol: "DOGE", name: "Dogecoin" },
+  { symbol: "LTC", name: "Litecoin" },
+  { symbol: "LINK", name: "Chainlink" },
+  { symbol: "AVAX", name: "Avalanche" },
+  { symbol: "DOT", name: "Polkadot" },
+  { symbol: "TRX", name: "TRON" },
+  { symbol: "SHIB", name: "Shiba Inu" },
+  { symbol: "UNI", name: "Uniswap" },
+  { symbol: "ARB", name: "Arbitrum" },
+  { symbol: "OP", name: "Optimism" },
+  { symbol: "NEAR", name: "NEAR Protocol" },
+  { symbol: "SUI", name: "Sui" },
+  { symbol: "TON", name: "Toncoin" },
+  { symbol: "POL", name: "Polygon (POL)" },
+  { symbol: "AAVE", name: "Aave" },
+  { symbol: "ATOM", name: "Cosmos" },
+  { symbol: "XLM", name: "Stellar" },
+  { symbol: "BCH", name: "Bitcoin Cash" },
+  { symbol: "APT", name: "Aptos" },
+  { symbol: "HBAR", name: "Hedera" },
+];
+
+function normAccentsMarketJs(s) {
+  return String(s || "")
+    .toLowerCase()
+    .replace(/[áàâãä]/g, "a")
+    .replace(/[éèêë]/g, "e")
+    .replace(/[íìîï]/g, "i")
+    .replace(/[óòôõö]/g, "o")
+    .replace(/[úùûü]/g, "u")
+    .replace(/ç/g, "c");
+}
+
+function tesouroFamilyPriorityJs(family) {
+  switch (family) {
+    case "selic":
+      return 0;
+    case "prefixado":
+      return 1;
+    case "prefixado_juros":
+      return 2;
+    case "ipca":
+      return 3;
+    case "ipca_juros":
+      return 4;
+    case "renda_mais":
+      return 5;
+    case "educa_mais":
+      return 6;
+    case "igpm":
+      return 7;
+    case "igpm_juros":
+      return 8;
+    default:
+      return 9;
+  }
+}
+
+export function parseTesouroCsvCatalogJs(csvText) {
+  const bonds = {};
+  const rawEntries = [];
+  if (!csvText) return { bonds, catalog: [] };
+
+  const lines = String(csvText).split(/\r?\n/);
+  let maxDataBase = "";
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line || (i === 0 && line.toLowerCase().includes("tipo titulo"))) continue;
+    const cols = line.split(";");
+    if (cols.length < 7) continue;
+
+    const tipo = cols[0].trim();
+    const tipoNorm = normAccentsMarketJs(tipo);
+    const hasJuros = tipoNorm.includes("juros") || tipoNorm.includes("semestrais");
+    let family = null;
+    if (tipoNorm.includes("renda")) family = "renda_mais";
+    else if (tipoNorm.includes("educa")) family = "educa_mais";
+    else if (tipoNorm.includes("igpm")) family = hasJuros ? "igpm_juros" : "igpm";
+    else if (tipoNorm.includes("ipca")) family = hasJuros ? "ipca_juros" : "ipca";
+    else if (tipoNorm.includes("selic")) family = "selic";
+    else if (tipoNorm.includes("prefixado")) {
+      family = hasJuros ? "prefixado_juros" : "prefixado";
+    }
+    if (!family) continue;
+
+    const vencParts = cols[1].trim().split("/");
+    const baseParts = cols[2].trim().split("/");
+    if (vencParts.length !== 3 || baseParts.length !== 3) continue;
+    const vencYear = Number(vencParts[2]);
+    if (!Number.isFinite(vencYear)) continue;
+    const maturityDate = `${vencParts[2].padStart(4, "0")}-${vencParts[1].padStart(2, "0")}-${vencParts[0].padStart(2, "0")}`;
+    const dataBase = `${baseParts[2].padStart(4, "0")}-${baseParts[1].padStart(2, "0")}-${baseParts[0].padStart(2, "0")}`;
+
+    const rateCompraRaw = Number(cols[3].trim().replace(",", "."));
+    const rateVendaRaw = Number(cols[4].trim().replace(",", "."));
+    const rateCompra =
+      Number.isFinite(rateCompraRaw) && rateCompraRaw > 0 ? rateCompraRaw : null;
+    const rateVenda =
+      Number.isFinite(rateVendaRaw) && rateVendaRaw > 0 ? rateVendaRaw : null;
+
+    let puVenda = Number(cols[6].trim().replace(",", "."));
+    if ((!Number.isFinite(puVenda) || puVenda <= 0) && cols.length >= 8) {
+      puVenda = Number(cols[7].trim().replace(",", "."));
+    }
+    if (!Number.isFinite(puVenda) || puVenda <= 0) continue;
+
+    const key = `${family}:${vencYear}`;
+    const putKey = (k) => {
+      const prev = bonds[k];
+      if (!prev || dataBase > prev.dataBase) {
+        bonds[k] = { puVenda, dataBase };
+      }
+    };
+    putKey(key);
+    if (family === "renda_mais" && vencYear > 2020) {
+      putKey(`renda_mais:${vencYear - 19}`);
+    } else if (family === "educa_mais" && vencYear > 2010) {
+      putKey(`educa_mais:${vencYear - 4}`);
+    }
+
+    if (dataBase > maxDataBase) maxDataBase = dataBase;
+
+    let title;
+    if (family === "renda_mais" && vencYear > 2020) {
+      title = `Tesouro Renda+ ${vencYear - 19}`;
+    } else if (family === "educa_mais" && vencYear > 2010) {
+      title = `Tesouro Educa+ ${vencYear - 4}`;
+    } else if (tipo.includes(String(vencYear))) {
+      title = tipo;
+    } else {
+      title = `${tipo} ${vencYear}`;
+    }
+
+    const indexer =
+      family === "selic"
+        ? "selic"
+        : family === "prefixado" || family === "prefixado_juros"
+          ? "prefixado"
+          : "ipca";
+
+    rawEntries.push({
+      key,
+      title,
+      tipo,
+      family,
+      indexer,
+      maturityDate,
+      dataBase,
+      rateCompra,
+      rateVenda,
+      puVenda,
+    });
+  }
+
+  const dedup = new Map();
+  for (const item of rawEntries) {
+    if (item.dataBase !== maxDataBase) continue;
+    const dedupKey = `${item.family}:${item.maturityDate}`;
+    if (!dedup.has(dedupKey)) {
+      dedup.set(dedupKey, item);
+    }
+  }
+
+  const catalog = Array.from(dedup.values()).sort((a, b) => {
+    const pDiff =
+      tesouroFamilyPriorityJs(a.family) - tesouroFamilyPriorityJs(b.family);
+    if (pDiff !== 0) return pDiff;
+    return a.maturityDate.localeCompare(b.maturityDate);
+  });
+
+  return { bonds, catalog };
+}
+
+export async function fetchTesouroMarketDataJs() {
+  const csvUrl =
+    "https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv";
+  try {
+    const r = await fetch(csvUrl, {
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        "User-Agent": "OpenMoney-Worker/1.0",
+        Range: "bytes=0-32767",
+        Accept: "text/csv,text/plain,*/*",
+      },
+    });
+    if (r.ok && r.body) {
+      const maxBytes = 32768;
+      const reader = r.body.getReader();
+      const chunks = [];
+      let total = 0;
+      while (total < maxBytes) {
+        const { done, value } = await reader.read();
+        if (done || !value) break;
+        const remain = maxBytes - total;
+        if (value.byteLength <= remain) {
+          chunks.push(value);
+          total += value.byteLength;
+        } else {
+          chunks.push(value.subarray(0, remain));
+          total += remain;
+          break;
+        }
+      }
+      try {
+        await reader.cancel();
+      } catch (_) {}
+      const merged = new Uint8Array(total);
+      let offset = 0;
+      for (const c of chunks) {
+        merged.set(c, offset);
+        offset += c.byteLength;
+      }
+      const text = new TextDecoder("utf-8", { fatal: false }).decode(merged);
+      return parseTesouroCsvCatalogJs(text);
+    }
+  } catch (_) {}
+  return { bonds: {}, catalog: [] };
+}
+
+export function normalizeYahooSearchQuotesJs(quotes, assetClass = "") {
+  if (!Array.isArray(quotes)) return [];
+  const allowedTypes = new Set(["EQUITY", "ETF", "MUTUALFUND"]);
+  const preferred = String(assetClass || "").trim().toLowerCase();
+  const seen = new Set();
+  const items = [];
+
+  for (const q of quotes) {
+    if (!q || typeof q !== "object") continue;
+    const rawSymbol = String(q.symbol || "").trim().toUpperCase();
+    const quoteType = String(q.quoteType || "").trim().toUpperCase();
+    if (!rawSymbol || !allowedTypes.has(quoteType)) continue;
+
+    const isB3 = rawSymbol.endsWith(".SA");
+    const ticker = isB3 ? rawSymbol.slice(0, -3) : rawSymbol;
+    if (!ticker) continue;
+
+    let currency = "USD";
+    let exchange = String(q.exchDisp || q.exchange || "").trim();
+    if (isB3) {
+      currency = "BRL";
+      exchange = "B3";
+    } else if (/\.(DE|PA|AS|MI|MC)$/i.test(rawSymbol)) {
+      currency = "EUR";
+      if (!exchange) exchange = "EU";
+    } else if (!exchange) {
+      exchange = "Intl";
+    }
+
+    const dedupKey = `${ticker}:${currency}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+
+    const name = String(q.longname || q.shortname || ticker).trim();
+    const upperName = normAccentsMarketJs(name).toUpperCase();
+
+    let assetClassHint = "stock";
+    if (quoteType === "ETF") {
+      assetClassHint = "etf";
+    } else if (
+      isB3 &&
+      /^[A-Z]{4}(32|33|34|35|39)$/.test(ticker)
+    ) {
+      assetClassHint = "bdr";
+    } else if (
+      isB3 &&
+      (/^[A-Z]{4}11$/.test(ticker) ||
+        upperName.includes("FII") ||
+        upperName.includes("IMOB") ||
+        upperName.includes("REAL ESTATE"))
+    ) {
+      assetClassHint = "fii";
+    }
+
+    let score = isB3 ? 20 : 10;
+    if (preferred === "fii") {
+      if (isB3 && /^[A-Z]{4}11$/.test(ticker)) score += 100;
+      if (upperName.includes("FII") || upperName.includes("IMOB")) score += 40;
+    } else if (preferred === "etf") {
+      if (quoteType === "ETF") score += 100;
+    } else if (preferred === "bdr") {
+      if (isB3 && /^[A-Z]{4}(32|33|34|35|39)$/.test(ticker)) score += 100;
+    } else if (preferred === "stock") {
+      if (isB3 && /^[A-Z]{4}[3456]$/.test(ticker)) score += 100;
+      else if (!isB3 && quoteType === "EQUITY") score += 60;
+    }
+
+    items.push({
+      ticker,
+      rawSymbol,
+      name,
+      currency,
+      exchange,
+      quoteType,
+      source: "Yahoo Finance",
+      assetClassHint,
+      _score: score,
+    });
+  }
+
+  items.sort((a, b) => b._score - a._score);
+  return items.map(({ _score, ...rest }) => rest);
+}
+
+export async function searchYahooMarketAssetsJs(
+  query,
+  assetClass = "",
+  limit = 20
+) {
+  const q = String(query || "").trim();
+  if (q.length < 2) return [];
+  try {
+    const res = await fetch(
+      `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=20&newsCount=0&lang=pt-BR&region=BR`,
+      {
+        signal: AbortSignal.timeout(7000),
+        headers: {
+          "User-Agent": "OpenMoney-Worker/1.0",
+          Accept: "application/json",
+        },
+      }
+    );
+    if (!res.ok) return [];
+    const json = await res.json();
+    return normalizeYahooSearchQuotesJs(json?.quotes || [], assetClass).slice(
+      0,
+      limit
+    );
+  } catch (_) {
+    return [];
+  }
+}
+
+export async function searchCryptoMarketAssetsJs(query, limit = 25) {
+  const qNorm = normAccentsMarketJs(String(query || "").trim());
+  const out = [];
+  const seen = new Set();
+
+  for (const item of TOP_CRYPTO_CATALOG_JS) {
+    const symNorm = item.symbol.toLowerCase();
+    const nameNorm = normAccentsMarketJs(item.name);
+    if (!qNorm || symNorm.includes(qNorm) || nameNorm.includes(qNorm)) {
+      seen.add(item.symbol);
+      out.push({
+        ticker: item.symbol,
+        rawSymbol: `${item.symbol}-BRL`,
+        name: item.name,
+        currency: "BRL",
+        exchange: "Crypto",
+        quoteType: "CRYPTOCURRENCY",
+        source: "Catálogo Cripto",
+        assetClassHint: "crypto",
+      });
+    }
+  }
+
+  if (qNorm.length >= 2 && out.length < limit) {
+    try {
+      const res = await fetch(
+        `https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(query.trim())}`,
+        {
+          signal: AbortSignal.timeout(6000),
+          headers: {
+            "User-Agent": "OpenMoney-Worker/1.0",
+            Accept: "application/json",
+          },
+        }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        const coins = Array.isArray(json?.coins) ? json.coins : [];
+        for (const c of coins) {
+          const sym = String(c?.symbol || "").trim().toUpperCase();
+          const name = String(c?.name || "").trim();
+          if (!sym || !name || seen.has(sym)) continue;
+          seen.add(sym);
+          out.push({
+            ticker: sym,
+            rawSymbol: `${sym}-BRL`,
+            name,
+            currency: "BRL",
+            exchange: "CoinGecko",
+            quoteType: "CRYPTOCURRENCY",
+            source: "CoinGecko",
+            assetClassHint: "crypto",
+          });
+          if (out.length >= limit) break;
+        }
+      }
+    } catch (_) {}
+  }
+
+  return out.slice(0, limit);
+}
+
 export async function handleMarketRoutes(ctx) {
   const { request, env, url, path, origin, isPublicOrAi } = ctx;
   // ==========================================================================
@@ -167,98 +570,9 @@ export async function handleMarketRoutes(ctx) {
   }
 
   if (path === "/api/market/tesouro" && request.method === "GET") {
-    const csvUrl =
-      "https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv";
-    const normAccents = (s) =>
-      String(s || "")
-        .toLowerCase()
-        .replace(/[áàâãä]/g, "a")
-        .replace(/[éèêë]/g, "e")
-        .replace(/[íìîï]/g, "i")
-        .replace(/[óòôõö]/g, "o")
-        .replace(/[úùûü]/g, "u")
-        .replace(/ç/g, "c");
-    const bonds = {};
-    try {
-      const r = await fetch(csvUrl, {
-        headers: {
-          "User-Agent": "OpenMoney-Worker/1.0",
-          Range: "bytes=0-24575",
-          Accept: "text/csv,text/plain,*/*",
-        },
-      });
-      if (r.ok && r.body) {
-        const maxBytes = 24576;
-        const reader = r.body.getReader();
-        const chunks = [];
-        let total = 0;
-        while (total < maxBytes) {
-          const { done, value } = await reader.read();
-          if (done || !value) break;
-          const remain = maxBytes - total;
-          if (value.byteLength <= remain) {
-            chunks.push(value);
-            total += value.byteLength;
-          } else {
-            chunks.push(value.subarray(0, remain));
-            total += remain;
-            break;
-          }
-        }
-        try {
-          await reader.cancel();
-        } catch (_) {}
-        const merged = new Uint8Array(total);
-        let offset = 0;
-        for (const c of chunks) {
-          merged.set(c, offset);
-          offset += c.byteLength;
-        }
-        const text = new TextDecoder("utf-8", { fatal: false }).decode(merged);
-        const lines = text.split(/\r?\n/);
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i].trim();
-          if (!line || (i === 0 && line.toLowerCase().includes("tipo titulo"))) continue;
-          const cols = line.split(";");
-          if (cols.length < 7) continue;
-          const tipoNorm = normAccents(cols[0].trim());
-          const hasJuros = tipoNorm.includes("juros") || tipoNorm.includes("semestrais");
-          let family = null;
-          if (tipoNorm.includes("renda")) family = "renda_mais";
-          else if (tipoNorm.includes("educa")) family = "educa_mais";
-          else if (tipoNorm.includes("igpm")) family = hasJuros ? "igpm_juros" : "igpm";
-          else if (tipoNorm.includes("ipca")) family = hasJuros ? "ipca_juros" : "ipca";
-          else if (tipoNorm.includes("selic")) family = "selic";
-          else if (tipoNorm.includes("prefixado")) family = hasJuros ? "prefixado_juros" : "prefixado";
-          if (!family) continue;
-          const vencParts = cols[1].trim().split("/");
-          const baseParts = cols[2].trim().split("/");
-          if (vencParts.length !== 3 || baseParts.length !== 3) continue;
-          const vencYear = Number(vencParts[2]);
-          if (!Number.isFinite(vencYear)) continue;
-          const dataBase = `${baseParts[2].padStart(4, "0")}-${baseParts[1].padStart(2, "0")}-${baseParts[0].padStart(2, "0")}`;
-          let puVenda = Number(cols[6].trim().replace(",", "."));
-          if ((!Number.isFinite(puVenda) || puVenda <= 0) && cols.length >= 8) {
-            puVenda = Number(cols[7].trim().replace(",", "."));
-          }
-          if (!Number.isFinite(puVenda) || puVenda <= 0) continue;
-          const putKey = (k) => {
-            const prev = bonds[k];
-            if (!prev || dataBase > prev.dataBase) {
-              bonds[k] = { puVenda, dataBase };
-            }
-          };
-          putKey(`${family}:${vencYear}`);
-          if (family === "renda_mais" && vencYear > 2020) {
-            putKey(`renda_mais:${vencYear - 19}`);
-          } else if (family === "educa_mais" && vencYear > 2010) {
-            putKey(`educa_mais:${vencYear - 4}`);
-          }
-        }
-      }
-    } catch (_) {}
+    const { bonds, catalog } = await fetchTesouroMarketDataJs();
     const res = jsonResponse(
-      { bonds, updatedAt: new Date().toISOString() },
+      { bonds, catalog, updatedAt: new Date().toISOString() },
       200,
       origin
     );
@@ -524,6 +838,49 @@ export async function handleMarketRoutes(ctx) {
     return res;
   }
 
+
+  if (path === "/api/market/search" && request.method === "GET") {
+    const q = String(url.searchParams.get("q") || "").trim();
+    const type = String(url.searchParams.get("type") || "stock")
+      .trim()
+      .toLowerCase();
+    const rawLimit = Number(url.searchParams.get("limit") || 20);
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit > 0
+        ? Math.min(40, Math.floor(rawLimit))
+        : 20;
+
+    let results = [];
+    if (type === "tesouro") {
+      const { catalog } = await fetchTesouroMarketDataJs();
+      const qNorm = normAccentsMarketJs(q);
+      results = (
+        qNorm
+          ? catalog.filter(
+              (c) =>
+                normAccentsMarketJs(c.title).includes(qNorm) ||
+                normAccentsMarketJs(c.tipo).includes(qNorm) ||
+                c.maturityDate.includes(qNorm)
+            )
+          : catalog
+      ).slice(0, limit);
+    } else if (type === "crypto") {
+      results = await searchCryptoMarketAssetsJs(q, limit);
+    } else if (q.length >= 2) {
+      results = await searchYahooMarketAssetsJs(q, type, limit);
+    }
+
+    const res = jsonResponse(
+      { results, updatedAt: new Date().toISOString() },
+      200,
+      origin
+    );
+    res.headers.set(
+      "Cache-Control",
+      results.length > 0 || q.length < 2 ? "public, max-age=1800" : "no-store"
+    );
+    return res;
+  }
 
   return null;
 }

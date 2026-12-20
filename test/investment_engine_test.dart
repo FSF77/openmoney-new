@@ -1940,5 +1940,224 @@ void main() {
           store.db.recs.firstWhere((r) => r.id == savedFuture.recurrenceRuleId);
       expect(futureRule.start, '2027-03-15');
     });
+
+    test('Catálogo Tesouro, busca Yahoo/CoinGecko e prioridade Previdência CVM',
+        () {
+      const csvSample = '''
+Tipo Titulo;Data Vencimento;Data Base;Taxa Compra Manha;Taxa Venda Manha;PU Compra Manha;PU Venda Manha;PU Base Manha
+Tesouro IPCA+;15/05/2029;18/12/2026;7,45;7,57;4068,96;4050,12;4050,12
+Tesouro IPCA+;15/05/2029;17/12/2026;7,40;7,52;4050,00;4030,00;4030,00
+Tesouro Selic;01/03/2029;18/12/2026;0,10;0,11;18150,00;18140,00;18140,00
+Tesouro Renda+ Aposentadoria Extra;15/12/2064;18/12/2026;7,12;7,24;512,30;508,10;508,10
+''';
+      final catalog = InvestmentQuoteService.parseTesouroCatalogCsv(csvSample);
+      expect(catalog.length, 3);
+      expect(catalog[0].title, 'Tesouro Selic 2029');
+      expect(catalog[0].indexer, InvestFixedIncomeIndexer.selic);
+      expect(catalog[0].maturityDateIso, '2029-03-01');
+      expect(catalog[1].title, 'Tesouro IPCA+ 2029');
+      expect(catalog[1].indexer, InvestFixedIncomeIndexer.ipca);
+      expect(catalog[1].puVenda, closeTo(4050.12, 0.001));
+      expect(catalog[1].rateCompra, closeTo(7.45, 0.001));
+      expect(catalog[2].title, 'Tesouro Renda+ 2045');
+
+      final yahooJson = jsonEncode({
+        'quotes': [
+          {
+            'symbol': '^BVSP',
+            'quoteType': 'INDEX',
+            'shortname': 'IBOVESPA',
+          },
+          {
+            'symbol': 'HGLG11.SA',
+            'quoteType': 'EQUITY',
+            'longname': 'CSHG LOGISTICA FII',
+          },
+          {
+            'symbol': 'AAPL',
+            'quoteType': 'EQUITY',
+            'longname': 'Apple Inc.',
+            'exchDisp': 'NASDAQ',
+          },
+          {
+            'symbol': 'AAPL34.SA',
+            'quoteType': 'EQUITY',
+            'longname': 'APPLE INC BDR',
+          },
+        ],
+      });
+      final fiiResults = InvestmentQuoteService.parseYahooSearchJson(
+        yahooJson,
+        preferredClass: InvestAssetClass.fii,
+      );
+      expect(fiiResults.length, 3); // ^BVSP ignorado
+      expect(fiiResults.first.ticker, 'HGLG11');
+      expect(fiiResults.first.currency, 'BRL');
+      expect(fiiResults.first.exchange, 'B3');
+
+      final bdrResults = InvestmentQuoteService.parseYahooSearchJson(
+        yahooJson,
+        preferredClass: InvestAssetClass.bdr,
+      );
+      expect(bdrResults.first.ticker, 'AAPL34');
+
+      final cgJson = jsonEncode({
+        'coins': [
+          {'symbol': 'sol', 'name': 'Solana'},
+          {'symbol': 'SOL', 'name': 'Solana Dup'},
+        ],
+      });
+      final cg = InvestmentQuoteService.parseCoinGeckoSearchJson(cgJson);
+      expect(cg.length, 1);
+      expect(cg.first.ticker, 'SOL');
+      expect(cg.first.name, 'Solana');
+
+      const cvmCatalog = [
+        CvmFundEntry(
+          cnpj: '11111111000111',
+          name: 'ALASKA BLACK FIC FIA',
+          classification: 'Ações',
+          taxRegime: 'acoes',
+          quotaValue: 3.1,
+          quotaDate: '2026-12-18',
+        ),
+        CvmFundEntry(
+          cnpj: '22222222000122',
+          name: 'BRASILPREV RT FIXA PGBL FIC FIF',
+          classification: 'Renda Fixa',
+          taxRegime: 'longoPrazo',
+          quotaValue: 4.5,
+          quotaDate: '2026-12-18',
+        ),
+      ];
+      final prevOnly = CvmFundCatalogService.instance.search(
+        cvmCatalog,
+        '',
+        preferPension: true,
+      );
+      expect(prevOnly.length, 1);
+      expect(prevOnly.first.cnpj, '22222222000122');
+    });
+
+    test('IR FIFO lote a lote em Tesouro Direto e mergeInvestAssets consolida preservando taxas e caixa',
+        () {
+      // Lote 1: > 720 dias (15% IR) -> lucro R$ 200 -> IR R$ 30,00 (3000 cents)
+      // Lote 2: <= 180 dias (22,5% IR) -> lucro R$ 200 -> IR R$ 45,00 (4500 cents)
+      final tesouro = InvestAsset(
+        id: 't2040',
+        ticker: 'TESOURO IPCA+ 2040',
+        name: 'Tesouro IPCA+ 2040',
+        assetClass: InvestAssetClass.tesouro,
+        accountId: 'inv1',
+        indexer: InvestFixedIncomeIndexer.ipca,
+        currentPriceCents: 200000, // R$ 2.000,00
+      );
+      final ops = [
+        InvestOperation(
+          assetId: 't2040',
+          accountId: 'inv1',
+          type: InvestOpType.buy,
+          date: '2024-01-10',
+          quantity: 1.0,
+          unitPriceCents: 180000, // custo 1800,00 -> lucro 200,00
+        ),
+        InvestOperation(
+          assetId: 't2040',
+          accountId: 'inv1',
+          type: InvestOpType.buy,
+          date: '2026-10-01',
+          quantity: 1.0,
+          unitPriceCents: 180000, // custo 1800,00 -> lucro 200,00
+        ),
+      ];
+      final pos = InvestmentEngine.computeAssetPosition(
+        tesouro,
+        ops,
+        asOfDateIso: '2026-12-20',
+      );
+      expect(pos.currentQty, 2.0);
+      expect(pos.currentGrossValueCents, 400000);
+      expect(pos.estimatedTaxCents, 7500); // 3000 + 4500 (FIFO lote a lote)
+
+      // Teste mergeInvestAssets no MoneyStore
+      final store = MoneyStore();
+      final a1 = InvestAsset(
+        id: 'a_691',
+        ticker: 'TESOURO IPCA+ 2040 / IPCA + 6,91%',
+        name: 'TESOURO IPCA+ 2040 / IPCA + 6,91%',
+        assetClass: InvestAssetClass.tesouro,
+        accountId: 'a1',
+        currentPriceCents: 186252,
+      );
+      final a2 = InvestAsset(
+        id: 'a_702',
+        ticker: 'TESOURO IPCA+ 2040 / IPCA + 7,02%',
+        name: 'TESOURO IPCA+ 2040 / IPCA + 7,02%',
+        assetClass: InvestAssetClass.tesouro,
+        accountId: 'a1',
+        currentPriceCents: 186252,
+      );
+      store.db.investAssets.addAll([a1, a2]);
+      store.db.txs.add(Transaction(
+        id: 'tx_linked_1',
+        acc: 'a1',
+        date: '2025-05-10',
+        amt: -174127,
+        payee: 'Compra Tesouro',
+        cat: 'Transferencias (D)',
+      ));
+      store.db.investOps.addAll([
+        InvestOperation(
+          id: 'op1',
+          assetId: 'a_691',
+          accountId: 'a1',
+          type: InvestOpType.buy,
+          date: '2025-01-10',
+          quantity: 1.0,
+          unitPriceCents: 172595,
+        ),
+        InvestOperation(
+          id: 'op2',
+          assetId: 'a_702',
+          accountId: 'a1',
+          type: InvestOpType.buy,
+          date: '2025-05-10',
+          quantity: 1.0,
+          unitPriceCents: 174127,
+          linkedTxId: 'tx_linked_1',
+        ),
+      ]);
+      store.db.investPlans.add(InvestContributionPlan(
+        name: 'Plano',
+        sourceAccountId: 'a1',
+        destAccountId: 'a1',
+        amountCents: 100000,
+        allocations: [
+          InvestPlanAllocation(assetId: 'a_691', percent: 40),
+          InvestPlanAllocation(assetId: 'a_702', percent: 60),
+        ],
+      ));
+
+      final moved = store.mergeInvestAssets(
+        targetAssetId: 'a_691',
+        sourceAssetIds: ['a_702'],
+        preserveSourceRateInMemo: true,
+        preserveTargetRateInMemo: true,
+      );
+      expect(moved, 1);
+      expect(store.db.investAssets.length, 1);
+      expect(store.db.investAssets.single.id, 'a_691');
+      expect(store.db.investOps.every((o) => o.assetId == 'a_691'), isTrue);
+      expect(
+        store.db.investOps.firstWhere((o) => o.id == 'op1').memo,
+        'IPCA + 6,91%',
+      );
+      final movedOp2 = store.db.investOps.firstWhere((o) => o.id == 'op2');
+      expect(movedOp2.memo, 'IPCA + 7,02%');
+      expect(movedOp2.linkedTxId, 'tx_linked_1');
+      expect(store.db.txs.single.amt, -174127); // Caixa intacto
+      expect(store.db.investPlans.single.allocations.length, 1);
+      expect(store.db.investPlans.single.allocations.single.percent, 100.0);
+    });
   });
 }

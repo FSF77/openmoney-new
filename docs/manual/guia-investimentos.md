@@ -21,8 +21,14 @@ Se você já possuía uma conta do tipo `Investimento` com transferências antig
    - **Deixar desmarcado** se você quer apenas registrar os ativos sem mexer no saldo atual da conta; ou
    - **Marcar "Converter saldo atual da conta em Posição Inicial (Transferência -)"** para abater o valor aplicado do caixa da conta com um único lançamento `Transferência (-)`. Assim, `Caixa Livre + Ativos Atualizados` reflete exatamente o seu patrimônio real na corretora, sem dupla contagem.
 
-#### Opção B: Cadastrar Posição Inicial manualmente
-1. Clique em **+ Novo Ativo**, preencha **Classe**, **Ticker** (ex: `PETR4`, `HGLG11`, `BTC`, `USDC`, `CDB Inter 110% CDI`), **Nome**, **Moeda** e **Corretora de Custódia**.
+#### Opção B: Cadastrar Posição Inicial manualmente (ou pela busca automática)
+1. Clique em **+ Novo Ativo**, escolha a **Classe** e use o botão de busca correspondente no topo da janela para preencher os dados com 1 clique (sem precisar decorar códigos):
+   - **Ações, FIIs, ETFs e BDRs:** clique em **Buscar ... por Nome ou Ticker** e digite o nome da empresa ou código (ex.: *Petrobras*, *Maxi Renda*, *S&P 500*, *Apple*) — preenche ticker, nome oficial e moeda (`BRL`, `USD` ou `EUR`);
+   - **Tesouro Direto:** clique em **Selecionar Título do Tesouro Direto** para escolher entre os títulos vigentes no Tesouro Transparente, preenchendo automaticamente nome, indexador, **data de vencimento exata** (para alertas na Agenda) e PU do dia;
+   - **Criptomoedas:** clique em **Buscar Criptomoedas por Nome ou Ticker** (lista instantânea das principais moedas + busca no CoinGecko);
+   - **Fundos / Previdência:** clique em **Buscar Fundo na Lista CVM** para preencher nome e CNPJ (nos Fundos, também traz classificação, regime e cota; na Previdência, é opcional e mantém o saldo bruto manual);
+   - **Renda Fixa (CDB, LCI, LCA):** clique em **Modelos Rápidos e Bancos Emissores** para aplicar o tipo/indexador/isenção de IR e escolher o banco emissor.
+   - *(Dica: ativos já cadastrados continuam funcionando normalmente e não são alterados; se quiser padronizar algum ativo antigo, basta clicar em **Editar**, escolher na busca e salvar. Caso tenha o mesmo título do **Tesouro Direto** repetido em várias linhas por taxas diferentes — ex.: `TESOURO IPCA+ 2040 / IPCA + 6,91%`, `7,02%`, etc. — abra **Editar** em um deles e clique em **Consolidar / Mesclar outros ativos neste...** para unir todas as compras em um único ativo sem mexer no caixa, preservando a taxa original na observação de cada aporte e mantendo o cálculo de IR lote a lote FIFO.)*
 2. Clique em **+ Nova Operação**, escolha **Posição Inicial**, informe **Data** (digite apenas os números que as `/` são inseridas automaticamente), **Quantidade** e **Preço Unitário** (ou **Total da Operação**).
 3. Marque **"Converter saldo da conta Investimento (Transferência -)"** caso o valor já esteja somado no saldo antigo da conta.
 

@@ -15,9 +15,10 @@
 
 | Plataforma | Versão | Pacote / Instalador | Tamanho | Data |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **macOS** | **v2026.12.20** (Build 223) | [⬇️ Baixar OpenMoney-macOS-2026.12.20.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip) | ~13 MB | 20/12/2026 |
+| 🍏 **macOS** | **v2026.12.20** (Build 224) | [⬇️ Baixar OpenMoney-macOS-2026.12.20.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip) | ~13 MB | 20/12/2026 |
 | 🪟 **Windows** | **v2026.12.20** (Build 223) | [⬇️ Baixar OpenMoney-Windows-2026.12.20.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip) | ~14 MB | 20/12/2026 |
 | 🌐 **Web** | **v2026.12.20** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 20/12/2026 |
+
 ### ⚡ Instalação Rápida via Terminal / PowerShell
 
 - **macOS** (Terminal):
@@ -54,7 +55,7 @@ O **OpenMoney** combina o poder de controle financeiro e o rigor contábil do cl
 - **📲 OpenMoney Coletor Mobile *(Legado / Uso Residual)***: Web App progressivo offline para captura rápida de recibos por câmera (OCR local em WebAssembly) e exportação em lote (`openmoney_inbox.json`), mantido no repositório para retrocompatibilidade — o fluxo principal em dispositivos móveis hoje é feito diretamente pelo **Web PWA (`openmoney.app.br`)**.
 - **🧾 Importação Inteligente de Comprovantes via OCR & IA Multimodal (macOS & Windows)**: Varredura de pastas de recibos, faturas e cupons fiscais (PDF e imagens). Utiliza OCR nativo (Apple Vision no macOS / Windows.Media.Ocr no Windows) e Inteligência Artificial multimodal (Google Gemini Flash com modelo BYOK) com tela de conferência em Split View e arquivamento automático para subpasta `processados/`.
 - **📊 Controle Financeiro Rigoroso**: Saldo Real vs. Previsto, conciliação de lançamentos, gestão de faturas de cartão de crédito com pagamento parcial/adiantamento, lançamentos recorrentes, parcelamentos inteligentes, limites de gastos e relatórios analíticos detalhados.
-- **📈 Carteira de Investimentos Completa (Ações, FIIs, Renda Fixa, Tesouro Direto e Cripto)**: Controle multi-corretora com Preço Médio de compra e venda, lucro realizado, proventos (`Investimentos (-) › Rendimentos`), tabela regressiva automática de IR no resgate (`Investimentos (-) › IR`), cotações online (B3/Exterior, BCB CDI/Selic/IPCA e Cripto via Binance/Coinbase/Mercado Bitcoin/CoinGecko/AwesomeAPI), importação de planilhas B3 (`.xlsx`/`.csv`), saldo atualizado (`Caixa Livre + Carteira`) no Dashboard/menu lateral e exportação PDF A4 e CSV completo.
+- **📈 Carteira de Investimentos Completa (Ações, FIIs, ETFs, BDRs, Renda Fixa, Tesouro Direto, Fundos CVM, Previdência PGBL/VGBL e Cripto)**: Controle multi-corretora com Preço Médio de compra e venda, lucro realizado, **busca e seleção assistida de ativos em todas as classes** (catálogo oficial CVM FIF com 25 mil+ fundos, títulos vigentes do Tesouro Direto com vencimento exato, busca por nome/ticker na B3/Exterior, CoinGecko e modelos rápidos de Renda Fixa), proventos B3/Fundamentus com provisionamento mensal até Dezembro do ano seguinte, planos de aportes mensais, IOF/IR regressivo automático (incluindo *Come-cotas* e tabela PGBL/VGBL), cotações/indicadores online (Yahoo, BCB CDI/Selic/IPCA, Binance/Coinbase/Mercado Bitcoin e CVM), importação de planilhas B3 (`.xlsx`/`.csv`), saldo atualizado (`Caixa Livre + Carteira`) no Dashboard e exportação PDF A4/CSV.
 
 ---
 
@@ -779,6 +780,7 @@ O script executa `git pull origin main`, compila `flutter build windows --releas
 - **Tokens de API Bearer com Hash SHA-256**: Geração de chaves `opm_live_...` salvas no Cloudflare D1 exclusivamente sob hash SHA-256, com confirmação obrigatória de revogação na UI e invalidação em tempo real.
 - **Trilha de Auditoria e Anti-Wipe**: Ações de inclusão ou edição via IA recebem o marcador `[MCP Remoto]` nos logs do sistema. Salvaguardas anti-wipe garantem operações unitárias por ID e impedem qualquer exclusão ou sobregravação indevida da base.
 - **Cálculo Determinístico de Saldos**: Separação clara entre **Saldo Atual do Dia (Conciliado)** (apenas lançamentos conciliados até a data de hoje, idêntico ao extrato do banco) e **Saldo Previsto no Mês** (projeção matemática incluindo pendências).
+- **Paridade Completa com Investimentos**: Consulta de posições, operações, Fundos CVM (*Come-cotas* e IOF/IR), Previdência Privada (`PGBL`/`VGBL`) e pesquisa de ativos/títulos no mercado via `openmoney_search_market_assets`.
 
 ---
 
@@ -880,7 +882,7 @@ OpenMoneyFlutter/
 - [Guia do Usuário: Assistente Financeira com IA (Gemini, Claude, ChatGPT, Apple Intelligence e Siri)](docs/manual/guia-assistente-ia.md)
 - [Guia do Usuário: Atualizações do Sistema, Versionamento por Data (CalVer) e Releases](docs/manual/guia-atualizacao-e-versionamento.md)
 - [Guia do Usuário: Preenchimento Automático (Autofill), Chaves-senha (Passkeys) e Bloqueio Biométrico](docs/manual/guia-autofill-passkeys-e-biometria.md)
-- [Guia do Usuário: Carteira de Investimentos (Ações, FIIs, Renda Fixa, Tesouro e Cripto)](docs/manual/guia-investimentos.md)
+- [Guia do Usuário: Carteira de Investimentos (Ações, FIIs, Renda Fixa, Tesouro, Fundos CVM, Previdência e Cripto)](docs/manual/guia-investimentos.md)
 - [Guia do Usuário: Catálogo e Seletor de Favorecidos](docs/manual/guia-favorecidos.md)
 - [Guia do Usuário: Conciliação Bancária e de Faturas via Extrato OFX](docs/manual/guia-conciliacao-bancaria-ofx.md)
 - [Guia do Usuário: Contas Multi-Moeda, Câmbio e Cotações Históricas](docs/manual/guia-multi-moeda-e-cambio.md)

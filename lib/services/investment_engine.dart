@@ -432,46 +432,78 @@ class InvestmentEngine {
             : (sortedOps.isNotEmpty
                 ? _parseDateSafe(sortedOps.first.date)
                 : asOf);
-        daysHeld = max(0, asOf.difference(oldestDate).inDays);
-        irRatePct = regressiveIrRate(daysHeld, taxExempt: asset.taxExempt);
+        final useUnitPrice =
+            (asset.manualPrice && asset.currentPriceCents != null) ||
+                (asset.currentPriceCents != null &&
+                    !asset.manualPrice &&
+                    asset.assetClass == InvestAssetClass.tesouro);
 
-        if (asset.manualPrice && asset.currentPriceCents != null) {
+        if (useUnitPrice) {
           currentUnitPriceCents = asset.currentPriceCents!;
           currentGrossValueCents = (currentQty * currentUnitPriceCents).round();
-        } else if (asset.currentPriceCents != null &&
-            !asset.manualPrice &&
-            asset.assetClass == InvestAssetClass.tesouro) {
-          currentUnitPriceCents = asset.currentPriceCents!;
-          currentGrossValueCents = (currentQty * currentUnitPriceCents).round();
-        } else {
+        }
+
+        if (rfLots.isNotEmpty) {
+          final totalLotCost =
+              rfLots.fold<int>(0, (sum, l) => sum + l.costCents);
           double grossSum = 0.0;
-          if (rfLots.isNotEmpty) {
-            for (final lot in rfLots) {
-              final lotDate = _parseDateSafe(lot.date);
+          double taxSum = 0.0;
+          double profitSum = 0.0;
+          int oldestDays = 0;
+          for (final lot in rfLots) {
+            final lotDate = _parseDateSafe(lot.date);
+            final lotDays = max(0, asOf.difference(lotDate).inDays);
+            if (lotDays > oldestDays) oldestDays = lotDays;
+            final double lotGross;
+            if (useUnitPrice) {
+              final share = totalLotCost > 0
+                  ? lot.costCents / totalLotCost
+                  : 1.0 / rfLots.length;
+              lotGross = currentGrossValueCents * share;
+            } else {
               final factor = _compoundFixedIncomeLot(
                 asset: asset,
                 lotDate: lotDate,
                 asOf: asOf,
                 indicators: effIndicators,
               );
-              grossSum += lot.costCents * factor;
+              lotGross = lot.costCents * factor;
+              grossSum += lotGross;
             }
-          } else {
+            final lotProfit = max(0.0, lotGross - lot.costCents);
+            if (lotProfit > 0) {
+              final lotRate =
+                  regressiveIrRate(lotDays, taxExempt: asset.taxExempt);
+              taxSum += lotProfit * (lotRate / 100.0);
+              profitSum += lotProfit;
+            }
+          }
+          if (!useUnitPrice) {
+            currentGrossValueCents = grossSum.round();
+            currentUnitPriceCents = (currentGrossValueCents / currentQty).round();
+          }
+          daysHeld = oldestDays;
+          estimatedTaxCents = taxSum.round();
+          irRatePct = profitSum > 0
+              ? ((taxSum / profitSum) * 10000.0).round() / 100.0
+              : regressiveIrRate(oldestDays, taxExempt: asset.taxExempt);
+        } else {
+          daysHeld = max(0, asOf.difference(oldestDate).inDays);
+          irRatePct = regressiveIrRate(daysHeld, taxExempt: asset.taxExempt);
+          if (!useUnitPrice) {
             final factor = _compoundFixedIncomeLot(
               asset: asset,
               lotDate: oldestDate,
               asOf: asOf,
               indicators: effIndicators,
             );
-            grossSum = currentCostBasisCents * factor;
+            currentGrossValueCents = (currentCostBasisCents * factor).round();
+            currentUnitPriceCents = (currentGrossValueCents / currentQty).round();
           }
-          currentGrossValueCents = grossSum.round();
-          currentUnitPriceCents = (currentGrossValueCents / currentQty).round();
-        }
-
-        final grossProfit = currentGrossValueCents - currentCostBasisCents;
-        if (grossProfit > 0 && irRatePct > 0) {
-          estimatedTaxCents = (grossProfit * (irRatePct / 100.0)).round();
+          final grossProfit = currentGrossValueCents - currentCostBasisCents;
+          if (grossProfit > 0 && irRatePct > 0) {
+            estimatedTaxCents = (grossProfit * (irRatePct / 100.0)).round();
+          }
         }
       } else if (asset.isPension) {
         currentGrossValueCents =

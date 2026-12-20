@@ -172,6 +172,106 @@ extension MoneyStoreInvestments on MoneyStore {
     save();
   }
 
+  static String? _extractMergeTag(InvestAsset asset) {
+    final name = asset.name.trim();
+    final slashIdx = name.lastIndexOf('/');
+    if (slashIdx >= 0 && slashIdx + 1 < name.length) {
+      final after = name.substring(slashIdx + 1).trim();
+      if (after.isNotEmpty) return after;
+    }
+    if (asset.ratePct != null && asset.ratePct! > 0) {
+      final rateStr = asset.ratePct!.toStringAsFixed(2).replaceAll('.', ',');
+      return '${asset.indexer?.label ?? 'Taxa'} $rateStr%';
+    }
+    return asset.displayCode.isNotEmpty ? asset.displayCode : null;
+  }
+
+  static String? _appendMergeTagToMemo(String? memo, String? tag) {
+    if (tag == null || tag.trim().isEmpty) return memo;
+    final cleanTag = tag.trim();
+    final existing = (memo ?? '').trim();
+    if (existing.toLowerCase().contains(cleanTag.toLowerCase())) {
+      return memo;
+    }
+    return existing.isEmpty ? cleanTag : '$existing · $cleanTag';
+  }
+
+  /// Consolida múltiplos ativos (`sourceAssetIds`) dentro de `targetAssetId`:
+  /// reaponta operações e alocações de planos de aporte sem alterar lançamentos
+  /// de caixa (`linkedTxId` / `db.txs`), preservando opcionalmente a taxa/nome
+  /// original no `memo` de cada operação.
+  int mergeInvestAssets({
+    required String targetAssetId,
+    required List<String> sourceAssetIds,
+    bool preserveSourceRateInMemo = true,
+    bool preserveTargetRateInMemo = false,
+  }) {
+    final targetIdx = db.investAssets.indexWhere((a) => a.id == targetAssetId);
+    if (targetIdx < 0) return 0;
+    final target = db.investAssets[targetIdx];
+
+    final sourceMap = <String, InvestAsset>{};
+    for (final id in sourceAssetIds) {
+      if (id == targetAssetId) continue;
+      final found = db.investAssets.where((a) => a.id == id);
+      if (found.isNotEmpty) {
+        sourceMap[id] = found.first;
+      }
+    }
+    if (sourceMap.isEmpty) return 0;
+
+    final targetTag =
+        preserveTargetRateInMemo ? _extractMergeTag(target) : null;
+
+    int movedOps = 0;
+    for (int i = 0; i < db.investOps.length; i++) {
+      final op = db.investOps[i];
+      if (op.assetId == targetAssetId && targetTag != null) {
+        final nextMemo = _appendMergeTagToMemo(op.memo, targetTag);
+        if (nextMemo != op.memo) {
+          db.investOps[i] = op.copyWith(memo: nextMemo);
+        }
+        continue;
+      }
+      final src = sourceMap[op.assetId];
+      if (src == null) continue;
+      final srcTag = preserveSourceRateInMemo ? _extractMergeTag(src) : null;
+      db.investOps[i] = op.copyWith(
+        assetId: targetAssetId,
+        memo: _appendMergeTagToMemo(op.memo, srcTag),
+      );
+      movedOps++;
+    }
+
+    // Consolida alocações de planos de aporte que apontavam para os ativos mesclados
+    for (int p = 0; p < db.investPlans.length; p++) {
+      final plan = db.investPlans[p];
+      final hasMerged =
+          plan.allocations.any((al) => sourceMap.containsKey(al.assetId));
+      if (!hasMerged) continue;
+      final consolidated = <String, InvestPlanAllocation>{};
+      for (final al in plan.allocations) {
+        final destId =
+            sourceMap.containsKey(al.assetId) ? targetAssetId : al.assetId;
+        final prev = consolidated[destId];
+        if (prev == null) {
+          consolidated[destId] = al.copyWith(assetId: destId);
+        } else {
+          consolidated[destId] = prev.copyWith(
+            percent: prev.percent + al.percent,
+            fixedAmountCents: prev.fixedAmountCents + al.fixedAmountCents,
+          );
+        }
+      }
+      plan.allocations = consolidated.values.toList();
+    }
+
+    db.investAssets.removeWhere((a) => sourceMap.containsKey(a.id));
+    _indexesDirty = true;
+    save();
+    return movedOps;
+  }
+
   void updateAssetManualPrice(
     String assetId,
     int priceCents, {
