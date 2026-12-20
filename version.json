@@ -1,29 +1,29 @@
 {
-  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.20",
-  "web": {
-    "version": "2026.12.20",
-    "build": 224,
-    "releaseDate": "20/12/2026"
-  },
-  "build": 224,
-  "notes": "Fundos de Investimento (InvestAssetClass.fund — Catálogo CVM + IOF/IR + Come-cotas): busca pesquisável por nome ou CNPJ no catálogo oficial CVM FIF (atualizado diariamente via GitHub Actions na branch funds-data com CORS e ETag, funcionando em Desktop e Web), suporte a 6 casas decimais nas cotas, precisão de até 8 casas em quotaValue, cálculo automático de IOF regressivo (< 30 dias) + IR FIFO (Longo Prazo, Curto Prazo, Ações 15%, Isento), operação dedicada. | Busca e Seleção de Ativos em Todas as Classes (+ Novo Ativo e MCP): além da lista CVM de Fundos, o modal de cadastro/edição agora oferece seleção assistida para todas as demais classes (mantendo edição manual e ativos já cadastrados 100% intactos): | Tesouro Direto: lista pesquisável dos títulos vigentes extraída do CSV oficial do Tesouro Transparente, preenchendo automaticamente nome oficial, indexador, data de vencimento exata e PU atual (com manualPrice: false para manter atualizações automáticas); | Ações, FIIs, ETFs e BDRs (B3 e Exterior): busca em tempo real por nome ou ticker via Yahoo Finance Search (direto no Desktop e via GET /api/market/search na Web), preenchendo ticker, nome e moeda (BRL/USD/EUR); | Criptomoedas: lista instantânea das principais moedas + busca estendida via CoinGecko; (+4)",
-  "releaseDate": "20/12/2026",
-  "windows": {
-    "build": 223,
-    "version": "2026.12.20",
-    "sizeMb": 14,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip",
-    "sha256": "053257397f3aee0da44b80504a812717bd009fa8f9e7cfc316fca8fa4b31f53d",
-    "releaseDate": "20/12/2026"
-  },
-  "macos": {
-    "version": "2026.12.20",
-    "build": 224,
-    "releaseDate": "20/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip",
-    "sha256": "1d66192ccde5dacfe413899fb52b3b396c2bef7296d58d4fd15afaf1c10c9bd3",
-    "sizeMb": 13
-  },
-  "title": "OpenMoney Flutter v2026.12.20"
+    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
+    "version":  "2026.12.20",
+    "web":  {
+                "version":  "2026.12.20",
+                "build":  224,
+                "releaseDate":  "20/12/2026"
+            },
+    "build":  224,
+    "notes":  "Fundos de Investimento (InvestAssetClass.fund — Catálogo CVM + IOF/IR + Come-cotas): busca pesquisável por nome ou CNPJ no catálogo oficial CVM FIF (atualizado diariamente via GitHub Actions na branch funds-data com CORS e ETag, funcionando em Desktop e Web), suporte a 6 casas decimais nas cotas, precisão de até 8 casas em quotaValue, cálculo automático de IOF regressivo (\u003c 30 dias) + IR FIFO (Longo Prazo, Curto Prazo, Ações 15%, Isento), operação dedicada. | Busca e Seleção de Ativos em Todas as Classes (+ Novo Ativo e MCP): além da lista CVM de Fundos, o modal de cadastro/edição agora oferece seleção assistida para todas as demais classes (mantendo edição manual e ativos já cadastrados 100% intactos): | Tesouro Direto: lista pesquisável dos títulos vigentes extraída do CSV oficial do Tesouro Transparente, preenchendo automaticamente nome oficial, indexador, data de vencimento exata e PU atual (com manualPrice: false para manter atualizações automáticas); | Ações, FIIs, ETFs e BDRs (B3 e Exterior): busca em tempo real por nome ou ticker via Yahoo Finance Search (direto no Desktop e via GET /api/market/search na Web), preenchendo ticker, nome e moeda (BRL/USD/EUR); | Criptomoedas: lista instantânea das principais moedas + busca estendida via CoinGecko; (+4)",
+    "releaseDate":  "20/12/2026",
+    "windows":  {
+                    "build":  224,
+                    "version":  "2026.12.20",
+                    "sizeMb":  14,
+                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip",
+                    "sha256":  "bc199fd6d78485e11a7f80fcc6c211e7c2186f552ea45290bc148ab1cd883b0d",
+                    "releaseDate":  "20/12/2026"
+                },
+    "macos":  {
+                  "version":  "2026.12.20",
+                  "build":  224,
+                  "releaseDate":  "20/12/2026",
+                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip",
+                  "sha256":  "1d66192ccde5dacfe413899fb52b3b396c2bef7296d58d4fd15afaf1c10c9bd3",
+                  "sizeMb":  13
+              },
+    "title":  "OpenMoney Flutter v2026.12.20"
 }
