@@ -688,6 +688,15 @@ class _ExecuteInvestPlanDialogState extends State<_ExecuteInvestPlanDialog> {
           asset.assetClass == InvestAssetClass.other) {
         qty = 1.0;
         unitPrice = targetCents;
+      } else if (asset.isFund) {
+        final quota = asset.quotaValue ?? (refPrice > 0 ? refPrice / 100.0 : 0.0);
+        if (quota > 0) {
+          qty = targetCents / (quota * 100.0);
+          unitPrice = (quota * 100.0).round();
+        } else {
+          qty = 1.0;
+          unitPrice = targetCents;
+        }
       } else if (refPrice > 0) {
         if (asset.assetClass == InvestAssetClass.crypto) {
           qty = targetCents / refPrice;

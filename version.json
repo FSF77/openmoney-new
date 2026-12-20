@@ -1,29 +1,29 @@
 {
-    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
-    "version":  "2026.12.18",
-    "web":  {
-                "version":  "2026.12.18",
-                "build":  222,
-                "releaseDate":  "18/12/2026"
-            },
-    "build":  222,
-    "notes":  "OpenMoney Flutter v2026.12.18 (Build 222) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
-    "releaseDate":  "18/12/2026",
-    "windows":  {
-                    "build":  222,
-                    "version":  "2026.12.18",
-                    "sizeMb":  14,
-                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.18.zip",
-                    "sha256":  "a0648394b3ea6a8abeed92ff25079147fc7c520f0a3dfd5efaa5ec1313bfa2b0",
-                    "releaseDate":  "18/12/2026"
-                },
-    "macos":  {
-                  "version":  "2026.12.18",
-                  "build":  222,
-                  "releaseDate":  "18/12/2026",
-                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.18.zip",
-                  "sha256":  "5ef2753774166cd29cf0bfd0884ca576f8e1fd70231c8c198ed0a0c4d1729892",
-                  "sizeMb":  13
-              },
-    "title":  "OpenMoney Flutter v2026.12.18"
+  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
+  "version": "2026.12.20",
+  "web": {
+    "version": "2026.12.20",
+    "build": 223,
+    "releaseDate": "20/12/2026"
+  },
+  "build": 223,
+  "notes": "OpenMoney Flutter v2026.12.20 (Build 223) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
+  "releaseDate": "20/12/2026",
+  "windows": {
+    "build": 222,
+    "version": "2026.12.18",
+    "sizeMb": 14,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.18.zip",
+    "sha256": "a0648394b3ea6a8abeed92ff25079147fc7c520f0a3dfd5efaa5ec1313bfa2b0",
+    "releaseDate": "18/12/2026"
+  },
+  "macos": {
+    "version": "2026.12.20",
+    "build": 223,
+    "releaseDate": "20/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip",
+    "sha256": "11f86b29fdf9de05b847bdfc0dc837735113997015b01388f5fe2a156ef8543c",
+    "sizeMb": 13
+  },
+  "title": "OpenMoney Flutter v2026.12.20"
 }

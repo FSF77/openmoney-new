@@ -807,7 +807,9 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
         : "";
       const pensionMeta = p.asset.assetClass === "pension"
         ? ` · ${String(p.asset.pensionType || "VGBL").toUpperCase()} ${String(p.asset.pensionTaxRegime || "regressivo").toLowerCase() === "progressivo" ? "Progressivo" : "Regressivo"}${p.asset.isCorporatePension ? " · Corp." : ""}`
-        : "";
+        : (p.asset.assetClass === "fund"
+            ? ` · ${p.asset.fundClassification || p.asset.subType || "Fundo"} (${p.asset.fundTaxRegime || "longoPrazo"})`
+            : "");
       return `- **${p.asset.ticker}** (${INVEST_CLASS_LABELS_JS[p.asset.assetClass] || p.asset.assetClass}${pensionMeta}) | Qtde: ${p.currentQty} | PM Compra: ${formatCurrencyCents(p.avgBuyPriceCents, cur)} | Preço: ${formatCurrencyCents(p.currentUnitPriceCents, cur)} | Bruto: **${formatCurrencyCents(p.currentGrossValueCents, cur)}**${irInfo} | Rentab.: ${formatCurrencyCents(p.unrealizedPnlCents, cur)} (${p.unrealizedPnlPct.toFixed(2)}%) | Prov.: ${formatCurrencyCents(p.totalDividendsCents, cur)}`;
     });
     return `### Posições da Carteira (${list.length}):\n\n${lines.join("\n")}`;

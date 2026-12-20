@@ -963,7 +963,7 @@ export const MCP_TOOLS = [
       properties: {
         assetClass: {
           type: "string",
-          description: "Filtrar por classe: stock, fii, etf, bdr, fixedIncome, tesouro, pension, crypto, other",
+          description: "Filtrar por classe: stock, fii, etf, bdr, fixedIncome, tesouro, pension, fund, crypto, other",
         },
         accountId: {
           type: "string",
@@ -993,7 +993,7 @@ export const MCP_TOOLS = [
         },
         type: {
           type: "string",
-          description: "Tipo: buy, sell, dividend, jcp, fiiYield, amortization, split, inplit, bonus, initialPosition",
+          description: "Tipo: buy, sell, dividend, jcp, fiiYield, amortization, split, inplit, bonus, initialPosition, comeCotas",
         },
         accountId: {
           type: "string",
@@ -1019,7 +1019,7 @@ export const MCP_TOOLS = [
         },
         type: {
           type: "string",
-          description: "Tipo da operação: buy, sell, dividend, jcp, fiiYield, amortization",
+          description: "Tipo da operação: buy, sell, dividend, jcp, fiiYield, amortization, comeCotas",
         },
         accountId: {
           type: "string",

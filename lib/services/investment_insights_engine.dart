@@ -359,7 +359,8 @@ class InvestmentInsightsEngine {
     int manualOrStale = 0;
     for (final p in openPos) {
       if (!p.asset.assetClass.isVariableIncome &&
-          p.asset.assetClass != InvestAssetClass.tesouro) {
+          p.asset.assetClass != InvestAssetClass.tesouro &&
+          p.asset.assetClass != InvestAssetClass.fund) {
         continue;
       }
       if (p.asset.manualPrice || p.asset.priceUpdatedAt == null) {
@@ -379,10 +380,35 @@ class InvestmentInsightsEngine {
         title:
             '$manualOrStale ativo(s) em modo manual ou sem cotação recente (> 7d)',
         detail:
-            'Clique em Cotações no topo da tela para atualizar preços de ações, FIIs, criptos e Tesouro Direto.',
+            'Clique em Cotações no topo da tela para atualizar preços de ações, FIIs, fundos CVM, criptos e Tesouro Direto.',
         aiPrompt:
             'Resuma quais ativos da minha carteira estão com preço manual ou desatualizado.',
       ));
+    }
+
+    // 8. Lembrete semestral de Come-cotas (Maio e Novembro) para Fundos LP/CP
+    if (asOf.month == 5 || asOf.month == 11) {
+      final comeCotasFunds = openPos
+          .where((p) =>
+              p.asset.isFund &&
+              (p.asset.fundTaxRegime == null ||
+                  p.asset.fundTaxRegime == 'longoPrazo' ||
+                  p.asset.fundTaxRegime == 'curtoPrazo'))
+          .toList();
+      if (comeCotasFunds.isNotEmpty) {
+        final monthLabel = asOf.month == 5 ? 'Maio' : 'Novembro';
+        insights.add(InvestmentInsight(
+          id: 'come_cotas_month',
+          severity: InvestmentInsightSeverity.warning,
+          category: 'Tributação',
+          title:
+              'Mês de Come-cotas ($monthLabel) para ${comeCotasFunds.length} fundo(s)',
+          detail:
+              'No último dia útil de $monthLabel ocorre o recolhimento semestral de IR (15% LP / 20% CP) com redução na quantidade de cotas. Registre a operação "Come-cotas" após o fechamento do mês.',
+          aiPrompt:
+              'Explique como registrar o come-cotas nos meus fundos de investimento em $monthLabel.',
+        ));
+      }
     }
 
     return InvestmentInsightsReport(

@@ -84,18 +84,26 @@ class _InvestmentsViewState extends State<InvestmentsView>
 
   Future<void> _editPriceInline(AssetPositionSummary pos) async {
     final isPension = pos.asset.isPension;
-    final ctrl = TextEditingController(
-      text: formatInputCents(
-        isPension ? pos.currentGrossValueCents : pos.currentUnitPriceCents,
-      ),
-    );
-    final result = await showDialog<({int? priceCents, bool setAuto})>(
+    final isFund = pos.asset.isFund;
+    final initialText = isPension
+        ? formatInputCents(pos.currentGrossValueCents)
+        : (isFund && pos.asset.quotaValue != null && pos.asset.quotaValue! > 0
+            ? pos.asset.quotaValue!
+                .toStringAsFixed(6)
+                .replaceAll(RegExp(r'0+$'), '')
+                .replaceAll(RegExp(r'\.$'), '')
+                .replaceAll('.', ',')
+            : formatInputCents(pos.currentUnitPriceCents));
+    final ctrl = TextEditingController(text: initialText);
+    final result = await showDialog<({int? priceCents, double? quotaVal, bool setAuto})>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
           isPension
               ? 'Atualizar Saldo Bruto · ${pos.asset.displayCode}'
-              : 'Preço Atualizado · ${pos.asset.displayCode}',
+              : (isFund
+                  ? 'Atualizar Cota · ${pos.asset.displayCode}'
+                  : 'Preço Atualizado · ${pos.asset.displayCode}'),
         ),
         content: TextField(
           controller: ctrl,
@@ -104,7 +112,9 @@ class _InvestmentsViewState extends State<InvestmentsView>
           decoration: InputDecoration(
             labelText: isPension
                 ? 'Saldo Bruto Atual (${pos.asset.currency})'
-                : 'Novo Preço Unitário',
+                : (isFund
+                    ? 'Valor da Cota (até 8 casas)'
+                    : 'Novo Preço Unitário'),
             helperText: isPension
                 ? 'Informe o saldo bruto atual exibido pelo banco ou seguradora.'
                 : null,
@@ -114,8 +124,8 @@ class _InvestmentsViewState extends State<InvestmentsView>
         actions: [
           if (pos.asset.manualPrice && !isPension)
             TextButton(
-              onPressed: () =>
-                  Navigator.of(ctx).pop((priceCents: null, setAuto: true)),
+              onPressed: () => Navigator.of(ctx)
+                  .pop((priceCents: null, quotaVal: null, setAuto: true)),
               child: const Text('Voltar p/ Automático'),
             ),
           TextButton(
@@ -124,9 +134,26 @@ class _InvestmentsViewState extends State<InvestmentsView>
           ),
           FilledButton(
             onPressed: () {
-              final c = parseCents(ctrl.text);
-              if (c != null && c >= 0) {
-                Navigator.of(ctx).pop((priceCents: c, setAuto: false));
+              if (isFund) {
+                final q = double.tryParse(
+                  ctrl.text.trim().replaceAll('.', '').replaceAll(',', '.'),
+                );
+                if (q != null && q > 0) {
+                  Navigator.of(ctx).pop((
+                    priceCents: (q * 100.0).round(),
+                    quotaVal: q,
+                    setAuto: false,
+                  ));
+                }
+              } else {
+                final c = parseCents(ctrl.text);
+                if (c != null && c >= 0) {
+                  Navigator.of(ctx).pop((
+                    priceCents: c,
+                    quotaVal: null,
+                    setAuto: false,
+                  ));
+                }
               }
             },
             child: const Text('Salvar'),
@@ -140,6 +167,16 @@ class _InvestmentsViewState extends State<InvestmentsView>
           pos.asset.copyWith(manualPrice: false),
         );
         await _refreshQuotes();
+      } else if (result.quotaVal != null) {
+        widget.store.addOrUpdateInvestAsset(
+          pos.asset.copyWith(
+            quotaValue: result.quotaVal,
+            currentPriceCents: result.priceCents,
+            manualPrice: true,
+            priceUpdatedAt: DateTime.now().toIso8601String(),
+            priceSource: 'Manual',
+          ),
+        );
       } else if (result.priceCents != null) {
         widget.store.updateAssetManualPrice(
           pos.asset.id,

@@ -99,6 +99,12 @@ Se você já transferia dinheiro da Conta Corrente (ex: *Nubank*) para a Conta I
 #### Passo 4: Resgate (`Venda`)
 - Ao resgatar parcial ou totalmente, registre uma operação de **Venda** informando o **Valor Bruto do Resgate** — o OpenMoney pré-calcula automaticamente o **IR Retido na Fonte** por lote FIFO conforme a modalidade (`PGBL`/`VGBL`) e o regime (`Regressivo`/`Progressivo`), credita na conta e atualiza/zera o saldo do plano.
 
+### Exemplo 6: Fundos de Investimento (Lista CVM, Cotas, IOF/IR e Come-cotas)
+1. **Cadastrar pela lista CVM:** em **Investimentos › + Novo Ativo**, escolha a classe **Fundos** e clique em **Buscar Fundo na Lista CVM (Nome ou CNPJ)** para preencher automaticamente CNPJ, Classificação, Regime Tributário e a cota mais recente da CVM. *(Fundos não listados, como FIDC/FIP, podem ser cadastrados manualmente.)*
+2. **Aportes e Cotas:** lance a **Posição Inicial** ou **Compra** informando a quantidade de cotas (até **6 casas decimais**) e o valor total — ou automatize pela aba **Aportes**.
+3. **Atualização diária (D-1):** ao clicar em **Cotações**, todas as cotas de fundos com CNPJ preenchido são atualizadas automaticamente via catálogo oficial da CVM (Desktop e Web).
+4. **Resgates e Come-cotas:** no resgate (**Venda**), o OpenMoney calcula automaticamente o **IOF regressivo** (se < 30 dias) e o **IR FIFO** conforme o regime do fundo (`Longo Prazo`, `Curto Prazo` ou `Ações 15%`). Em **Maio e Novembro**, um lembrete automático avisa para registrar o **Come-cotas** (que reduz suas cotas mantendo o custo aplicado).
+
 ---
 
 ## 3. Multi-Corretora, Detalhes, Inativação e Exclusão

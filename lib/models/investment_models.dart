@@ -8,6 +8,7 @@ enum InvestAssetClass {
   fixedIncome,
   tesouro,
   pension,
+  fund,
   crypto,
   other;
 
@@ -27,6 +28,8 @@ enum InvestAssetClass {
         return 'Tesouro Direto';
       case InvestAssetClass.pension:
         return 'Previdência';
+      case InvestAssetClass.fund:
+        return 'Fundos';
       case InvestAssetClass.crypto:
         return 'Criptomoedas';
       case InvestAssetClass.other:
@@ -50,6 +53,8 @@ enum InvestAssetClass {
         return 'Tesouro';
       case InvestAssetClass.pension:
         return 'Prev';
+      case InvestAssetClass.fund:
+        return 'Fundo';
       case InvestAssetClass.crypto:
         return 'Cripto';
       case InvestAssetClass.other:
@@ -68,10 +73,14 @@ enum InvestAssetClass {
 
   bool get isPension => this == pension;
 
+  bool get isFund => this == fund;
+
   int get maxQtyDecimals {
     switch (this) {
       case InvestAssetClass.crypto:
         return 8;
+      case InvestAssetClass.fund:
+        return 6;
       case InvestAssetClass.tesouro:
       case InvestAssetClass.other:
         return 4;
@@ -103,6 +112,13 @@ enum InvestAssetClass {
         s.contains('vgbl') ||
         s == 'pension') {
       return InvestAssetClass.pension;
+    }
+    if (s.contains('fundo') ||
+        s == 'fund' ||
+        s == 'fif' ||
+        s == 'fim' ||
+        s == 'fic') {
+      return InvestAssetClass.fund;
     }
     if (s.contains('renda fixa') ||
         s.contains('cdb') ||
@@ -163,7 +179,8 @@ enum InvestOpType {
   split,
   inplit,
   bonus,
-  initialPosition;
+  initialPosition,
+  comeCotas;
 
   String get label {
     switch (this) {
@@ -187,6 +204,8 @@ enum InvestOpType {
         return 'Bonificação';
       case InvestOpType.initialPosition:
         return 'Posição Inicial';
+      case InvestOpType.comeCotas:
+        return 'Come-cotas';
     }
   }
 
@@ -217,6 +236,9 @@ enum InvestOpType {
     if (s.contains('grupamento') || s == 'inplit') return InvestOpType.inplit;
     if (s.contains('bonifica')) return InvestOpType.bonus;
     if (s.contains('inicial')) return InvestOpType.initialPosition;
+    if (s.contains('come') || s == 'come_cotas' || s == 'comecotas') {
+      return InvestOpType.comeCotas;
+    }
     return InvestOpType.buy;
   }
 }
@@ -260,6 +282,12 @@ class InvestAsset {
   String? cnpj;
   bool isCorporatePension;
 
+  // Fundos de Investimento (CVM)
+  String? fundClassification; // 'Renda Fixa' | 'Multimercado' | 'Ações' | 'Cambial'
+  String? fundTaxRegime; // 'longoPrazo' | 'curtoPrazo' | 'acoes' | 'isento'
+  double? quotaValue; // valor exato da cota (até 8 casas decimais)
+  String? quotaDate; // YYYY-MM-DD
+
   // Cotação Atualizada (em centavos inteiros; em Previdência representa o Saldo Bruto Total)
   int? currentPriceCents;
   String? priceUpdatedAt;
@@ -285,6 +313,10 @@ class InvestAsset {
     this.pensionTaxRegime,
     this.cnpj,
     this.isCorporatePension = false,
+    this.fundClassification,
+    this.fundTaxRegime,
+    this.quotaValue,
+    this.quotaDate,
     this.currentPriceCents,
     this.priceUpdatedAt,
     this.manualPrice = false,
@@ -299,6 +331,20 @@ class InvestAsset {
   bool get isFixedIncome => assetClass.isFixedIncome;
 
   bool get isPension => assetClass.isPension;
+
+  bool get isFund => assetClass.isFund;
+
+  String get fundBadgeSummary {
+    if (!isFund) return '';
+    final cls = (fundClassification ?? subType ?? '').trim();
+    final regLabel = switch ((fundTaxRegime ?? 'longoPrazo').trim()) {
+      'curtoPrazo' => 'Curto Prazo',
+      'acoes' => 'Ações 15%',
+      'isento' => 'Isento',
+      _ => 'Longo Prazo',
+    };
+    return cls.isNotEmpty ? '$cls · $regLabel' : regLabel;
+  }
 
   String get pensionBadgeSummary {
     if (!isPension) return '';
@@ -376,6 +422,18 @@ class InvestAsset {
           ? (json['cnpj'] as String).trim()
           : null,
       isCorporatePension: json['isCorporatePension'] as bool? ?? false,
+      fundClassification:
+          (json['fundClassification'] as String?)?.trim().isNotEmpty == true
+              ? (json['fundClassification'] as String).trim()
+              : null,
+      fundTaxRegime:
+          (json['fundTaxRegime'] as String?)?.trim().isNotEmpty == true
+              ? (json['fundTaxRegime'] as String).trim()
+              : null,
+      quotaValue: (json['quotaValue'] as num?)?.toDouble(),
+      quotaDate: (json['quotaDate'] as String?)?.trim().isNotEmpty == true
+          ? (json['quotaDate'] as String).trim()
+          : null,
       currentPriceCents: (json['currentPriceCents'] as num?)?.toInt(),
       priceUpdatedAt: json['priceUpdatedAt'] as String?,
       manualPrice: json['manualPrice'] as bool? ?? false,
@@ -404,6 +462,13 @@ class InvestAsset {
           'pensionTaxRegime': pensionTaxRegime,
         if (cnpj != null && cnpj!.trim().isNotEmpty) 'cnpj': cnpj,
         if (isCorporatePension) 'isCorporatePension': isCorporatePension,
+        if (fundClassification != null && fundClassification!.trim().isNotEmpty)
+          'fundClassification': fundClassification,
+        if (fundTaxRegime != null && fundTaxRegime!.trim().isNotEmpty)
+          'fundTaxRegime': fundTaxRegime,
+        if (quotaValue != null) 'quotaValue': quotaValue,
+        if (quotaDate != null && quotaDate!.trim().isNotEmpty)
+          'quotaDate': quotaDate,
         if (currentPriceCents != null) 'currentPriceCents': currentPriceCents,
         if (priceUpdatedAt != null) 'priceUpdatedAt': priceUpdatedAt,
         if (manualPrice) 'manualPrice': manualPrice,
@@ -429,6 +494,11 @@ class InvestAsset {
     String? pensionTaxRegime,
     String? cnpj,
     bool? isCorporatePension,
+    String? fundClassification,
+    String? fundTaxRegime,
+    double? quotaValue,
+    String? quotaDate,
+    bool clearQuota = false,
     int? currentPriceCents,
     bool clearCurrentPrice = false,
     String? priceUpdatedAt,
@@ -454,6 +524,14 @@ class InvestAsset {
       pensionTaxRegime: pensionTaxRegime ?? this.pensionTaxRegime,
       cnpj: cnpj ?? this.cnpj,
       isCorporatePension: isCorporatePension ?? this.isCorporatePension,
+      fundClassification: fundClassification ?? this.fundClassification,
+      fundTaxRegime: fundTaxRegime ?? this.fundTaxRegime,
+      quotaValue: (clearQuota || clearCurrentPrice)
+          ? null
+          : (quotaValue ?? this.quotaValue),
+      quotaDate: (clearQuota || clearCurrentPrice)
+          ? null
+          : (quotaDate ?? this.quotaDate),
       currentPriceCents:
           clearCurrentPrice ? null : (currentPriceCents ?? this.currentPriceCents),
       priceUpdatedAt:

@@ -77,6 +77,7 @@ export const INVEST_CLASS_LABELS_JS = {
   fixedIncome: "Renda Fixa",
   tesouro: "Tesouro Direto",
   pension: "Previdência",
+  fund: "Fundos",
   crypto: "Criptomoedas",
   other: "Outros",
 };
@@ -92,6 +93,7 @@ export const INVEST_OP_LABELS_JS = {
   inplit: "Grupamento",
   bonus: "Bonificação",
   initialPosition: "Posição Inicial",
+  comeCotas: "Come-cotas",
 };
 
 export function easterSundayJs(year) {
@@ -177,6 +179,30 @@ export function pensionIrRateJs(daysHeld, taxRegime) {
   return pensionRegressiveIrRateJs(daysHeld);
 }
 
+const IOF_TABLE_JS = [
+  96, 93, 90, 86, 83, 80, 76, 73, 70, 66,
+  63, 60, 56, 53, 50, 46, 43, 40, 36, 33,
+  30, 26, 23, 20, 16, 13, 10, 6, 3,
+];
+
+export function iofRegressiveRateJs(daysHeld) {
+  if (daysHeld <= 0 || daysHeld >= 30) return 0.0;
+  return IOF_TABLE_JS[daysHeld - 1];
+}
+
+export function fundIrRateJs(daysHeld, taxRegime) {
+  switch (String(taxRegime || "longoPrazo").trim()) {
+    case "isento":
+      return 0.0;
+    case "acoes":
+      return 15.0;
+    case "curtoPrazo":
+      return daysHeld <= 180 ? 22.5 : 20.0;
+    default:
+      return regressiveIrRateJs(daysHeld, false);
+  }
+}
+
 export function computePortfolioJs(db, { accountFilterId = null, asOfIsoOverride = null } = {}) {
   const assets = Array.isArray(db.investAssets) ? db.investAssets : [];
   const allOps = Array.isArray(db.investOps) ? db.investOps : [];
@@ -243,6 +269,7 @@ export function computePortfolioJs(db, { accountFilterId = null, asOfIsoOverride
     const rfLots = [];
     const isFixed = asset.assetClass === "fixedIncome" || asset.assetClass === "tesouro";
     const isPension = asset.assetClass === "pension";
+    const isFund = asset.assetClass === "fund";
 
     for (const op of ops) {
       const qty = Number(op.quantity || 0);
@@ -258,14 +285,16 @@ export function computePortfolioJs(db, { accountFilterId = null, asOfIsoOverride
           currentQty += qty;
           currentCost += opCost;
           if (currentQty > 1e-8) avgBuy = Math.round(currentCost / currentQty);
-          if (isFixed || isPension) rfLots.push({ date: op.date || asOfIso, costCents: opCost });
+          if (isFixed || isPension || isFund) rfLots.push({ date: op.date || asOfIso, costCents: opCost });
           break;
         }
         case "sell": {
           if (qty <= 0) break;
           const netProc = tot > 0 ? tot : Math.max(0, Math.round(qty * unit) - fees);
           const soldQty = Math.min(qty, currentQty);
-          const costSold = Math.round(soldQty * avgBuy);
+          const costSold = isFund
+            ? (currentQty > 1e-8 ? Math.round(currentCost * (soldQty / currentQty)) : currentCost)
+            : Math.round(soldQty * avgBuy);
           realizedPnl += netProc - tax - costSold;
           currentQty = Math.max(0, currentQty - soldQty);
           currentCost = Math.max(0, currentCost - costSold);
@@ -276,7 +305,7 @@ export function computePortfolioJs(db, { accountFilterId = null, asOfIsoOverride
             currentQty = 0;
             currentCost = 0;
             rfLots.length = 0;
-          } else if ((isFixed || isPension) && rfLots.length > 0) {
+          } else if ((isFixed || isPension || isFund) && rfLots.length > 0) {
             let rem = costSold;
             while (rem > 0 && rfLots.length > 0) {
               if (rfLots[0].costCents <= rem) {
@@ -316,6 +345,18 @@ export function computePortfolioJs(db, { accountFilterId = null, asOfIsoOverride
             currentQty += qty;
             currentCost += tot;
             if (currentQty > 1e-8) avgBuy = Math.round(currentCost / currentQty);
+          }
+          break;
+        case "comeCotas":
+          if (qty > 0) {
+            currentQty = Math.max(0, currentQty - qty);
+            if (currentQty <= 1e-8) {
+              currentQty = 0;
+              currentCost = 0;
+              rfLots.length = 0;
+            } else {
+              avgBuy = Math.round(currentCost / currentQty);
+            }
           }
           break;
       }
@@ -416,6 +457,43 @@ export function computePortfolioJs(db, { accountFilterId = null, asOfIsoOverride
           irRate = pensionIrRateJs(daysHeld, asset.pensionTaxRegime);
           const taxBase = isPgbl ? grossVal : Math.max(0, grossVal - currentCost);
           if (taxBase > 0 && irRate > 0) estTax = Math.round(taxBase * (irRate / 100));
+        }
+      } else if (isFund) {
+        const effQuota = asset.quotaValue != null
+          ? Number(asset.quotaValue)
+          : ((asset.currentPriceCents != null ? Number(asset.currentPriceCents) : avgBuy) / 100);
+        unitPrice = Math.round(effQuota * 100);
+        grossVal = Math.round(currentQty * effQuota * 100);
+        const d2 = new Date(`${asOfIso}T00:00:00Z`);
+        if (rfLots.length > 0) {
+          const totalLotCost = rfLots.reduce((s, l) => s + l.costCents, 0);
+          let taxSum = 0;
+          let totalProfit = 0;
+          let oldestDays = 0;
+          for (const lot of rfLots) {
+            const d1 = new Date(`${lot.date}T00:00:00Z`);
+            const lotDays = Math.max(0, Math.floor((d2.getTime() - d1.getTime()) / 86400000));
+            if (lotDays > oldestDays) oldestDays = lotDays;
+            const share = totalLotCost > 0 ? lot.costCents / totalLotCost : 1 / rfLots.length;
+            const lotGross = grossVal * share;
+            const lotProfit = Math.max(0, lotGross - lot.costCents);
+            const lotIof = lotProfit * (iofRegressiveRateJs(lotDays) / 100);
+            const lotIr = (lotProfit - lotIof) * (fundIrRateJs(lotDays, asset.fundTaxRegime) / 100);
+            totalProfit += lotProfit;
+            taxSum += lotIof + lotIr;
+          }
+          daysHeld = oldestDays;
+          estTax = Math.round(taxSum);
+          irRate = totalProfit > 0 ? (taxSum / totalProfit) * 100 : fundIrRateJs(oldestDays, asset.fundTaxRegime);
+        } else {
+          const oldestIso = ops[0]?.date || asOfIso;
+          const d1 = new Date(`${oldestIso}T00:00:00Z`);
+          daysHeld = Math.max(0, Math.floor((d2.getTime() - d1.getTime()) / 86400000));
+          const lotProfit = Math.max(0, grossVal - currentCost);
+          const lotIof = lotProfit * (iofRegressiveRateJs(daysHeld) / 100);
+          irRate = fundIrRateJs(daysHeld, asset.fundTaxRegime);
+          const lotIr = (lotProfit - lotIof) * (irRate / 100);
+          estTax = Math.round(lotIof + lotIr);
         }
       } else {
         grossVal = Math.round(currentQty * unitPrice);

@@ -2,17 +2,22 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../models/investment_models.dart';
 import 'cloud_sync_service.dart';
+import 'cvm_fund_catalog_service.dart';
 import 'platform_io.dart';
 
 class QuoteFetchResult {
   final int priceCents;
   final String source;
   final String updatedAt;
+  final double? exactQuotaValue;
+  final String? quotaDate;
 
   const QuoteFetchResult({
     required this.priceCents,
     required this.source,
     required this.updatedAt,
+    this.exactQuotaValue,
+    this.quotaDate,
   });
 }
 
@@ -298,7 +303,15 @@ class InvestmentQuoteService {
     final tesouroTargets = assets
         .where((a) => !a.manualPrice && a.assetClass == InvestAssetClass.tesouro)
         .toList();
-    if (varTargets.isEmpty && tesouroTargets.isEmpty) return {};
+    final fundTargets = assets
+        .where((a) =>
+            !a.manualPrice &&
+            a.assetClass == InvestAssetClass.fund &&
+            (a.cnpj ?? '').trim().isNotEmpty)
+        .toList();
+    if (varTargets.isEmpty && tesouroTargets.isEmpty && fundTargets.isEmpty) {
+      return {};
+    }
 
     final symbolToAssetIds = <String, List<String>>{};
     for (final a in varTargets) {
@@ -309,6 +322,29 @@ class InvestmentQuoteService {
 
     final nowIso = DateTime.now().toIso8601String();
     final results = <String, QuoteFetchResult>{};
+
+    Future<void>? fundFuture;
+    if (fundTargets.isNotEmpty) {
+      fundFuture = CvmFundCatalogService.instance.getCatalog(force: true).then(
+        (catalog) {
+          if (catalog.isEmpty) return;
+          final byCnpj = {for (final f in catalog) f.cnpj: f};
+          for (final a in fundTargets) {
+            final normCnpj = CvmFundCatalogService.normalizeCnpj(a.cnpj ?? '');
+            final entry = byCnpj[normCnpj];
+            if (entry != null && entry.quotaValue > 0) {
+              results[a.id] = QuoteFetchResult(
+                priceCents: (entry.quotaValue * 100.0).round(),
+                source: 'CVM',
+                updatedAt: entry.quotaDate.isNotEmpty ? entry.quotaDate : nowIso,
+                exactQuotaValue: entry.quotaValue,
+                quotaDate: entry.quotaDate,
+              );
+            }
+          }
+        },
+      );
+    }
 
     if (kIsWeb) {
       if (symbolToAssetIds.isNotEmpty) {
@@ -370,6 +406,9 @@ class InvestmentQuoteService {
             }
           } catch (_) {}
         }
+      }
+      if (fundFuture != null) {
+        await fundFuture;
       }
       return results;
     }
@@ -449,6 +488,9 @@ class InvestmentQuoteService {
 
     if (tesouroFuture != null) {
       await tesouroFuture;
+    }
+    if (fundFuture != null) {
+      await fundFuture;
     }
 
     return results;

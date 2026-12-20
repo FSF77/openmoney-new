@@ -1,8 +1,8 @@
 name: openmoney
-description: "OpenMoney - Gestão Financeira Pessoal Multiplataforma (macOS, Windows, iOS, iPadOS)."
+description: "OpenMoney - Aplicativo financeiro moderno e open source para macOS, Windows e Web."
 publish_to: 'none'
 
-version: 2026.12.18+222
+version: 2026.12.20+223
 
 environment:
   sdk: ^3.13.7

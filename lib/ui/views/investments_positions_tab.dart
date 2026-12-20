@@ -880,7 +880,9 @@ extension _InvestmentsPositionsTabExt on _InvestmentsViewState {
                                                       Text(
                                                         p.asset.isPension
                                                             ? '${p.asset.name} · ${p.asset.pensionBadgeSummary}'
-                                                            : p.asset.name,
+                                                            : (p.asset.isFund
+                                                                ? '${p.asset.name} · ${p.asset.fundBadgeSummary}'
+                                                                : p.asset.name),
                                                         style: TextStyle(
                                                           fontSize: 10.5,
                                                           color: colors
@@ -935,9 +937,19 @@ extension _InvestmentsPositionsTabExt on _InvestmentsViewState {
                                                   mainAxisSize:
                                                       MainAxisSize.min,
                                                   children: [
-                                                    Text(formatCurrency(
-                                                        p.currentUnitPriceCents,
-                                                        cur)),
+                                                    Text(
+                                                      (p.asset.isFund &&
+                                                              p.asset.quotaValue !=
+                                                                  null &&
+                                                              p.asset.quotaValue! >
+                                                                  0)
+                                                          ? p.asset.quotaValue!
+                                                              .toStringAsFixed(4)
+                                                              .replaceAll('.', ',')
+                                                          : formatCurrency(
+                                                              p.currentUnitPriceCents,
+                                                              cur),
+                                                    ),
                                                     if (p.asset.manualPrice) ...[
                                                       const SizedBox(width: 4),
                                                       Tooltip(

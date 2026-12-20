@@ -214,6 +214,32 @@ class InvestmentEngine {
     return pensionRegressiveIrRate(daysHeld);
   }
 
+  static const List<int> _iofTable = <int>[
+    96, 93, 90, 86, 83, 80, 76, 73, 70, 66,
+    63, 60, 56, 53, 50, 46, 43, 40, 36, 33,
+    30, 26, 23, 20, 16, 13, 10, 6, 3,
+  ];
+
+  /// Tabela oficial de IOF regressivo sobre rendimentos para resgates em < 30 dias.
+  static double iofRegressiveRate(int daysHeld) {
+    if (daysHeld <= 0 || daysHeld >= 30) return 0.0;
+    return _iofTable[daysHeld - 1].toDouble();
+  }
+
+  /// Alíquota de IR para Fundos de Investimento conforme classificação/regime.
+  static double fundIrRate(int daysHeld, {String? taxRegime}) {
+    switch ((taxRegime ?? 'longoPrazo').trim()) {
+      case 'isento':
+        return 0.0;
+      case 'acoes':
+        return 15.0;
+      case 'curtoPrazo':
+        return daysHeld <= 180 ? 22.5 : 20.0;
+      default:
+        return regressiveIrRate(daysHeld, taxExempt: false);
+    }
+  }
+
   static double _annualRateForFixedIncome(
     InvestAsset asset,
     MarketIndicators indicators,
@@ -290,7 +316,7 @@ class InvestmentEngine {
           if (currentQty > 1e-8) {
             avgBuyPriceCents = (currentCostBasisCents / currentQty).round();
           }
-          if (asset.isFixedIncome || asset.isPension) {
+          if (asset.isFixedIncome || asset.isPension || asset.isFund) {
             rfLots.add((date: op.date, costCents: opCost));
           }
           break;
@@ -301,7 +327,11 @@ class InvestmentEngine {
               ? op.totalCents
               : max(0, (op.quantity * op.unitPriceCents).round() - op.feesCents);
           final soldQty = min(op.quantity, currentQty);
-          final costBasisSold = (soldQty * avgBuyPriceCents).round();
+          final costBasisSold = asset.isFund
+              ? (currentQty > 1e-8
+                  ? (currentCostBasisCents * (soldQty / currentQty)).round()
+                  : currentCostBasisCents)
+              : (soldQty * avgBuyPriceCents).round();
           realizedPnlCents += (netProceeds - op.taxCents - costBasisSold);
 
           totalSoldQty += op.quantity;
@@ -316,7 +346,7 @@ class InvestmentEngine {
             currentQty = 0.0;
             currentCostBasisCents = 0;
             rfLots.clear();
-          } else if ((asset.isFixedIncome || asset.isPension) &&
+          } else if ((asset.isFixedIncome || asset.isPension || asset.isFund) &&
               rfLots.isNotEmpty) {
             var remainingToDeduct = costBasisSold;
             while (remainingToDeduct > 0 && rfLots.isNotEmpty) {
@@ -369,6 +399,19 @@ class InvestmentEngine {
             currentQty += op.quantity;
             currentCostBasisCents += op.totalCents;
             if (currentQty > 1e-8) {
+              avgBuyPriceCents = (currentCostBasisCents / currentQty).round();
+            }
+          }
+          break;
+
+        case InvestOpType.comeCotas:
+          if (op.quantity > 0) {
+            currentQty = max(0.0, currentQty - op.quantity);
+            if (currentQty <= 1e-8) {
+              currentQty = 0.0;
+              currentCostBasisCents = 0;
+              rfLots.clear();
+            } else {
               avgBuyPriceCents = (currentCostBasisCents / currentQty).round();
             }
           }
@@ -480,6 +523,52 @@ class InvestmentEngine {
           if (taxBase > 0 && irRatePct > 0) {
             estimatedTaxCents = (taxBase * (irRatePct / 100.0)).round();
           }
+        }
+      } else if (asset.isFund) {
+        final effectiveQuota = asset.quotaValue ??
+            ((asset.currentPriceCents ?? avgBuyPriceCents) / 100.0);
+        currentUnitPriceCents = (effectiveQuota * 100.0).round();
+        currentGrossValueCents = (currentQty * effectiveQuota * 100.0).round();
+
+        if (rfLots.isNotEmpty) {
+          final totalLotCost =
+              rfLots.fold<int>(0, (sum, l) => sum + l.costCents);
+          double taxSum = 0.0;
+          double totalProfit = 0.0;
+          int oldestDays = 0;
+          for (final lot in rfLots) {
+            final lotDate = _parseDateSafe(lot.date);
+            final lotDays = max(0, asOf.difference(lotDate).inDays);
+            if (lotDays > oldestDays) oldestDays = lotDays;
+            final share = totalLotCost > 0
+                ? lot.costCents / totalLotCost
+                : 1.0 / rfLots.length;
+            final lotGross = currentGrossValueCents * share;
+            final lotProfit = max(0.0, lotGross - lot.costCents);
+            final iofPct = iofRegressiveRate(lotDays);
+            final lotIof = lotProfit * (iofPct / 100.0);
+            final irPct = fundIrRate(lotDays, taxRegime: asset.fundTaxRegime);
+            final lotIr = (lotProfit - lotIof) * (irPct / 100.0);
+            totalProfit += lotProfit;
+            taxSum += lotIof + lotIr;
+          }
+          daysHeld = oldestDays;
+          estimatedTaxCents = taxSum.round();
+          irRatePct = totalProfit > 0
+              ? (taxSum / totalProfit) * 100.0
+              : fundIrRate(oldestDays, taxRegime: asset.fundTaxRegime);
+        } else {
+          final oldestDate = sortedOps.isNotEmpty
+              ? _parseDateSafe(sortedOps.first.date)
+              : asOf;
+          daysHeld = max(0, asOf.difference(oldestDate).inDays);
+          final lotProfit =
+              max(0, currentGrossValueCents - currentCostBasisCents);
+          final iofPct = iofRegressiveRate(daysHeld);
+          final lotIof = lotProfit * (iofPct / 100.0);
+          irRatePct = fundIrRate(daysHeld, taxRegime: asset.fundTaxRegime);
+          final lotIr = (lotProfit - lotIof) * (irRatePct / 100.0);
+          estimatedTaxCents = (lotIof + lotIr).round();
         }
       } else {
         currentGrossValueCents = (currentQty * currentUnitPriceCents).round();
@@ -642,6 +731,7 @@ class InvestmentEngine {
           if (op.quantity > 0) byAcc[op.accountId] = cur + op.quantity;
           break;
         case InvestOpType.sell:
+        case InvestOpType.comeCotas:
           if (op.quantity > 0) byAcc[op.accountId] = max(0.0, cur - op.quantity);
           break;
         case InvestOpType.split:
@@ -675,8 +765,9 @@ class InvestmentEngine {
     required int grossSellCents,
     int feesCents = 0,
   }) {
-    if ((!asset.isFixedIncome && !asset.isPension) ||
+    if ((!asset.isFixedIncome && !asset.isPension && !asset.isFund) ||
         (asset.isFixedIncome && asset.taxExempt) ||
+        (asset.isFund && asset.fundTaxRegime == 'isento') ||
         sellQty <= 1e-8 ||
         grossSellCents <= 0) {
       return (irCents: 0, effectiveRatePct: 0.0, oldestDaysHeld: 0);
@@ -744,12 +835,20 @@ class InvestmentEngine {
       final lotDt = _parseDateSafe(lot.date);
       final days = max(0, sellDt.difference(lotDt).inDays);
       if (days > oldestDays) oldestDays = days;
-      final rate = asset.isPension
-          ? pensionIrRate(days, taxRegime: asset.pensionTaxRegime)
-          : regressiveIrRate(days, taxExempt: false);
-
-      totalProfit += lotTaxBase;
-      totalIr += lotTaxBase * (rate / 100.0);
+      if (asset.isFund) {
+        final iofPct = iofRegressiveRate(days);
+        final lotIof = lotTaxBase * (iofPct / 100.0);
+        final irPct = fundIrRate(days, taxRegime: asset.fundTaxRegime);
+        final lotIr = (lotTaxBase - lotIof) * (irPct / 100.0);
+        totalProfit += lotTaxBase;
+        totalIr += lotIof + lotIr;
+      } else {
+        final rate = asset.isPension
+            ? pensionIrRate(days, taxRegime: asset.pensionTaxRegime)
+            : regressiveIrRate(days, taxExempt: false);
+        totalProfit += lotTaxBase;
+        totalIr += lotTaxBase * (rate / 100.0);
+      }
       remToSell -= usedQty;
     }
 

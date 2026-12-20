@@ -5,7 +5,9 @@ import {
   businessDaysAnbimaJs,
   computeAccountBalancesJs,
   computePortfolioJs,
+  fundIrRateJs,
   invKeyForJs,
+  iofRegressiveRateJs,
   pensionIrRateJs,
   pensionRegressiveIrRateJs,
   regressiveIrRateJs,
@@ -117,4 +119,40 @@ test("pensionRegressiveIrRateJs and computePortfolioJs handle PGBL/VGBL FIFO IR 
   // Proventos realizados ignoram isEstimated: true
   assert.equal(mxrfPos.totalDividendsCents, 950);
   assert.equal(p.totalDividendsCents, 950);
+});
+
+test("iofRegressiveRateJs, fundIrRateJs, comeCotas and exact quotaValue in computePortfolioJs", () => {
+  assert.equal(iofRegressiveRateJs(1), 96);
+  assert.equal(iofRegressiveRateJs(15), 50);
+  assert.equal(iofRegressiveRateJs(30), 0);
+  assert.equal(fundIrRateJs(100, "curtoPrazo"), 22.5);
+  assert.equal(fundIrRateJs(200, "curtoPrazo"), 20.0);
+  assert.equal(fundIrRateJs(100, "acoes"), 15.0);
+
+  const db = {
+    baseCurrency: "BRL",
+    investAssets: [
+      {
+        id: "f1",
+        ticker: "FUNDO-LP",
+        name: "Fundo Teste LP",
+        assetClass: "fund",
+        accountId: "a1",
+        fundClassification: "Multimercado",
+        fundTaxRegime: "longoPrazo",
+        quotaValue: 12.0,
+      },
+    ],
+    investOps: [
+      { id: "o1", assetId: "f1", accountId: "a1", type: "buy", date: "2026-01-01", quantity: 100.0, unitPriceCents: 1000, totalCents: 100000 },
+      { id: "o2", assetId: "f1", accountId: "a1", type: "comeCotas", date: "2026-05-29", quantity: 5.0, unitPriceCents: 1100, totalCents: 0 },
+    ],
+  };
+
+  const p = computePortfolioJs(db, { asOfIsoOverride: "2026-12-20" });
+  const pos = p.positions[0];
+  assert.equal(pos.currentQty, 95.0);
+  assert.equal(pos.currentGrossValueCents, 114000); // 95 * 12,00
+  // Lucro = 1140 - 1000 = 140; 353 dias (181-360d) -> 20% = 28,00 (2800 cents)
+  assert.equal(pos.estimatedTaxCents, 2800);
 });

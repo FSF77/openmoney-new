@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openmoney/models/openmoney_models.dart';
 import 'package:openmoney/services/analytics_engine.dart';
 import 'package:openmoney/services/cash_flow_engine.dart';
+import 'package:openmoney/services/cvm_fund_catalog_service.dart';
 import 'package:openmoney/services/financial_insights_engine.dart';
 import 'package:openmoney/services/investment_engine.dart';
 import 'package:openmoney/services/investment_insights_engine.dart';
@@ -1539,6 +1540,114 @@ void main() {
         grossSellCents: 600000, // metade: custo 5.000, lucro 1.000 -> 20% = 200
       );
       expect(sellVgblIr.irCents, 20000);
+    });
+
+    test('Fundos de Investimento (CVM): catálogo, cota com precisão, IOF + IR FIFO, come-cotas e lembrete Maio/Nov', () {
+      // 1) Parse e busca no catálogo CVM
+      const catalogJson =
+          '{"updatedAt":"2026-12-20","count":2,"funds":['
+          '["00017024000153","VERDE AM FIC FIM","Multimercado","longoPrazo",45.6859154,"2026-12-18"],'
+          '["12345678000199","ALASKA BLACK FIA BDR NIVEL I","Ações","acoes",2.456789,"2026-12-18"]'
+          ']}';
+      final parsed = CvmFundCatalogService.parseCatalogJson(catalogJson);
+      expect(parsed.updatedAt, '2026-12-20');
+      expect(parsed.funds.length, 2);
+      final matches = CvmFundCatalogService.instance.search(parsed.funds, 'acoes alaska');
+      expect(matches.length, 1);
+      expect(matches.single.taxRegime, 'acoes');
+      expect(matches.single.quotaValue, closeTo(2.456789, 1e-6));
+
+      // 2) Tabela oficial de IOF + IR por regime
+      expect(InvestmentEngine.iofRegressiveRate(0), 0.0);
+      expect(InvestmentEngine.iofRegressiveRate(1), 96.0);
+      expect(InvestmentEngine.iofRegressiveRate(15), 50.0);
+      expect(InvestmentEngine.iofRegressiveRate(30), 0.0);
+      expect(InvestmentEngine.fundIrRate(100, taxRegime: 'curtoPrazo'), 22.5);
+      expect(InvestmentEngine.fundIrRate(200, taxRegime: 'curtoPrazo'), 20.0);
+      expect(InvestmentEngine.fundIrRate(100, taxRegime: 'acoes'), 15.0);
+      expect(InvestmentEngine.fundIrRate(721, taxRegime: 'longoPrazo'), 15.0);
+
+      // 3) Posição com cota exata, come-cotas reduzindo cotas e IOF+IR no resgate
+      final fund = InvestAsset(
+        id: 'f1',
+        ticker: 'VERDE FIC',
+        name: 'VERDE AM FIC FIM',
+        assetClass: InvestAssetClass.fund,
+        accountId: 'xp',
+        cnpj: '00017024000153',
+        fundClassification: 'Multimercado',
+        fundTaxRegime: 'longoPrazo',
+        quotaValue: 12.0,
+        currentPriceCents: 1200,
+      );
+      final ops = [
+        InvestOperation(
+          id: 'buy1',
+          assetId: 'f1',
+          accountId: 'xp',
+          type: InvestOpType.buy,
+          date: '2026-01-01',
+          quantity: 100.0,
+          unitPriceCents: 1000,
+          totalCents: 100000, // R$ 1.000 aplicado
+        ),
+        InvestOperation(
+          id: 'cc1',
+          assetId: 'f1',
+          accountId: 'xp',
+          type: InvestOpType.comeCotas,
+          date: '2026-05-29',
+          quantity: 5.0,
+          unitPriceCents: 1100,
+          totalCents: 0,
+        ),
+      ];
+      final pos = InvestmentEngine.computeAssetPosition(
+        fund,
+        ops,
+        asOfDateIso: '2026-12-20',
+      );
+      expect(pos.currentQty, closeTo(95.0, 1e-6));
+      expect(pos.currentGrossValueCents, 114000); // 95 * 12,00
+      // Lucro R$ 140,00; 353 dias (181-360d) -> 20% = R$ 28,00
+      expect(pos.estimatedTaxCents, 2800);
+
+      // Resgate antes de 30 dias aplica IOF + IR
+      final shortOps = [
+        InvestOperation(
+          id: 'buy_short',
+          assetId: 'f1',
+          accountId: 'xp',
+          type: InvestOpType.buy,
+          date: '2026-12-05',
+          quantity: 100.0,
+          unitPriceCents: 1000,
+          totalCents: 100000,
+        ),
+      ];
+      final shortSellIr = InvestmentEngine.estimateSellIr(
+        asset: fund,
+        priorOps: shortOps,
+        sellDateIso: '2026-12-20', // 15 dias -> IOF 50% + IR 22,5% sobre o restante
+        sellQty: 100.0,
+        grossSellCents: 110000, // lucro R$ 100,00
+      );
+      // IOF = 50% de 100 = 50; IR = 22,5% de 50 = 11,25 -> Total = 61,25 (6125 cents)
+      expect(shortSellIr.irCents, 6125);
+
+      // 4) Lembrete de Come-cotas em Maio/Novembro
+      final insightsMay = InvestmentInsightsEngine.analyze(
+        summary: InvestmentEngine.computePortfolio(
+          Database(investAssets: [fund], investOps: ops),
+        ),
+        cashBalanceCents: 0,
+        baseCurrency: 'BRL',
+        asOfDateIso: '2026-05-15',
+      );
+      expect(
+        insightsMay.insights.any((i) => i.id == 'come_cotas_month'),
+        isTrue,
+      );
     });
 
     test('InvestmentInsightsEngine analisa diversificação, IR, vencimento e alimenta contexto da IA Local', () {

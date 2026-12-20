@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/openmoney_models.dart';
 import '../../services/b3_import_service.dart';
+import '../../services/cvm_fund_catalog_service.dart';
 import '../../services/investment_engine.dart';
 import '../../services/native_file_picker.dart';
 import '../../services/platform_io.dart';
@@ -63,6 +64,9 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
   late String _pensionType;
   late String _pensionTaxRegime;
   late bool _isCorporatePension;
+  late String _fundClassification;
+  late String _fundTaxRegime;
+  String? _quotaDate;
 
   @override
   void initState() {
@@ -88,6 +92,9 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
     _pensionType = e?.pensionType ?? 'VGBL';
     _pensionTaxRegime = e?.pensionTaxRegime ?? 'regressivo';
     _isCorporatePension = e?.isCorporatePension ?? false;
+    _fundClassification = e?.fundClassification ?? 'Multimercado';
+    _fundTaxRegime = e?.fundTaxRegime ?? 'longoPrazo';
+    _quotaDate = e?.quotaDate;
 
     if (e != null) {
       _tickerCtrl.text = e.ticker;
@@ -96,7 +103,13 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
       if (e.ratePct != null) _rateCtrl.text = e.ratePct.toString().replaceAll('.', ',');
       if (e.maturityDate != null) _maturityCtrl.text = fmtDate(e.maturityDate!);
       _cnpjCtrl.text = e.cnpj ?? '';
-      if (e.currentPriceCents != null) {
+      if (e.isFund && e.quotaValue != null && e.quotaValue! > 0) {
+        _priceCtrl.text = e.quotaValue!
+            .toStringAsFixed(6)
+            .replaceAll(RegExp(r'0+$'), '')
+            .replaceAll(RegExp(r'\.$'), '')
+            .replaceAll('.', ',');
+      } else if (e.currentPriceCents != null) {
         _priceCtrl.text = formatInputCents(e.currentPriceCents!);
       }
       _memoCtrl.text = e.memo ?? '';
@@ -130,7 +143,16 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
 
     final parsedRate =
         double.tryParse(_rateCtrl.text.trim().replaceAll(',', '.'));
-    final parsedPrice = parseCents(_priceCtrl.text);
+    final parsedQuota = _assetClass.isFund
+        ? double.tryParse(
+            _priceCtrl.text.trim().replaceAll('.', '').replaceAll(',', '.'),
+          )
+        : null;
+    final parsedPrice = _assetClass.isFund
+        ? (parsedQuota != null && parsedQuota > 0
+            ? (parsedQuota * 100.0).round()
+            : null)
+        : parseCents(_priceCtrl.text);
 
     String? maturityIso;
     final matRaw = _maturityCtrl.text.trim();
@@ -160,10 +182,21 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
       taxExempt: _assetClass.isFixedIncome ? _taxExempt : false,
       pensionType: _assetClass.isPension ? _pensionType : null,
       pensionTaxRegime: _assetClass.isPension ? _pensionTaxRegime : null,
-      cnpj: _assetClass.isPension && _cnpjCtrl.text.trim().isNotEmpty
-          ? _cnpjCtrl.text.trim()
+      cnpj: (_assetClass.isPension || _assetClass.isFund) &&
+              _cnpjCtrl.text.trim().isNotEmpty
+          ? (_assetClass.isFund
+              ? CvmFundCatalogService.normalizeCnpj(_cnpjCtrl.text)
+              : _cnpjCtrl.text.trim())
           : null,
       isCorporatePension: _assetClass.isPension ? _isCorporatePension : false,
+      fundClassification: _assetClass.isFund ? _fundClassification : null,
+      fundTaxRegime: _assetClass.isFund ? _fundTaxRegime : null,
+      quotaValue: _assetClass.isFund
+          ? (parsedQuota ?? widget.existing?.quotaValue)
+          : null,
+      quotaDate: _assetClass.isFund
+          ? (_quotaDate ?? widget.existing?.quotaDate)
+          : null,
       currentPriceCents: parsedPrice ?? widget.existing?.currentPriceCents,
       priceUpdatedAt: parsedPrice != null
           ? DateTime.now().toIso8601String()
@@ -173,13 +206,146 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
           (parsedPrice != null && _assetClass.isFixedIncome),
       priceSource: (_manualPrice || _assetClass.isPension)
           ? 'Manual'
-          : widget.existing?.priceSource,
+          : (_assetClass.isFund && _quotaDate != null
+              ? 'CVM'
+              : widget.existing?.priceSource),
       memo: _memoCtrl.text.trim().isNotEmpty ? _memoCtrl.text.trim() : null,
       inactive: _inactive,
     );
 
     widget.store.addOrUpdateInvestAsset(asset);
     Navigator.of(context).pop(asset);
+  }
+
+  Future<void> _openCvmFundPicker() async {
+    final catalogFuture = CvmFundCatalogService.instance.getCatalog();
+    final searchCtrl = TextEditingController();
+    final selected = await showDialog<CvmFundEntry>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Selecionar Fundo na Lista CVM'),
+          content: SizedBox(
+            width: 520,
+            height: 440,
+            child: FutureBuilder<List<CvmFundEntry>>(
+              future: catalogFuture,
+              builder: (ctx, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 12),
+                        Text('Carregando catálogo oficial CVM...'),
+                      ],
+                    ),
+                  );
+                }
+                final catalog = snap.data ?? const <CvmFundEntry>[];
+                if (catalog.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'Catálogo CVM ainda não disponível.\nVocê pode preencher CNPJ, Classificação, Regime e Cota manualmente.',
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+                final matches = CvmFundCatalogService.instance
+                    .search(catalog, searchCtrl.text, limit: 50);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: searchCtrl,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        labelText: 'Buscar por nome ou CNPJ',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      onChanged: (_) => setDlgState(() {}),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${catalog.length} fundos FIF ativos na CVM · ${CvmFundCatalogService.instance.cachedUpdatedAt ?? ""}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(ctx).textTheme.bodySmall?.color,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: matches.isEmpty
+                          ? const Center(
+                              child: Text('Nenhum fundo encontrado.'),
+                            )
+                          : ListView.separated(
+                              itemCount: matches.length,
+                              separatorBuilder: (_, _) =>
+                                  const Divider(height: 1),
+                              itemBuilder: (ctx, i) {
+                                final f = matches[i];
+                                final qStr = f.quotaValue > 0
+                                    ? 'Cota ${f.quotaValue.toStringAsFixed(6).replaceAll('.', ',')}'
+                                    : 'Sem cota recente';
+                                return ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    f.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    '${f.formattedCnpj} · ${f.classification} · $qStr',
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                  onTap: () => Navigator.of(ctx).pop(f),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    searchCtrl.dispose();
+    if (selected != null && mounted) {
+      setState(() {
+        _cnpjCtrl.text = selected.formattedCnpj;
+        _nameCtrl.text = selected.name;
+        if (_tickerCtrl.text.trim().isEmpty) {
+          _tickerCtrl.text = selected.shortAlias;
+        }
+        _fundClassification = selected.classification;
+        _fundTaxRegime = selected.taxRegime;
+        _quotaDate = selected.quotaDate;
+        _manualPrice = false;
+        if (selected.quotaValue > 0) {
+          _priceCtrl.text = selected.quotaValue
+              .toStringAsFixed(6)
+              .replaceAll(RegExp(r'0+$'), '')
+              .replaceAll(RegExp(r'\.$'), '')
+              .replaceAll('.', ',');
+        }
+      });
+    }
   }
 
   Future<void> _confirmDeleteAsset() async {
@@ -272,10 +438,23 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                       _subTypeCtrl.text = 'Tesouro Direto';
                     } else if (v == InvestAssetClass.pension) {
                       _manualPrice = true;
+                    } else if (v == InvestAssetClass.fund) {
+                      _manualPrice = false;
                     }
                   });
                 },
               ),
+              if (_assetClass.isFund) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _openCvmFundPicker,
+                    icon: const Icon(Icons.search, size: 18),
+                    label: const Text('Buscar Fundo na Lista CVM (Nome ou CNPJ)'),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -287,10 +466,12 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                       decoration: InputDecoration(
                         labelText: _assetClass.isPension
                             ? 'Código / Apelido (ex: PGBL-ITAU)'
-                            : (_assetClass.isFixedIncome
-                                ? 'Código / Apelido'
-                                : 'Ticker (ex: PETR4, HGLG11, BTC)'),
-                        border: OutlineInputBorder(),
+                            : (_assetClass.isFund
+                                ? 'Apelido / Sigla (ex: VERDE FIC)'
+                                : (_assetClass.isFixedIncome
+                                    ? 'Código / Apelido'
+                                    : 'Ticker (ex: PETR4, HGLG11, BTC)')),
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -435,6 +616,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue: _pensionType,
                         decoration: const InputDecoration(
                           labelText: 'Modalidade',
@@ -454,6 +636,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                     Expanded(
                       flex: 2,
                       child: DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue: _pensionTaxRegime,
                         decoration: const InputDecoration(
                           labelText: 'Regime Tributário',
@@ -463,11 +646,17 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                         items: const [
                           DropdownMenuItem(
                             value: 'regressivo',
-                            child: Text('Regressivo (35% → 10%)'),
+                            child: Text(
+                              'Regressivo (35% → 10%)',
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                           DropdownMenuItem(
                             value: 'progressivo',
-                            child: Text('Progressivo (15% fonte)'),
+                            child: Text(
+                              'Progressivo (15% fonte)',
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ],
                         onChanged: (v) {
@@ -521,6 +710,115 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                   onChanged: (v) => setState(() => _isCorporatePension = v),
                 ),
               ],
+              if (_assetClass.isFund) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _cnpjCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'CNPJ do Fundo (para atualizar cota na CVM)',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: const [
+                          'Renda Fixa',
+                          'Multimercado',
+                          'Ações',
+                          'Cambial',
+                          'Outros',
+                        ].contains(_fundClassification)
+                            ? _fundClassification
+                            : 'Multimercado',
+                        decoration: const InputDecoration(
+                          labelText: 'Classificação CVM',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'Renda Fixa',
+                              child: Text('Renda Fixa',
+                                  overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(
+                              value: 'Multimercado',
+                              child: Text('Multimercado',
+                                  overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(
+                              value: 'Ações',
+                              child: Text('Ações',
+                                  overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(
+                              value: 'Cambial',
+                              child: Text('Cambial',
+                                  overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(
+                              value: 'Outros',
+                              child: Text('Outros',
+                                  overflow: TextOverflow.ellipsis)),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            setState(() => _fundClassification = v);
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 3,
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: _fundTaxRegime,
+                        decoration: const InputDecoration(
+                          labelText: 'Regime Tributário',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'longoPrazo',
+                            child: Text(
+                              'Longo Prazo (22,5%→15%)',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: 'curtoPrazo',
+                            child: Text(
+                              'Curto Prazo (22,5%→20%)',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: 'acoes',
+                            child: Text(
+                              'Ações (15% fixo)',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: 'isento',
+                            child: Text(
+                              'Isento',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _fundTaxRegime = v);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -532,7 +830,9 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                       decoration: InputDecoration(
                         labelText: _assetClass.isPension
                             ? 'Saldo Bruto Atual (opcional)'
-                            : 'Preço Atualizado (opcional)',
+                            : (_assetClass.isFund
+                                ? 'Valor da Cota Atual (até 8 casas)'
+                                : 'Preço Atualizado (opcional)'),
                         border: OutlineInputBorder(),
                         isDense: true,
                       ),
@@ -785,8 +1085,9 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
     final asset = widget.store.investAssetById(_assetId);
     if (asset == null ||
         _opType != InvestOpType.sell ||
-        (!asset.isFixedIncome && !asset.isPension) ||
-        (asset.isFixedIncome && asset.taxExempt)) {
+        (!asset.isFixedIncome && !asset.isPension && !asset.isFund) ||
+        (asset.isFixedIncome && asset.taxExempt) ||
+        (asset.isFund && asset.fundTaxRegime == 'isento')) {
       return (irCents: 0, effectiveRatePct: 0.0, oldestDaysHeld: 0);
     }
     final qty = _parseDoubleBr(_qtyCtrl.text);
@@ -1154,8 +1455,10 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                         labelText: _opType == InvestOpType.split ||
                                 _opType == InvestOpType.inplit
                             ? 'Fator (ex: 10)'
-                            : 'Quantidade',
-                        border: OutlineInputBorder(),
+                            : (_opType == InvestOpType.comeCotas
+                                ? 'Cotas abatidas (Come-cotas)'
+                                : 'Quantidade'),
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -1205,7 +1508,9 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                           selectedAsset != null &&
                           ((selectedAsset.isFixedIncome &&
                                   !selectedAsset.taxExempt) ||
-                              selectedAsset.isPension)
+                              selectedAsset.isPension ||
+                              (selectedAsset.isFund &&
+                                  selectedAsset.fundTaxRegime != 'isento'))
                       ? 'Valor Bruto do Resgate / Venda ($cur) — editável'
                       : 'Total da Operação ($cur) — editável',
                   helperText:
@@ -1217,7 +1522,9 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
               if (_opType == InvestOpType.sell &&
                   selectedAsset != null &&
                   ((selectedAsset.isFixedIncome && !selectedAsset.taxExempt) ||
-                      selectedAsset.isPension)) ...[
+                      selectedAsset.isPension ||
+                      (selectedAsset.isFund &&
+                          selectedAsset.fundTaxRegime != 'isento'))) ...[
                 const SizedBox(height: 12),
                 Builder(builder: (context) {
                   final est = _estimateIr();
@@ -1231,7 +1538,9 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                       ? (isProgressivo
                           ? '${selectedAsset.pensionType ?? "VGBL"} Progressivo: 15% fonte (ajuste IRPF)'
                           : '${selectedAsset.pensionType ?? "VGBL"} Regressivo est.: ${est.effectiveRatePct.toStringAsFixed(1)}% (${est.oldestDaysHeld} dias)')
-                      : 'Tabela regressiva est.: ${est.effectiveRatePct.toStringAsFixed(1)}% (${est.oldestDaysHeld} dias)';
+                      : (selectedAsset.isFund
+                          ? 'IOF + IR Fundo est.: ${est.effectiveRatePct.toStringAsFixed(1)}% (${est.oldestDaysHeld} dias)'
+                          : 'Tabela regressiva est.: ${est.effectiveRatePct.toStringAsFixed(1)}% (${est.oldestDaysHeld} dias)');
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

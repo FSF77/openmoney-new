@@ -194,7 +194,8 @@ extension MoneyStoreInvestments on MoneyStore {
       t == InvestOpType.initialPosition ||
       t == InvestOpType.split ||
       t == InvestOpType.inplit ||
-      t == InvestOpType.bonus;
+      t == InvestOpType.bonus ||
+      t == InvestOpType.comeCotas;
 
   bool _isLinkedTxReconciled(InvestOperation op) {
     final txId = op.linkedTxId;
@@ -762,6 +763,8 @@ extension MoneyStoreInvestments on MoneyStore {
           priceUpdatedAt: q.updatedAt,
           priceSource: q.source,
           manualPrice: false,
+          quotaValue: q.exactQuotaValue ?? a.quotaValue,
+          quotaDate: q.quotaDate ?? a.quotaDate,
         );
         updated++;
       }
