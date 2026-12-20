@@ -2124,7 +2124,13 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
             'Novo Preço Médio estimado: ${formatCurrency(newPm, cur)}';
       } else if (_opType == InvestOpType.sell &&
           currentPos.avgBuyPriceCents > 0) {
-        final costSold = (qty * currentPos.avgBuyPriceCents).round();
+        final soldQty =
+            qty < currentPos.currentQty ? qty : currentPos.currentQty;
+        final costSold = currentPos.currentQty > 1e-8
+            ? (currentPos.currentCostBasisCents *
+                    (soldQty / currentPos.currentQty))
+                .round()
+            : 0;
         final pnl = total - costSold;
         previewText =
             'Lucro/Prejuízo Realizado estimado: ${formatCurrency(pnl, cur)} (PM mantido em ${formatCurrency(currentPos.avgBuyPriceCents, cur)})';

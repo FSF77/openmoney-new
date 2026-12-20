@@ -2,7 +2,7 @@ name: openmoney
 description: "OpenMoney - Aplicativo financeiro moderno e open source para macOS, Windows e Web."
 publish_to: 'none'
 
-version: 2026.12.20+224
+version: 2026.12.20+225
 
 environment:
   sdk: ^3.13.7

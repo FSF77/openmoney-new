@@ -292,9 +292,10 @@ export function computePortfolioJs(db, { accountFilterId = null, asOfIsoOverride
           if (qty <= 0) break;
           const netProc = tot > 0 ? tot : Math.max(0, Math.round(qty * unit) - fees);
           const soldQty = Math.min(qty, currentQty);
-          const costSold = isFund
-            ? (currentQty > 1e-8 ? Math.round(currentCost * (soldQty / currentQty)) : currentCost)
-            : Math.round(soldQty * avgBuy);
+          const costSold =
+            currentQty > 1e-8
+              ? Math.round(currentCost * (soldQty / currentQty))
+              : currentCost;
           realizedPnl += netProc - tax - costSold;
           currentQty = Math.max(0, currentQty - soldQty);
           currentCost = Math.max(0, currentCost - costSold);
@@ -305,15 +306,18 @@ export function computePortfolioJs(db, { accountFilterId = null, asOfIsoOverride
             currentQty = 0;
             currentCost = 0;
             rfLots.length = 0;
-          } else if ((isFixed || isPension || isFund) && rfLots.length > 0) {
-            let rem = costSold;
-            while (rem > 0 && rfLots.length > 0) {
-              if (rfLots[0].costCents <= rem) {
-                rem -= rfLots[0].costCents;
-                rfLots.shift();
-              } else {
-                rfLots[0].costCents -= rem;
-                rem = 0;
+          } else {
+            avgBuy = Math.round(currentCost / currentQty);
+            if ((isFixed || isPension || isFund) && rfLots.length > 0) {
+              let rem = costSold;
+              while (rem > 0 && rfLots.length > 0) {
+                if (rfLots[0].costCents <= rem) {
+                  rem -= rfLots[0].costCents;
+                  rfLots.shift();
+                } else {
+                  rfLots[0].costCents -= rem;
+                  rem = 0;
+                }
               }
             }
           }

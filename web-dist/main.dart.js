@@ -38091,7 +38091,7 @@ return new A.aU(s,0,!1)}},
 axt(e2,e3,e4,e5){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,c0,c1,c2,c3,c4,c5,c6,c7,c8,c9,d0,d1,d2,d3,d4,d5,d6,d7=864e8,d8=e5==null?A.azx(11.15,null,4.5,!1,11.25,""):e5,d9=A.bj(),e0=A.qY(d9),e1=A.cA(e3,!0,t.n7)
 B.c.b_(e1,new A.axu())
 s=A.a([],t.CM)
-for(d9=e1.length,r=e2.d,q=r===B.bp,p=r===B.bd,o=r===B.bO,n=!o,r=r!==B.bZ,m=0,l=0,k=0,j=0,i=0,h=0,g=0,f=0,e=0,d=0,c=0;b=e1.length,c<b;e1.length===d9||(0,A.l)(e1),++c){a=e1[c]
+for(d9=e1.length,r=e2.d,q=r===B.bd,p=r===B.bO,o=!p,n=r===B.bp,r=r!==B.bZ,m=0,l=0,k=0,j=0,i=0,h=0,g=0,f=0,e=0,d=0,c=0;b=e1.length,c<b;e1.length===d9||(0,A.l)(e1),++c){a=e1[c]
 a0=0
 a1=0
 switch(a.d.a){case 0:case 9:b=a.f
@@ -38103,15 +38103,14 @@ j+=a2
 l+=b
 k+=a2
 if(m>1e-8)i=B.e.Z(j/m)
-if(!r||p||!n||q)s.push(new A.SM(a2,a.e))
+if(!r||q||!o||n)s.push(new A.SM(a2,a.e))
 break
 case 1:b=a.f
 if(b<=0)break
 a3=a.y
 a3=a3>0?a3:Math.max(0,B.e.Z(b*a.r)-a.w)
 a4=Math.min(b,m)
-if(q)a5=m>1e-8?B.e.Z(j*(a4/m)):j
-else a5=B.e.Z(a4*i)
+a5=m>1e-8?B.e.Z(j*(a4/m)):j
 e+=a3-a.x-a5
 h+=b
 g+=a3
@@ -38120,13 +38119,14 @@ m-=b
 j-=a5
 if(m<=1e-8){B.c.a7(s)
 j=a1
-m=a0}else if((!r||p||!n||q)&&s.length!==0){a6=a5
+m=a0}else{i=B.e.Z(j/m)
+if((!r||q||!o||n)&&s.length!==0){a6=a5
 for(;;){if(!(a6>0&&s.length!==0))break
 a7=B.c.gN(s)
 b=a7.a
 if(b<=a6){a6-=b
 B.c.hT(s,0)}else{s[0]=new A.SM(b-a6,a7.b)
-a6=0}}}break
+a6=0}}}}break
 case 5:j=Math.max(0,j-a.y)
 if(m>1e-8)i=B.e.Z(j/m)
 break
@@ -38149,42 +38149,42 @@ j=a1
 m=a0}else i=B.e.Z(j/m)}break}}a8=e2.db
 d9=a8==null
 a9=d9?i:a8
-n=m>1e-8
+o=m>1e-8
 b0=0
 b1=0
 b2=0
 b3=0
-if(n)if(!r||p){if(s.length!==0)b4=A.qY(B.c.gN(s).b)
+if(o)if(!r||q){if(s.length!==0)b4=A.qY(B.c.gN(s).b)
 else b4=b!==0?A.qY(B.c.gN(e1).e):e0
 r=e2.dy
-if(!(r&&!d9))b5=!d9&&!r&&p
+if(!(r&&!d9))b5=!d9&&!r&&q
 else b5=!0
 if(b5){a8.toString
 b0=B.e.Z(m*a8)}else a8=a9
 if(s.length!==0){b6=B.c.ez(s,0,new A.axv())
-for(d9=s.length,r=e0.a,q=e0.b,p=b6>0,o=e2.Q,b7=b2,b8=0,b9=0,c0=0,c=0;c<s.length;s.length===d9||(0,A.l)(s),++c){c1=s[c]
+for(d9=s.length,r=e0.a,q=e0.b,p=b6>0,n=e2.Q,b7=b2,b8=0,b9=0,c0=0,c=0;c<s.length;s.length===d9||(0,A.l)(s),++c){c1=s[c]
 c2=A.qY(c1.b)
 c3=Math.max(0,B.i.b9(q-c2.b+1000*(r-c2.a),d7))
 if(c3>b7)b7=c3
 if(b5)c4=b0*(p?c1.a/b6:1/s.length)
 else{c4=c1.a*A.bQt(e0,e2,d8,c2)
 b8+=c4}c5=Math.max(0,c4-c1.a)
-if(c5>0){b9+=c5*(A.a_I(c3,o)/100)
+if(c5>0){b9+=c5*(A.a_I(c3,n)/100)
 c0+=c5}}if(!b5){b0=B.e.Z(b8)
 a8=B.e.Z(b0/m)}b1=B.e.Z(b9)
-b3=c0>0?B.e.Z(b9/c0*1e4)/100:A.a_I(b7,o)
+b3=c0>0?B.e.Z(b9/c0*1e4)/100:A.a_I(b7,n)
 b2=b7}else{b2=Math.max(0,B.i.b9(e0.eG(b4).a,d7))
 b3=A.a_I(b2,e2.Q)
 if(!b5){b0=B.e.Z(j*A.bQt(e0,e2,d8,b4))
 a8=B.e.Z(b0/m)}c6=b0-j
-b1=c6>0&&b3>0?B.e.Z(c6*(b3/100)):0}}else if(o){b0=d9?j:a8
+b1=c6>0&&b3>0?B.e.Z(c6*(b3/100)):0}}else if(p){b0=d9?j:a8
 a8=B.e.Z(b0/m)
 d9=e2.as
 c7=B.a.m(d9==null?"VGBL":d9).toUpperCase()==="PGBL"
 if(s.length!==0){b6=B.c.ez(s,0,new A.axw())
-for(d9=s.length,r=e2.at,q=b6>0,p=e0.a,o=e0.b,b7=b2,b9=0,c8=0,c=0;c<s.length;s.length===d9||(0,A.l)(s),++c){c1=s[c]
+for(d9=s.length,r=e2.at,q=b6>0,p=e0.a,n=e0.b,b7=b2,b9=0,c8=0,c=0;c<s.length;s.length===d9||(0,A.l)(s),++c){c1=s[c]
 c2=A.qY(c1.b)
-c3=Math.max(0,B.i.b9(o-c2.b+1000*(p-c2.a),d7))
+c3=Math.max(0,B.i.b9(n-c2.b+1000*(p-c2.a),d7))
 if(c3>b7)b7=c3
 c4=b0*(q?c1.a/b6:1/s.length)
 c9=c7?c4:Math.max(0,c4-c1.a)
@@ -38194,14 +38194,14 @@ b3=c8>0?b9/c8*100:A.axG(b7,r)
 b2=b7}else{b2=Math.max(0,B.i.b9(e0.eG(b!==0?A.qY(B.c.gN(e1).e):e0).a,d7))
 b3=A.axG(b2,e2.at)
 d0=c7?b0:Math.max(0,b0-j)
-b1=d0>0&&b3>0?B.e.Z(d0*(b3/100)):0}}else if(q){d1=e2.cx
+b1=d0>0&&b3>0?B.e.Z(d0*(b3/100)):0}}else if(n){d1=e2.cx
 if(d1==null)d1=(d9?i:a8)/100
 a8=B.e.Z(d1*100)
 b0=B.e.Z(m*d1*100)
 if(s.length!==0){b6=B.c.ez(s,0,new A.axx())
-for(d9=s.length,r=e2.CW,q=b6>0,p=e0.a,o=e0.b,b7=b2,b9=0,d2=0,c=0;c<s.length;s.length===d9||(0,A.l)(s),++c){c1=s[c]
+for(d9=s.length,r=e2.CW,q=b6>0,p=e0.a,n=e0.b,b7=b2,b9=0,d2=0,c=0;c<s.length;s.length===d9||(0,A.l)(s),++c){c1=s[c]
 c2=A.qY(c1.b)
-c3=Math.max(0,B.i.b9(o-c2.b+1000*(p-c2.a),d7))
+c3=Math.max(0,B.i.b9(n-c2.b+1000*(p-c2.a),d7))
 if(c3>b7)b7=c3
 c5=Math.max(0,b0*(q?c1.a/b6:1/s.length)-c1.a)
 d3=c5*(A.bJL(c3)/100)
@@ -38214,7 +38214,7 @@ d3=c5*(A.bJL(b2)/100)
 b3=A.axC(b2,e2.CW)
 b1=B.e.Z(d3+(c5-d3)*(b3/100))}}else{b0=B.e.Z(m*a9)
 a8=a9}else a8=a9
-d4=n?b0-j:0
+d4=o?b0-j:0
 d9=j>0
 d5=d9?d4/j*100:0
 d6=d9?d/j*100:0
@@ -40717,7 +40717,7 @@ s=7
 return A.p(A.aIp(),$async$a1b)
 case 7:n=b
 if(n.c.length!==0){m=A.b4(n.d,null)
-if(A.c9B(n.c,m,"2026.12.20",224)||n.c==="2026.12.20"){$.ka=n.c
+if(A.c9B(n.c,m,"2026.12.20",225)||n.c==="2026.12.20"){$.ka=n.c
 if(m!=null)$.aIb=m}}p=2
 s=6
 break
@@ -147015,93 +147015,94 @@ h===$&&A.b()
 A.aD3(a0,c,j,i,a,h,!0)}a0=b.c
 a0.toString
 A.a8(a0,!1).ap(!0)},
-K(a5){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b=this,a=null,a0="\u2022",a1=A.bH(A.O(a5).ax.a===B.a_),a2=b.a.c,a3=a2.a.at,a4=A.lF(a2,b.e)
-a2=a4==null
-s=a2?a:a4.r
-if(s==null)s=b.a.c.a.gaK()
-r=b.as
-q=b.q4(r.a.a)
-p=b.OG()
-a2=!a2
-if(a2){o=b.a.c.a.ax
+K(a7){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0=this,a1=null,a2="\u2022",a3=A.bH(A.O(a7).ax.a===B.a_),a4=a0.a.c,a5=a4.a.at,a6=A.lF(a4,a0.e)
+a4=a6==null
+s=a4?a1:a6.r
+if(s==null)s=a0.a.c.a.gaK()
+r=a0.as
+q=a0.q4(r.a.a)
+p=a0.OG()
+a4=!a4
+if(a4){o=a0.a.c.a.ax
 n=A.u(o).i("A<1>")
-m=A.n(new A.A(o,new A.bkc(b,a4),n),n.i("r.E"))
-l=A.axt(a4,m,a,a)}else l=a
-k=a
-if(l!=null&&q>0&&p>0){o=b.d
+m=A.n(new A.A(o,new A.bkc(a0,a6),n),n.i("r.E"))
+l=A.axt(a6,m,a1,a1)}else l=a1
+k=a1
+if(l!=null&&q>0&&p>0){o=a0.d
 o===$&&A.b()
 if(o===B.c6||o===B.cU){j=l.b+q
 o=l.e
-k="Novo Pre\xe7o M\xe9dio estimado: "+A.I(j>0?B.e.Z((o+p)/j):0,s,!0)}else if(o===B.bG&&l.f>0){o=l.f
-k="Lucro/Preju\xedzo Realizado estimado: "+A.I(p-B.e.Z(q*o),s,!0)+" (PM mantido em "+A.I(o,s,!0)+")"}}o=a1.a
+k="Novo Pre\xe7o M\xe9dio estimado: "+A.I(j>0?B.e.Z((o+p)/j):0,s,!0)}else if(o===B.bG&&l.f>0){i=l.b
+h=q<i?q:i
+k="Lucro/Preju\xedzo Realizado estimado: "+A.I(p-(i>1e-8?B.e.Z(l.e*(h/i)):0),s,!0)+" (PM mantido em "+A.I(l.f,s,!0)+")"}}o=a3.a
 n=o?B.a5:B.q
-i=b.a.f!=null?"Editar Opera\xe7\xe3o na Carteira":"Nova Opera\xe7\xe3o na Carteira"
-i=A.c(i,a,a,a,a,A.d(a,a,o?B.o:B.n,a,a,a,a,a,a,a,a,a,a,a,B.J,a,a,!0,a,a,a,a,a,a,a,a),a,a,a)
-h=b.d
-h===$&&A.b()
-g=t.vc
-g=A.n(new A.m(B.D_,new A.bkd(),g),g.i("a7.E"))
-h=A.cm(B.abw,a,a,h,!0,!0,g,a,new A.bke(b),a,t.DD)
-g=B.c.aH(a3,new A.bki(b))?b.e:a
-f=A.u(a3)
-e=f.i("dl<1,at<e>>")
-f=A.n(new A.dl(new A.A(a3,new A.bkj(b),f.i("A<1>")),new A.bkk(),e),e.i("r.E"))
-e=t.p
-f=A.t(A.a([A.P(A.cm(B.abD,a,a,g,!0,!0,f,a,new A.bkl(b),a,t.N),1),B.I,A.cv(B.jT,B.aCJ,new A.bkm(b,a5),a)],e),B.k,B.d,B.h,0)
-g=A.P(A.bc(a,B.O,!1,a,!0,B.G,a,A.bf(),b.Q,a,a,a,a,a,2,B.acs,B.C,!0,a,!0,a,!1,a,B.V,a,a,A.a([new A.li()],t.VS),a,B.cq,a,a,a,1,a,a,!1,a0,a,a,a,a,a,!1,a,a,!1,a,!0,a,B.W,a,a,a,a,a,a,a,a,a,a,a,a,!0,B.R,a,B.Z,a,a,a,a),1)
-d=b.d
-if(d===B.hw||d===B.hx)d="Fator (ex: 10)"
-else d=d===B.pb?"Cotas abatidas (Come-cotas)":"Quantidade"
-d=A.t(A.a([g,B.al,A.P(A.bc(a,B.O,!1,a,!0,B.G,a,A.bf(),r,a,a,a,a,a,2,A.bO(a,B.Q,a,a,a,a,a,a,!0,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,!0,a,a,d,!0,!0,!1,a,a,a,a,a,a,a,a,a,a,a,a,a,a),B.C,!0,a,!0,a,!1,a,B.V,a,a,a,a,B.bJ,a,a,a,1,a,a,!1,a0,a,a,a,a,a,!1,a,a,!1,a,!0,a,B.W,a,a,a,a,a,a,a,a,a,a,a,a,!0,B.R,a,B.Z,a,a,a,a),1)],e),B.k,B.d,B.h,0)
-r=b.d
-r=r===B.cH||r===B.c_||r===B.ci||r===B.eB?"Valor / Unit\xe1rio":"Pre\xe7o Unit\xe1rio"
-r=A.t(A.a([A.P(A.bc(a,B.O,!1,a,!0,B.G,a,A.bf(),b.at,a,a,a,a,a,2,A.bO(a,new A.co(4,B.fn,B.cs),a,a,a,a,a,a,!0,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,!0,a,a,r,!0,!0,!1,a,a,a,a,a,a,a,a,a,a,a,a,a,a),B.C,!0,a,!0,a,!1,a,B.V,a,a,a,a,B.bJ,a,a,a,1,a,a,!1,a0,a,a,a,a,a,!1,a,a,!1,a,!0,a,B.W,a,a,a,a,a,a,a,a,a,a,a,a,!0,B.R,a,B.Z,a,a,a,a),1),B.al,A.P(A.bc(a,B.O,!1,a,!0,B.G,a,A.bf(),b.ax,a,a,a,a,a,2,B.abE,B.C,!0,a,!0,a,!1,a,B.V,a,a,a,a,B.bJ,a,a,a,1,a,a,!1,a0,a,a,a,a,a,!1,a,a,!1,a,!0,a,B.W,a,a,a,a,a,a,a,a,a,a,a,a,!0,B.R,a,B.Z,a,a,a,a),1)],e),B.k,B.d,B.h,0)
-if(b.d===B.bG)if(a2){g=a4.d
-c=!0
-if(!((g===B.bZ||g===B.bd)&&!a4.Q))if(g!==B.bO)g=g===B.bp&&a4.CW!=="isento"
-else g=c
-else g=c}else g=!1
-else g=!1
-r=A.a([h,B.U,f,B.U,d,B.U,r,B.U,A.bc(a,B.O,!1,a,!0,B.G,a,A.bf(),b.ay,a,a,a,a,a,2,A.bO(a,B.Q,a,a,a,a,a,a,!0,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,"Altere o total para recalcular o pre\xe7o unit\xe1rio automaticamente",a,a,a,a,a,a,a,a,a,a,!0,a,a,g?"Valor Bruto do Resgate / Venda ("+s+") \u2014 edit\xe1vel":"Total da Opera\xe7\xe3o ("+s+") \u2014 edit\xe1vel",!0,!0,!1,a,a,a,a,a,a,a,a,a,a,a,a,a,a),B.C,!0,a,!0,a,!1,a,B.V,a,a,a,a,B.bJ,a,a,a,1,a,a,!1,a0,a,a,a,a,a,!1,a,a,!1,a,!0,a,B.W,a,a,a,a,a,a,a,a,a,a,a,a,!0,B.R,a,B.Z,a,a,a,a)],e)
-if(b.d===B.bG)if(a2){h=a4.d
-g=!0
-if(!((h===B.bZ||h===B.bd)&&!a4.Q))if(h!==B.bO)h=h===B.bp&&a4.CW!=="isento"
-else h=g
-else h=g}else h=!1
-else h=!1
-if(h)B.c.t(r,A.a([B.U,new A.cU(new A.bkn(b,p,a4,s),a)],e))
-if(k!=null){h=a1.gcW()
-g=A.w(8)
-f=A.ar(a1.gO(),1)
-B.c.t(r,A.a([B.a2,A.Q(a,A.c(k,a,a,a,a,A.d(a,a,a1.gu(),a,a,a,a,a,a,a,a,11.5,a,a,B.M,a,a,!0,a,a,a,a,a,a,a,a),a,a,a),B.l,a,a,new A.T(h,a,f,g,a,a,B.p),a,a,a,a,B.b0,a,a,1/0)],e))}r.push(B.a6)
-r.push(new A.cU(new A.bko(b),a))
-r.push(B.a6)
-if(a2){h=a4.d
-h=h===B.bZ||h===B.bd}else h=!1
-r.push(A.bc(a,B.O,!1,a,!0,B.G,a,A.bf(),b.CW,a,a,a,a,a,2,A.bO(a,B.Q,a,a,a,a,a,a,!0,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,!0,a,a,h?"Observa\xe7\xe3o (ex: taxa contratada IPCA + 7,25%)":"Observa\xe7\xe3o (opcional)",!0,!0,!1,a,a,a,a,a,a,a,a,a,a,a,a,a,a),B.C,!0,a,!0,a,!1,a,B.V,a,a,a,a,a,a,a,a,1,a,a,!1,a0,a,a,a,a,a,!1,a,a,!1,a,!0,a,B.W,a,a,a,a,a,a,a,a,a,a,a,a,!0,B.R,a,B.Z,a,a,a,a))
-r.push(B.an)
-h=b.d
-if(h!==B.hw&&h!==B.hx&&h!==B.iv){g=A.c(h===B.cU?"Converter saldo da conta Investimento (Transfer\xeancia -)":"Movimentar caixa da conta selecionada",a,a,a,a,B.ad,a,a,a)
-if(h===B.cH||h===B.c_||h===B.ci){h=b.w
-h===$&&A.b()
-h="Categoria: "+h}else h=h===B.bG?"Gera lan\xe7amento Transfer\xeancia (+) na conta":"Gera lan\xe7amento Transfer\xeancia (-) sem afetar gastos/relat\xf3rios"
-h=A.c(h,a,a,a,a,A.d(a,a,o?B.j:B.m,a,a,a,a,a,a,a,a,11,a,a,a,a,a,!0,a,a,a,a,a,a,a,a),a,a,a)
-f=b.r
+g=a0.a.f!=null?"Editar Opera\xe7\xe3o na Carteira":"Nova Opera\xe7\xe3o na Carteira"
+g=A.c(g,a1,a1,a1,a1,A.d(a1,a1,o?B.o:B.n,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,B.J,a1,a1,!0,a1,a1,a1,a1,a1,a1,a1,a1),a1,a1,a1)
+f=a0.d
 f===$&&A.b()
-r.push(A.iz(B.K,!0,new A.bkp(b),h,g,f))}o=!1
-if(a2)if(a4.d===B.bO){a2=b.d
-a2=a2===B.c6||a2===B.cU}else a2=o
-else a2=o
-if(a2){a2=b.r
-a2===$&&A.b()
-r.push(A.fp(a,B.K,B.ph,!0,new A.bkf(b),a,B.aG6,!a2))}a2=b.d
-if(a2===B.cH||a2===B.c_||a2===B.ci){a2=b.r
-a2===$&&A.b()}else a2=!1
-if(a2){a2=b.w
-a2===$&&A.b()
-B.c.t(r,A.a([B.an,A.OR(!1,a,B.acf,a,a2,a,a,1,new A.bkg(b),a,a,a,!1,a)],e))}a2=A.d0(A.K(r,B.t,B.d,B.w),a,B.C,a,a,B.a8)
-r=A.bv(B.aO,a,a,new A.bkh(a5),a,a)
-return A.c1(A.a([r,A.cS(A.c(b.a.f!=null?"Salvar Altera\xe7\xf5es":"Registrar Opera\xe7\xe3o",a,a,a,a,a,a,a,a),b.gR4(),a)],e),a,n,new A.a0(480,a,a2,a),a,a,a,a,i,a)}}
+e=t.vc
+e=A.n(new A.m(B.D_,new A.bkd(),e),e.i("a7.E"))
+f=A.cm(B.abw,a1,a1,f,!0,!0,e,a1,new A.bke(a0),a1,t.DD)
+e=B.c.aH(a5,new A.bki(a0))?a0.e:a1
+d=A.u(a5)
+c=d.i("dl<1,at<e>>")
+d=A.n(new A.dl(new A.A(a5,new A.bkj(a0),d.i("A<1>")),new A.bkk(),c),c.i("r.E"))
+c=t.p
+d=A.t(A.a([A.P(A.cm(B.abD,a1,a1,e,!0,!0,d,a1,new A.bkl(a0),a1,t.N),1),B.I,A.cv(B.jT,B.aCJ,new A.bkm(a0,a7),a1)],c),B.k,B.d,B.h,0)
+e=A.P(A.bc(a1,B.O,!1,a1,!0,B.G,a1,A.bf(),a0.Q,a1,a1,a1,a1,a1,2,B.acs,B.C,!0,a1,!0,a1,!1,a1,B.V,a1,a1,A.a([new A.li()],t.VS),a1,B.cq,a1,a1,a1,1,a1,a1,!1,a2,a1,a1,a1,a1,a1,!1,a1,a1,!1,a1,!0,a1,B.W,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,!0,B.R,a1,B.Z,a1,a1,a1,a1),1)
+b=a0.d
+if(b===B.hw||b===B.hx)b="Fator (ex: 10)"
+else b=b===B.pb?"Cotas abatidas (Come-cotas)":"Quantidade"
+b=A.t(A.a([e,B.al,A.P(A.bc(a1,B.O,!1,a1,!0,B.G,a1,A.bf(),r,a1,a1,a1,a1,a1,2,A.bO(a1,B.Q,a1,a1,a1,a1,a1,a1,!0,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,!0,a1,a1,b,!0,!0,!1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1),B.C,!0,a1,!0,a1,!1,a1,B.V,a1,a1,a1,a1,B.bJ,a1,a1,a1,1,a1,a1,!1,a2,a1,a1,a1,a1,a1,!1,a1,a1,!1,a1,!0,a1,B.W,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,!0,B.R,a1,B.Z,a1,a1,a1,a1),1)],c),B.k,B.d,B.h,0)
+r=a0.d
+r=r===B.cH||r===B.c_||r===B.ci||r===B.eB?"Valor / Unit\xe1rio":"Pre\xe7o Unit\xe1rio"
+r=A.t(A.a([A.P(A.bc(a1,B.O,!1,a1,!0,B.G,a1,A.bf(),a0.at,a1,a1,a1,a1,a1,2,A.bO(a1,new A.co(4,B.fn,B.cs),a1,a1,a1,a1,a1,a1,!0,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,!0,a1,a1,r,!0,!0,!1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1),B.C,!0,a1,!0,a1,!1,a1,B.V,a1,a1,a1,a1,B.bJ,a1,a1,a1,1,a1,a1,!1,a2,a1,a1,a1,a1,a1,!1,a1,a1,!1,a1,!0,a1,B.W,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,!0,B.R,a1,B.Z,a1,a1,a1,a1),1),B.al,A.P(A.bc(a1,B.O,!1,a1,!0,B.G,a1,A.bf(),a0.ax,a1,a1,a1,a1,a1,2,B.abE,B.C,!0,a1,!0,a1,!1,a1,B.V,a1,a1,a1,a1,B.bJ,a1,a1,a1,1,a1,a1,!1,a2,a1,a1,a1,a1,a1,!1,a1,a1,!1,a1,!0,a1,B.W,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,!0,B.R,a1,B.Z,a1,a1,a1,a1),1)],c),B.k,B.d,B.h,0)
+if(a0.d===B.bG)if(a4){e=a6.d
+a=!0
+if(!((e===B.bZ||e===B.bd)&&!a6.Q))if(e!==B.bO)e=e===B.bp&&a6.CW!=="isento"
+else e=a
+else e=a}else e=!1
+else e=!1
+r=A.a([f,B.U,d,B.U,b,B.U,r,B.U,A.bc(a1,B.O,!1,a1,!0,B.G,a1,A.bf(),a0.ay,a1,a1,a1,a1,a1,2,A.bO(a1,B.Q,a1,a1,a1,a1,a1,a1,!0,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,"Altere o total para recalcular o pre\xe7o unit\xe1rio automaticamente",a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,!0,a1,a1,e?"Valor Bruto do Resgate / Venda ("+s+") \u2014 edit\xe1vel":"Total da Opera\xe7\xe3o ("+s+") \u2014 edit\xe1vel",!0,!0,!1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1),B.C,!0,a1,!0,a1,!1,a1,B.V,a1,a1,a1,a1,B.bJ,a1,a1,a1,1,a1,a1,!1,a2,a1,a1,a1,a1,a1,!1,a1,a1,!1,a1,!0,a1,B.W,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,!0,B.R,a1,B.Z,a1,a1,a1,a1)],c)
+if(a0.d===B.bG)if(a4){f=a6.d
+e=!0
+if(!((f===B.bZ||f===B.bd)&&!a6.Q))if(f!==B.bO)f=f===B.bp&&a6.CW!=="isento"
+else f=e
+else f=e}else f=!1
+else f=!1
+if(f)B.c.t(r,A.a([B.U,new A.cU(new A.bkn(a0,p,a6,s),a1)],c))
+if(k!=null){f=a3.gcW()
+e=A.w(8)
+d=A.ar(a3.gO(),1)
+B.c.t(r,A.a([B.a2,A.Q(a1,A.c(k,a1,a1,a1,a1,A.d(a1,a1,a3.gu(),a1,a1,a1,a1,a1,a1,a1,a1,11.5,a1,a1,B.M,a1,a1,!0,a1,a1,a1,a1,a1,a1,a1,a1),a1,a1,a1),B.l,a1,a1,new A.T(f,a1,d,e,a1,a1,B.p),a1,a1,a1,a1,B.b0,a1,a1,1/0)],c))}r.push(B.a6)
+r.push(new A.cU(new A.bko(a0),a1))
+r.push(B.a6)
+if(a4){f=a6.d
+f=f===B.bZ||f===B.bd}else f=!1
+r.push(A.bc(a1,B.O,!1,a1,!0,B.G,a1,A.bf(),a0.CW,a1,a1,a1,a1,a1,2,A.bO(a1,B.Q,a1,a1,a1,a1,a1,a1,!0,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,!0,a1,a1,f?"Observa\xe7\xe3o (ex: taxa contratada IPCA + 7,25%)":"Observa\xe7\xe3o (opcional)",!0,!0,!1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1),B.C,!0,a1,!0,a1,!1,a1,B.V,a1,a1,a1,a1,a1,a1,a1,a1,1,a1,a1,!1,a2,a1,a1,a1,a1,a1,!1,a1,a1,!1,a1,!0,a1,B.W,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,!0,B.R,a1,B.Z,a1,a1,a1,a1))
+r.push(B.an)
+f=a0.d
+if(f!==B.hw&&f!==B.hx&&f!==B.iv){e=A.c(f===B.cU?"Converter saldo da conta Investimento (Transfer\xeancia -)":"Movimentar caixa da conta selecionada",a1,a1,a1,a1,B.ad,a1,a1,a1)
+if(f===B.cH||f===B.c_||f===B.ci){f=a0.w
+f===$&&A.b()
+f="Categoria: "+f}else f=f===B.bG?"Gera lan\xe7amento Transfer\xeancia (+) na conta":"Gera lan\xe7amento Transfer\xeancia (-) sem afetar gastos/relat\xf3rios"
+f=A.c(f,a1,a1,a1,a1,A.d(a1,a1,o?B.j:B.m,a1,a1,a1,a1,a1,a1,a1,a1,11,a1,a1,a1,a1,a1,!0,a1,a1,a1,a1,a1,a1,a1,a1),a1,a1,a1)
+d=a0.r
+d===$&&A.b()
+r.push(A.iz(B.K,!0,new A.bkp(a0),f,e,d))}o=!1
+if(a4)if(a6.d===B.bO){a4=a0.d
+a4=a4===B.c6||a4===B.cU}else a4=o
+else a4=o
+if(a4){a4=a0.r
+a4===$&&A.b()
+r.push(A.fp(a1,B.K,B.ph,!0,new A.bkf(a0),a1,B.aG6,!a4))}a4=a0.d
+if(a4===B.cH||a4===B.c_||a4===B.ci){a4=a0.r
+a4===$&&A.b()}else a4=!1
+if(a4){a4=a0.w
+a4===$&&A.b()
+B.c.t(r,A.a([B.an,A.OR(!1,a1,B.acf,a1,a4,a1,a1,1,new A.bkg(a0),a1,a1,a1,!1,a1)],c))}a4=A.d0(A.K(r,B.t,B.d,B.w),a1,B.C,a1,a1,B.a8)
+r=A.bv(B.aO,a1,a1,new A.bkh(a7),a1,a1)
+return A.c1(A.a([r,A.cS(A.c(a0.a.f!=null?"Salvar Altera\xe7\xf5es":"Registrar Opera\xe7\xe3o",a1,a1,a1,a1,a1,a1,a1,a1),a0.gR4(),a1)],c),a1,n,new A.a0(480,a1,a4,a1),a1,a1,a1,a1,g,a1)}}
 A.bkq.prototype={
 $1(a){return a.a===this.a.z},
 $S:7}
@@ -174515,7 +174516,7 @@ $.bEp=A.o(t.N,t.CG)
 $.bVg=null
 $.bWg=!1
 $.ka="2026.12.20"
-$.aIb=224
+$.aIb=225
 $.bS3=!1
 $.aId=""
 $.aIe=""

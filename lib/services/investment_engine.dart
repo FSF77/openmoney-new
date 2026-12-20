@@ -327,11 +327,9 @@ class InvestmentEngine {
               ? op.totalCents
               : max(0, (op.quantity * op.unitPriceCents).round() - op.feesCents);
           final soldQty = min(op.quantity, currentQty);
-          final costBasisSold = asset.isFund
-              ? (currentQty > 1e-8
-                  ? (currentCostBasisCents * (soldQty / currentQty)).round()
-                  : currentCostBasisCents)
-              : (soldQty * avgBuyPriceCents).round();
+          final costBasisSold = currentQty > 1e-8
+              ? (currentCostBasisCents * (soldQty / currentQty)).round()
+              : currentCostBasisCents;
           realizedPnlCents += (netProceeds - op.taxCents - costBasisSold);
 
           totalSoldQty += op.quantity;
@@ -346,20 +344,23 @@ class InvestmentEngine {
             currentQty = 0.0;
             currentCostBasisCents = 0;
             rfLots.clear();
-          } else if ((asset.isFixedIncome || asset.isPension || asset.isFund) &&
-              rfLots.isNotEmpty) {
-            var remainingToDeduct = costBasisSold;
-            while (remainingToDeduct > 0 && rfLots.isNotEmpty) {
-              final first = rfLots.first;
-              if (first.costCents <= remainingToDeduct) {
-                remainingToDeduct -= first.costCents;
-                rfLots.removeAt(0);
-              } else {
-                rfLots[0] = (
-                  date: first.date,
-                  costCents: first.costCents - remainingToDeduct,
-                );
-                remainingToDeduct = 0;
+          } else {
+            avgBuyPriceCents = (currentCostBasisCents / currentQty).round();
+            if ((asset.isFixedIncome || asset.isPension || asset.isFund) &&
+                rfLots.isNotEmpty) {
+              var remainingToDeduct = costBasisSold;
+              while (remainingToDeduct > 0 && rfLots.isNotEmpty) {
+                final first = rfLots.first;
+                if (first.costCents <= remainingToDeduct) {
+                  remainingToDeduct -= first.costCents;
+                  rfLots.removeAt(0);
+                } else {
+                  rfLots[0] = (
+                    date: first.date,
+                    costCents: first.costCents - remainingToDeduct,
+                  );
+                  remainingToDeduct = 0;
+                }
               }
             }
           }

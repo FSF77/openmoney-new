@@ -2159,5 +2159,60 @@ Tesouro Renda+ Aposentadoria Extra;15/12/2064;18/12/2026;7,12;7,24;512,30;508,10
       expect(store.db.investPlans.single.allocations.length, 1);
       expect(store.db.investPlans.single.allocations.single.percent, 100.0);
     });
+
+    test('Venda parcial usa custo proporcional exato sem erro de arredondamento (CPTS11 e KNCR11)',
+        () {
+      // Caso 1: CPTS11 (7 compras = 2000 cotas / R$ 15.802,84; 2 vendas = 700 cotas -> 1300 cotas restantes / R$ 10.271,85)
+      final cpts = InvestAsset(
+        id: 'cpts11',
+        ticker: 'CPTS11',
+        name: 'Capitânia Securities II',
+        assetClass: InvestAssetClass.fii,
+        accountId: 'inv1',
+      );
+      final cptsOps = [
+        InvestOperation(assetId: 'cpts11', accountId: 'inv1', type: InvestOpType.buy, date: '2025-01-01', quantity: 10, unitPriceCents: 756, feesCents: 3, totalCents: 7563),
+        InvestOperation(assetId: 'cpts11', accountId: 'inv1', type: InvestOpType.buy, date: '2025-01-02', quantity: 20, unitPriceCents: 760, feesCents: 5, totalCents: 15205),
+        InvestOperation(assetId: 'cpts11', accountId: 'inv1', type: InvestOpType.buy, date: '2025-01-03', quantity: 20, unitPriceCents: 748, feesCents: 5, totalCents: 14965),
+        InvestOperation(assetId: 'cpts11', accountId: 'inv1', type: InvestOpType.buy, date: '2025-01-04', quantity: 150, unitPriceCents: 767, feesCents: 38, totalCents: 115088),
+        InvestOperation(assetId: 'cpts11', accountId: 'inv1', type: InvestOpType.buy, date: '2025-01-05', quantity: 800, unitPriceCents: 805, feesCents: 209, totalCents: 644209),
+        InvestOperation(assetId: 'cpts11', accountId: 'inv1', type: InvestOpType.buy, date: '2025-01-06', quantity: 500, unitPriceCents: 802, feesCents: 130, totalCents: 401130),
+        InvestOperation(assetId: 'cpts11', accountId: 'inv1', type: InvestOpType.buy, date: '2025-01-07', quantity: 500, unitPriceCents: 764, feesCents: 124, totalCents: 382124),
+        InvestOperation(assetId: 'cpts11', accountId: 'inv1', type: InvestOpType.sell, date: '2025-02-01', quantity: 327, unitPriceCents: 791, feesCents: 81, totalCents: 258576),
+        InvestOperation(assetId: 'cpts11', accountId: 'inv1', type: InvestOpType.sell, date: '2025-02-02', quantity: 373, unitPriceCents: 792, feesCents: 93, totalCents: 295323),
+      ];
+      final cptsPos = InvestmentEngine.computeAssetPosition(cpts, cptsOps);
+      expect(cptsPos.currentQty, 1300);
+      expect(cptsPos.currentCostBasisCents, 1027185); // R$ 10.271,85 exato
+
+      // Caso 2: KNCR11 (13 compras = 180 cotas / R$ 19.110,10; 2 vendas = 80 cotas -> 100 cotas restantes / R$ 10.616,72)
+      final kncr = InvestAsset(
+        id: 'kncr11',
+        ticker: 'KNCR11',
+        name: 'Kinea Rendimentos Imobiliários',
+        assetClass: InvestAssetClass.fii,
+        accountId: 'inv1',
+      );
+      final kncrOps = [
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2025-09-25', quantity: 1, unitPriceCents: 10498, feesCents: 4, totalCents: 10502),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2025-09-29', quantity: 4, unitPriceCents: 10483, feesCents: 14, totalCents: 41946),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2025-12-29', quantity: 10, unitPriceCents: 10773, feesCents: 35, totalCents: 107765),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2026-01-07', quantity: 6, unitPriceCents: 10535, feesCents: 20, totalCents: 63230),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2026-01-07', quantity: 29, unitPriceCents: 10536, feesCents: 100, totalCents: 305644),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2026-01-29', quantity: 10, unitPriceCents: 10673, feesCents: 34, totalCents: 106764),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2026-01-29', quantity: 10, unitPriceCents: 10674, feesCents: 35, totalCents: 106775),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2026-01-30', quantity: 40, unitPriceCents: 10689, feesCents: 139, totalCents: 427699),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2026-02-13', quantity: 2, unitPriceCents: 10577, feesCents: 7, totalCents: 21161),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2026-03-02', quantity: 8, unitPriceCents: 10639, feesCents: 28, totalCents: 85140),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2026-03-06', quantity: 10, unitPriceCents: 10600, feesCents: 35, totalCents: 106035),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2026-04-06', quantity: 22, unitPriceCents: 10563, feesCents: 75, totalCents: 232461),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.buy, date: '2026-04-06', quantity: 28, unitPriceCents: 10564, feesCents: 96, totalCents: 295888),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.sell, date: '2026-10-13', quantity: 4, unitPriceCents: 10579, feesCents: 13, totalCents: 42303),
+        InvestOperation(assetId: 'kncr11', accountId: 'inv1', type: InvestOpType.sell, date: '2026-10-13', quantity: 76, unitPriceCents: 10580, feesCents: 253, totalCents: 803827),
+      ];
+      final kncrPos = InvestmentEngine.computeAssetPosition(kncr, kncrOps);
+      expect(kncrPos.currentQty, 100);
+      expect(kncrPos.currentCostBasisCents, 1061672); // R$ 10.616,72 exato
+    });
   });
 }

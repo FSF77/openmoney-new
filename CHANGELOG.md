@@ -19,6 +19,14 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.20] — 20/12/2026 (Build 225)
+
+### Corrigido
+- **Carteira de Investimentos (Abatimento de Custo Médio em Vendas Parciais):** corrigido erro de arredondamento de centavos no custo remanescente (`currentCostBasisCents`) após vendas parciais de Ações, FIIs, ETFs, BDRs, Renda Fixa e Cripto, passando a deduzir a fração exata `custoTotal * (qtdVendida / qtdAtual)` em vez de multiplicar pelo preço médio inteiro (`avgBuyPriceCents`), tanto no app quanto no servidor MCP (`cloudflare/api/finance.js`).
+- **Modais de Ativo e Operação (Campo Observação):** exibido o campo `Observação (opcional)` no modal de **Novo / Editar Ativo** e reposicionado o campo `Observação` no modal de **Nova / Editar Operação** logo abaixo da conta de custódia com dica de taxa contratada para Renda Fixa / Tesouro Direto.
+
+---
+
 ## [2026.12.20] — 20/12/2026 (Build 224)
 
 ### Adicionado
