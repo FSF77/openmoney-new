@@ -264,6 +264,16 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
       },
     ));
     list.add(_CommandItem(
+      title: 'Fiscal & IRPF',
+      subtitle: 'DARF mensal, otimizador fiscal e Espelho IRPF',
+      icon: Icons.account_balance_rounded,
+      category: 'MÓDULOS DO SISTEMA',
+      onSelect: () {
+        Navigator.of(context).pop();
+        widget.store.navigateTo(NavModule.taxIrpf);
+      },
+    ));
+    list.add(_CommandItem(
       title: 'Dashboard de Gráficos',
       subtitle: 'KPIs interativos: poupança, reserva, fluxo e patrimônio',
       icon: Icons.insights_rounded,

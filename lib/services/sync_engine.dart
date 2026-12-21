@@ -234,6 +234,16 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       );
     }
 
+    if (db.taxProfile != null) {
+      final d = db.taxProfile!.toJson();
+      map['meta/taxProfile'] = (
+        coll: 'meta',
+        id: 'taxProfile',
+        data: d,
+        jsonStr: jsonEncode(d),
+      );
+    }
+
     for (final asset in db.investAssets) {
       final d = asset.toJson();
       map['investAssets/${asset.id}'] = (
@@ -259,6 +269,16 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       map['investPlans/${plan.id}'] = (
         coll: 'investPlans',
         id: plan.id,
+        data: d,
+        jsonStr: jsonEncode(d),
+      );
+    }
+
+    for (final darf in db.taxDarfs) {
+      final d = darf.toJson();
+      map['taxDarfs/${darf.id}'] = (
+        coll: 'taxDarfs',
+        id: darf.id,
         data: d,
         jsonStr: jsonEncode(d),
       );
@@ -342,6 +362,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     Map<String, InvestAsset>? investAssetMap;
     Map<String, InvestOperation>? investOpMap;
     Map<String, InvestContributionPlan>? investPlanMap;
+    Map<String, TaxDarfRecord>? taxDarfMap;
     List<String>? pendingAccountOrder;
 
     for (final ch in changes) {
@@ -488,6 +509,18 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
           baseline[key] = jsonEncode(parsed.toJson());
           modified = true;
         }
+      } else if (coll == 'taxDarfs') {
+        taxDarfMap ??= {for (final d in db.taxDarfs) d.id: d};
+        if (isDel) {
+          if (taxDarfMap.remove(id) != null) modified = true;
+          baseline.remove(key);
+        } else if (ch.data is Map) {
+          final parsed = TaxDarfRecord.fromJson(
+              Map<String, dynamic>.from(ch.data as Map));
+          taxDarfMap[id] = parsed;
+          baseline[key] = jsonEncode(parsed.toJson());
+          modified = true;
+        }
       } else if (coll == 'meta') {
         if (id == 'predMode' && !isDel) {
           final mode = ch.data == 'invoice' ? 'invoice' : 'month';
@@ -506,6 +539,17 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
               Map<String, dynamic>.from(ch.data as Map));
           baseline[key] = jsonEncode(db.investIndicators!.toJson());
           modified = true;
+        } else if (id == 'taxProfile') {
+          if (isDel) {
+            db.taxProfile = null;
+            baseline.remove(key);
+            modified = true;
+          } else if (ch.data is Map) {
+            db.taxProfile =
+                TaxProfile.fromJson(Map<String, dynamic>.from(ch.data as Map));
+            baseline[key] = jsonEncode(db.taxProfile!.toJson());
+            modified = true;
+          }
         }
       } else if (coll == 'prefs') {
         if (id == 'userPrefs' && ch.data is Map) {
@@ -529,6 +573,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     if (investAssetMap != null) db.investAssets = investAssetMap.values.toList();
     if (investOpMap != null) db.investOps = investOpMap.values.toList();
     if (investPlanMap != null) db.investPlans = investPlanMap.values.toList();
+    if (taxDarfMap != null) db.taxDarfs = taxDarfMap.values.toList();
 
     if (pendingAccountOrder != null && db.accounts.length > 1) {
       final byId = {for (final a in db.accounts) a.id: a};

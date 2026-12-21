@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'investment_models.dart';
+import 'tax_models.dart';
 export 'investment_models.dart';
+export 'tax_models.dart';
 
 const String kCardType = 'Cartão de crédito';
 const String kCategorySep = ' › ';
@@ -253,6 +255,7 @@ class Account {
   String? logo;
   List<String>? walletAliases;
   String? currency;
+  bool? isForeignCustody;
 
   Account({
     required this.id,
@@ -272,11 +275,16 @@ class Account {
     this.logo,
     this.walletAliases,
     this.currency,
+    this.isForeignCustody,
   });
 
   bool get isInactive => inactive == true;
   bool get isActive => !isInactive;
   bool get isFavorite => favorite == true;
+  bool get isPjAccount =>
+      business != null &&
+      business!.trim().isNotEmpty &&
+      business!.trim().toUpperCase() != 'PF';
   String get effectiveCurrency =>
       (currency != null && currency!.trim().isNotEmpty)
           ? currency!.trim().toUpperCase()
@@ -338,6 +346,7 @@ class Account {
       logo: json['logo'] as String?,
       walletAliases: parsedAliases,
       currency: (trimmedCur != null && trimmedCur.isNotEmpty) ? trimmedCur : null,
+      isForeignCustody: json['isForeignCustody'] == true ? true : null,
     );
   }
 
@@ -370,6 +379,7 @@ class Account {
               .toList(),
         if (currency != null && currency!.trim().isNotEmpty)
           'currency': currency!.trim().toUpperCase(),
+        if (isForeignCustody == true) 'isForeignCustody': true,
       };
 
   Account copyWith({
@@ -390,6 +400,7 @@ class Account {
     String? logo,
     List<String>? walletAliases,
     String? currency,
+    bool? isForeignCustody,
   }) {
     return Account(
       id: id ?? this.id,
@@ -411,6 +422,7 @@ class Account {
       walletAliases: walletAliases ??
           (this.walletAliases != null ? List<String>.from(this.walletAliases!) : null),
       currency: currency ?? this.currency,
+      isForeignCustody: isForeignCustody ?? this.isForeignCustody,
     );
   }
 }
@@ -444,6 +456,7 @@ class CategoryItem {
   bool? blocked;
   String? icon;
   String? color;
+  String? irpfTag;
 
   CategoryItem({
     required this.name,
@@ -454,9 +467,12 @@ class CategoryItem {
     this.blocked,
     String? icon,
     String? color,
+    String? irpfTag,
   })  : parent = (parent != null && parent.isEmpty) ? null : parent,
         icon = (icon != null && icon.trim().isEmpty) ? null : icon?.trim(),
-        color = (color != null && color.trim().isEmpty) ? null : color?.trim();
+        color = (color != null && color.trim().isEmpty) ? null : color?.trim(),
+        irpfTag =
+            (irpfTag != null && irpfTag.trim().isEmpty) ? null : irpfTag?.trim();
 
   String get id => path;
 
@@ -482,6 +498,51 @@ class CategoryItem {
 
   bool get effectiveIncludeInCashFlow => includeInCashFlow ?? true;
 
+  IrpfCategoryTag get effectiveIrpfTag {
+    if (irpfTag != null && irpfTag!.trim().isNotEmpty) {
+      return IrpfCategoryTag.fromString(irpfTag);
+    }
+    final norm = removeDiacritics(path).toLowerCase();
+    if (type == 'Receita') {
+      if (norm.contains('pro-labore') ||
+          norm.contains('prolabore') ||
+          norm.contains('salario')) {
+        return IrpfCategoryTag.taxableIncome;
+      }
+      if (norm.contains('distribuicao de lucros') ||
+          norm.contains('dividendo')) {
+        return IrpfCategoryTag.exemptIncome;
+      }
+      return IrpfCategoryTag.none;
+    }
+    if (norm.contains('plano de saude') ||
+        norm.contains('medicos') ||
+        norm.contains('medico') ||
+        norm.contains('terapeutas') ||
+        norm.contains('terapeuta') ||
+        norm.contains('dentista') ||
+        norm.contains('hospital') ||
+        norm.contains('exame')) {
+      return IrpfCategoryTag.health;
+    }
+    if (norm.contains('educacao') ||
+        norm.contains('faculdade') ||
+        norm.contains('escola') ||
+        norm.contains('pos-graduacao')) {
+      return IrpfCategoryTag.education;
+    }
+    if (norm.contains('pensao alimenticia')) {
+      return IrpfCategoryTag.alimony;
+    }
+    if (norm.contains('inss') || norm.contains('previdencia oficial')) {
+      return IrpfCategoryTag.inss;
+    }
+    if (norm.contains('doacao') || norm.contains('doacoes')) {
+      return IrpfCategoryTag.donation;
+    }
+    return IrpfCategoryTag.none;
+  }
+
   factory CategoryItem.fromJson(dynamic json) {
     if (json is String) {
       final lower = json.toLowerCase();
@@ -506,6 +567,7 @@ class CategoryItem {
         blocked: map['blocked'] as bool?,
         icon: map['icon'] as String?,
         color: map['color'] as String?,
+        irpfTag: map['irpfTag'] as String?,
       );
     }
     return CategoryItem(name: 'Outros');
@@ -520,6 +582,7 @@ class CategoryItem {
         if (blocked == true) 'blocked': true,
         if (icon != null && icon!.isNotEmpty) 'icon': icon,
         if (color != null && color!.isNotEmpty) 'color': color,
+        if (irpfTag != null && irpfTag!.isNotEmpty) 'irpfTag': irpfTag,
       };
 
   CategoryItem copyWith({
@@ -531,6 +594,7 @@ class CategoryItem {
     bool? blocked,
     String? icon,
     String? color,
+    String? irpfTag,
   }) {
     return CategoryItem(
       name: name ?? this.name,
@@ -541,6 +605,7 @@ class CategoryItem {
       blocked: blocked ?? this.blocked,
       icon: icon ?? this.icon,
       color: color ?? this.color,
+      irpfTag: irpfTag ?? this.irpfTag,
     );
   }
 
@@ -555,11 +620,12 @@ class CategoryItem {
           includeInCashFlow == other.includeInCashFlow &&
           blocked == other.blocked &&
           icon == other.icon &&
-          color == other.color;
+          color == other.color &&
+          irpfTag == other.irpfTag;
 
   @override
   int get hashCode => Object.hash(name, parent, type, includeInReports,
-      includeInCashFlow, blocked, icon, color);
+      includeInCashFlow, blocked, icon, color, irpfTag);
 }
 
 class Transaction {
@@ -869,6 +935,10 @@ class Database {
   List<InvestContributionPlan> investPlans;
   MarketIndicators? investIndicators;
 
+  /// Inteligência Tributária & IRPF
+  TaxProfile? taxProfile;
+  List<TaxDarfRecord> taxDarfs;
+
   String get effectiveBaseCurrency =>
       baseCurrency.trim().isNotEmpty ? baseCurrency.trim().toUpperCase() : 'BRL';
 
@@ -890,6 +960,8 @@ class Database {
     List<InvestOperation>? investOps,
     List<InvestContributionPlan>? investPlans,
     this.investIndicators,
+    this.taxProfile,
+    List<TaxDarfRecord>? taxDarfs,
   })  : baseCurrency = (baseCurrency != null && baseCurrency.trim().isNotEmpty)
             ? baseCurrency.trim().toUpperCase()
             : 'BRL',
@@ -899,6 +971,7 @@ class Database {
         investAssets = investAssets ?? [],
         investOps = investOps ?? [],
         investPlans = investPlans ?? [],
+        taxDarfs = taxDarfs ?? [],
         accounts = accounts ??
             [
               Account(
@@ -1024,6 +1097,20 @@ class Database {
           .toList();
     }
 
+    TaxProfile? parsedTaxProfile;
+    if (json['taxProfile'] is Map) {
+      parsedTaxProfile =
+          TaxProfile.fromJson(Map<String, dynamic>.from(json['taxProfile'] as Map));
+    }
+
+    List<TaxDarfRecord> parsedTaxDarfs = [];
+    if (json['taxDarfs'] is List) {
+      parsedTaxDarfs = (json['taxDarfs'] as List)
+          .whereType<Map>()
+          .map((m) => TaxDarfRecord.fromJson(Map<String, dynamic>.from(m)))
+          .toList();
+    }
+
     return Database(
       accounts: (parsedAccounts != null && parsedAccounts.isNotEmpty)
           ? parsedAccounts
@@ -1053,6 +1140,8 @@ class Database {
       investOps: parsedInvestOps,
       investPlans: parsedInvestPlans,
       investIndicators: parsedIndicators,
+      taxProfile: parsedTaxProfile,
+      taxDarfs: parsedTaxDarfs,
     );
   }
 
@@ -1079,6 +1168,9 @@ class Database {
           'investPlans': investPlans.map((p) => p.toJson()).toList(),
         if (investIndicators != null)
           'investIndicators': investIndicators!.toJson(),
+        if (taxProfile != null) 'taxProfile': taxProfile!.toJson(),
+        if (taxDarfs.isNotEmpty)
+          'taxDarfs': taxDarfs.map((d) => d.toJson()).toList(),
       };
 }
 

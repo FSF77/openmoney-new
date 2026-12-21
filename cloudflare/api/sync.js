@@ -20,6 +20,7 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   if (!Array.isArray(payloadObj.investAssets)) payloadObj.investAssets = [];
   if (!Array.isArray(payloadObj.investOps)) payloadObj.investOps = [];
   if (!Array.isArray(payloadObj.investPlans)) payloadObj.investPlans = [];
+  if (!Array.isArray(payloadObj.taxDarfs)) payloadObj.taxDarfs = [];
   if (!Array.isArray(payloadObj.tags)) payloadObj.tags = [];
   if (!Array.isArray(payloadObj.payees)) payloadObj.payees = [];
   if (!payloadObj.budgets || typeof payloadObj.budgets !== "object") {
@@ -36,6 +37,7 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   let investAssetMap = null;
   let investOpMap = null;
   let investPlanMap = null;
+  let taxDarfMap = null;
   let pendingAccountOrder = null;
 
   for (const ch of changes) {
@@ -165,6 +167,18 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
       } else {
         investPlanMap.set(id, ch.data);
       }
+    } else if (coll === "taxDarfs") {
+      if (!taxDarfMap) {
+        taxDarfMap = new Map();
+        for (const d of payloadObj.taxDarfs) {
+          if (d && d.id !== undefined) taxDarfMap.set(String(d.id), d);
+        }
+      }
+      if (isDel) {
+        taxDarfMap.delete(id);
+      } else {
+        taxDarfMap.set(id, ch.data);
+      }
     } else if (coll === "meta") {
       if (id === "predMode" && !isDel) {
         payloadObj.predMode = ch.data === "invoice" ? "invoice" : "month";
@@ -172,6 +186,12 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
         pendingAccountOrder = ch.data.map((x) => String(x));
       } else if (id === "investIndicators" && !isDel && ch.data && typeof ch.data === "object") {
         payloadObj.investIndicators = ch.data;
+      } else if (id === "taxProfile") {
+        if (isDel) {
+          delete payloadObj.taxProfile;
+        } else if (ch.data && typeof ch.data === "object") {
+          payloadObj.taxProfile = ch.data;
+        }
       }
     } else if (coll === "prefs") {
       if (id === "userPrefs" && ch.data && typeof ch.data === "object") {
@@ -187,6 +207,7 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   if (investAssetMap) payloadObj.investAssets = Array.from(investAssetMap.values());
   if (investOpMap) payloadObj.investOps = Array.from(investOpMap.values());
   if (investPlanMap) payloadObj.investPlans = Array.from(investPlanMap.values());
+  if (taxDarfMap) payloadObj.taxDarfs = Array.from(taxDarfMap.values());
 
   if (pendingAccountOrder && Array.isArray(payloadObj.accounts)) {
     const byId = new Map();

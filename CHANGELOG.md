@@ -19,6 +19,19 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.20] — 20/12/2026 (Build 226)
+
+### Adicionado
+- **Motor de Inteligência Tributária & IRPF ("Pronto para a Receita" — [ADR 045](docs/adr/045-tax-intelligence-and-irpf-engine.md)):**
+- Novo módulo **Fiscal & IRPF** (`NavModule.taxIrpf`, atalho `⌘/Ctrl + Option + 6`) com 4 abas: **Visão & Otimizador**, **DARF Mensal**, **Espelho IRPF** e **Configuração Fiscal**.
+- **Apuração Mensal de DARF (`TaxDarfEngine`):** cálculo automático por cesta RFB (Operações Comuns 15% com isenção de R\$ 20 mil em Ações BR sem consumir prejuízo acumulado, Day Trade automático/manual 20%, FIIs 20%, Cripto Nacional com isenção R\$ 35 mil e DARF `4600`, Exterior Lei 14.754/2023 anual 15%), acúmulo de DARF < R\$ 10,00, vencimento no último dia útil ANBIMA do mês seguinte e conciliação de pagamento no extrato.
+- **Otimizador Fiscal Ativo (`TaxOptimizerEngine`):** radar de isenção restante (20k/35k), sugestões de *Step-up* isento e *Tax-Loss Harvesting*, calculadora de aporte PGBL (teto de 12% sobre receitas tributáveis do ano) e alertas de queda de alíquota regressiva em `<= 30` dias.
+- **Espelho Anual do IRPF & PDF A4 (`IrpfAnnualReportEngine`):** saldos em 31/12 pelo custo histórico de aquisição, Grupo/Código RFB, discriminação pronta para copiar em 1 clique, Rendimentos Tributáveis/Isentos/Exclusivos, Pagamentos Dedutíveis (Saúde, Educação, Pensão, INSS, PGBL), ficha separada de **Doações Efetuadas (Cód. 80)** agrupada por favorecido, exportação em **PDF A4 vetorial** (com quebra de linha automática) e **CSV**.
+- **Configuração Fiscal:** separação visual entre **Receitas** (no topo) e **Despesas**, etiqueta visual para categorias bloqueadas e persistência explícita de `Nenhuma` (`irpfTag: 'none'`).
+- **Sync v2 & Paridade MCP:** sincronização granular de `taxProfile` e `taxDarfs` (`sync_engine.dart` / `cloudflare/api/sync.js`), espelho JS (`cloudflare/api/tax.js`) e 3 novas ferramentas MCP (`openmoney_get_tax_monthly_darf`, `openmoney_get_tax_optimization`, `openmoney_get_irpf_annual_report`).
+
+---
+
 ## [2026.12.20] — 20/12/2026 (Build 225)
 
 ### Corrigido

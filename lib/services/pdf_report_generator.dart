@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../models/openmoney_models.dart';
 import '../services/agenda_engine.dart';
 import '../services/investment_engine.dart';
@@ -1545,11 +1546,404 @@ class PdfReportGenerator {
       y += 16;
     }
 
-    final bytes = doc.buildBytes();
+      final bytes = doc.buildBytes();
     await saveAndOpenPdfBytes(
       context,
       pdfBytes: bytes,
       defaultFileName: 'posicao_investimentos_${todayISO()}.pdf',
     );
+  }
+
+  /// Gera Dossiê Anual do IRPF em PDF A4 vetorial multi-página.
+  static Future<void> exportIrpfAnnualDossierPdf(
+    BuildContext context,
+    MoneyStore store,
+    IrpfAnnualReport report,
+  ) async {
+    final doc = _SimpleA4PdfDocument(isLandscape: false);
+    const marginLeft = 36.0;
+    const contentWidth = 523.28;
+    final profile = store.taxProfile;
+    final taxpayer = (profile.taxpayerName ?? '').trim();
+
+    void drawPageHeader(String subtitle) {
+      doc.fillRect(0, 0, doc.effectiveWidth, 60, r: 0.09, g: 0.14, b: 0.24);
+      doc.drawText(
+        'OpenMoney - Dossie IRPF ${report.year} (Ano-Base ${report.year})',
+        marginLeft,
+        24,
+        fontSize: 13.5,
+        bold: true,
+        r: 1,
+        g: 1,
+        b: 1,
+      );
+      doc.drawText(
+        subtitle,
+        marginLeft,
+        42,
+        fontSize: 8.5,
+        r: 0.80,
+        g: 0.86,
+        b: 0.96,
+      );
+    }
+
+    drawPageHeader(
+      '${taxpayer.isNotEmpty ? "Contribuinte: $taxpayer | " : ""}'
+      'Gerado em ${fmtDate(todayISO())}',
+    );
+
+    double y = 76.0;
+
+    List<String> wrapPdfText(String text, int maxChars) {
+      final clean = text.trim();
+      if (clean.isEmpty) return [''];
+      final words = clean.split(RegExp(r'\s+'));
+      final lines = <String>[];
+      var current = StringBuffer();
+      for (final w in words) {
+        if (current.isEmpty) {
+          if (w.length <= maxChars) {
+            current.write(w);
+          } else {
+            for (int i = 0; i < w.length; i += maxChars) {
+              final end = (i + maxChars < w.length) ? i + maxChars : w.length;
+              lines.add(w.substring(i, end));
+            }
+          }
+        } else if (current.length + 1 + w.length <= maxChars) {
+          current.write(' $w');
+        } else {
+          lines.add(current.toString());
+          current = StringBuffer();
+          if (w.length <= maxChars) {
+            current.write(w);
+          } else {
+            for (int i = 0; i < w.length; i += maxChars) {
+              final end = (i + maxChars < w.length) ? i + maxChars : w.length;
+              lines.add(w.substring(i, end));
+            }
+          }
+        }
+      }
+      if (current.isNotEmpty) {
+        lines.add(current.toString());
+      }
+      return lines;
+    }
+
+    void ensureSpace(double needed, String sectionTitle) {
+      if (y + needed > doc.effectiveHeight - 40) {
+        doc.newPage();
+        drawPageHeader(sectionTitle);
+        y = 76.0;
+      }
+    }
+
+    void drawSectionTitle(String title) {
+      ensureSpace(36, title);
+      doc.fillRect(marginLeft, y, contentWidth, 20, r: 0.92, g: 0.94, b: 0.97);
+      doc.drawText(title, marginLeft + 6, y + 14,
+          fontSize: 9.5, bold: true, r: 0.12, g: 0.18, b: 0.30);
+      y += 26;
+    }
+
+    // Aviso de conferência com quebra de linha
+    final warningLines = wrapPdfText(
+      'Aviso: Confira sempre os valores com os informes oficiais dos bancos/corretoras antes de transmitir a Receita Federal.',
+      105,
+    );
+    for (final line in warningLines) {
+      doc.drawText(line, marginLeft, y, fontSize: 7.5, r: 0.45, g: 0.45, b: 0.50);
+      y += 10;
+    }
+    y += 8;
+
+    // Resumo Executivo
+    drawSectionTitle('Resumo Consolidado IRPF ${report.year}');
+    final summaryRows = [
+      ('Saldos Bancarios em 31/12/${report.year}', brl(report.totalAccountsYearCents)),
+      ('Investimentos (Custo de Aquisicao) em 31/12/${report.year}', brl(report.totalAssetsCostYearCents)),
+      ('Rendimentos Tributaveis (Salario / Pro-labore)', brl(report.totalTaxableIncomeCents)),
+      ('Rendimentos Isentos e Nao Tributaveis', brl(report.totalExemptIncomeCents)),
+      ('Rendimentos Sujeitos a Tributacao Exclusiva', brl(report.totalExclusiveIncomeCents)),
+      ('Pagamentos Efetuados (Dedutiveis / PGBL)', brl(report.totalDeductiblePaymentsCents)),
+      ('Doacoes Efetuadas (Cod. 80 - Nao dedutivel)', brl(report.totalDonationsCents)),
+    ];
+    for (final r in summaryRows) {
+      ensureSpace(16, 'Resumo Consolidado');
+      doc.drawText(r.$1, marginLeft + 4, y + 10, fontSize: 8.5, r: 0.2, g: 0.2, b: 0.25);
+      doc.drawText(r.$2, marginLeft + 380, y + 10, fontSize: 8.5, bold: true, r: 0.1, g: 0.15, b: 0.25);
+      doc.drawLine(marginLeft, y + 14, marginLeft + contentWidth, y + 14,
+          r: 0.90, g: 0.92, b: 0.95, lineWidth: 0.4);
+      y += 16;
+    }
+    y += 10;
+
+    // Ficha 1: Bens e Direitos - Bancos
+    if (report.accounts.isNotEmpty) {
+      drawSectionTitle('1. Bens e Direitos - Saldos Bancarios (Grupo 06)');
+      for (final a in report.accounts) {
+        final titleLines = wrapPdfText('[${a.rfbGroup}/${a.rfbCode}] ${a.name} (${a.type})', 56);
+        final discLines = wrapPdfText(a.discrimination, 102);
+        final blockH = (titleLines.length * 11.0) + (discLines.length * 9.5) + 10.0;
+        ensureSpace(blockH, '1. Bens e Direitos - Saldos Bancarios');
+
+        doc.drawText(
+          '31/12/${report.year - 1}: ${brl(a.balancePrevYearCents)}  |  31/12/${report.year}: ${brl(a.balanceYearCents)}',
+          marginLeft + 290,
+          y + 10,
+          fontSize: 7.8,
+          r: 0.15,
+          g: 0.18,
+          b: 0.25,
+        );
+        for (final tl in titleLines) {
+          doc.drawText(tl, marginLeft + 4, y + 10,
+              fontSize: 8.2, bold: true, r: 0.15, g: 0.18, b: 0.25);
+          y += 11.0;
+        }
+        for (final dl in discLines) {
+          doc.drawText(dl, marginLeft + 4, y + 10,
+              fontSize: 7.2, r: 0.40, g: 0.42, b: 0.48);
+          y += 9.5;
+        }
+        doc.drawLine(marginLeft, y + 4, marginLeft + contentWidth, y + 4,
+            r: 0.90, g: 0.92, b: 0.95, lineWidth: 0.4);
+        y += 8.0;
+      }
+      y += 8;
+    }
+
+    // Ficha 2: Bens e Direitos - Investimentos
+    if (report.assets.isNotEmpty) {
+      drawSectionTitle('2. Bens e Direitos - Investimentos (Custo de Aquisicao)');
+      for (final a in report.assets) {
+        final titleLines = wrapPdfText('[${a.rfbGroup}/${a.rfbCode}] ${a.ticker} - ${a.name}', 54);
+        final discLines = wrapPdfText(a.discrimination, 102);
+        final blockH = (titleLines.length * 11.0) + (discLines.length * 9.5) + 10.0;
+        ensureSpace(blockH, '2. Bens e Direitos - Investimentos');
+
+        doc.drawText(
+          '${report.year - 1}: ${brl(a.costPrevYearCents)}  |  ${report.year}: ${brl(a.costYearCents)}',
+          marginLeft + 300,
+          y + 10,
+          fontSize: 7.8,
+          r: 0.15,
+          g: 0.18,
+          b: 0.25,
+        );
+        for (final tl in titleLines) {
+          doc.drawText(tl, marginLeft + 4, y + 10,
+              fontSize: 8.2, bold: true, r: 0.15, g: 0.18, b: 0.25);
+          y += 11.0;
+        }
+        for (final dl in discLines) {
+          doc.drawText(dl, marginLeft + 4, y + 10,
+              fontSize: 7.0, r: 0.40, g: 0.42, b: 0.48);
+          y += 9.5;
+        }
+        doc.drawLine(marginLeft, y + 4, marginLeft + contentWidth, y + 4,
+            r: 0.90, g: 0.92, b: 0.95, lineWidth: 0.4);
+        y += 8.0;
+      }
+      y += 8;
+    }
+
+    // Ficha 3: Rendimentos Isentos e Exclusivos
+    if (report.exemptIncomes.isNotEmpty) {
+      drawSectionTitle('3. Rendimentos Isentos e Nao Tributaveis');
+      for (final e in report.exemptIncomes) {
+        final lines = wrapPdfText('[Cod. ${e.rfbCode}] ${e.sourceName} - ${e.categoryLabel}', 78);
+        ensureSpace(lines.length * 11.0 + 8.0, '3. Rendimentos Isentos');
+        doc.drawText(brl(e.totalCents), marginLeft + 420, y + 11,
+            fontSize: 8.0, bold: true, r: 0.10, g: 0.45, b: 0.25);
+        for (final l in lines) {
+          doc.drawText(l, marginLeft + 4, y + 11,
+              fontSize: 7.8, r: 0.15, g: 0.18, b: 0.25);
+          y += 11.0;
+        }
+        doc.drawLine(marginLeft, y + 4, marginLeft + contentWidth, y + 4,
+            r: 0.90, g: 0.92, b: 0.95, lineWidth: 0.4);
+        y += 6.0;
+      }
+      y += 8;
+    }
+
+    if (report.exclusiveIncomes.isNotEmpty) {
+      drawSectionTitle('4. Rendimentos Sujeitos a Tributacao Exclusiva');
+      for (final e in report.exclusiveIncomes) {
+        final lines = wrapPdfText(
+          '[Cod. ${e.rfbCode}] ${e.sourceName} (IR Fonte: ${brl(e.taxWithheldCents)})',
+          78,
+        );
+        ensureSpace(lines.length * 11.0 + 8.0, '4. Tributacao Exclusiva');
+        doc.drawText(brl(e.totalCents), marginLeft + 420, y + 11,
+            fontSize: 8.0, bold: true, r: 0.15, g: 0.20, b: 0.30);
+        for (final l in lines) {
+          doc.drawText(l, marginLeft + 4, y + 11,
+              fontSize: 7.8, r: 0.15, g: 0.18, b: 0.25);
+          y += 11.0;
+        }
+        doc.drawLine(marginLeft, y + 4, marginLeft + contentWidth, y + 4,
+            r: 0.90, g: 0.92, b: 0.95, lineWidth: 0.4);
+        y += 6.0;
+      }
+      y += 8;
+    }
+
+    // Ficha 5: Pagamentos Efetuados
+    if (report.deductiblePayments.isNotEmpty) {
+      drawSectionTitle('5. Pagamentos Efetuados (Despesas Dedutiveis / PGBL)');
+      for (final p in report.deductiblePayments) {
+        final lines = wrapPdfText('[Cod. ${p.rfbCode}] ${p.payee} (${p.categoryPath})', 78);
+        ensureSpace(lines.length * 11.0 + 8.0, '5. Pagamentos Efetuados');
+        doc.drawText(brl(p.totalCents), marginLeft + 420, y + 11,
+            fontSize: 8.0, bold: true, r: 0.15, g: 0.20, b: 0.30);
+        for (final l in lines) {
+          doc.drawText(l, marginLeft + 4, y + 11,
+              fontSize: 7.8, r: 0.15, g: 0.18, b: 0.25);
+          y += 11.0;
+        }
+        doc.drawLine(marginLeft, y + 4, marginLeft + contentWidth, y + 4,
+            r: 0.90, g: 0.92, b: 0.95, lineWidth: 0.4);
+        y += 6.0;
+      }
+      y += 8;
+    }
+
+    // Ficha 5b: Doacoes Efetuadas (Cod. 80)
+    if (report.donations.isNotEmpty) {
+      drawSectionTitle('Doacoes Efetuadas (Cod. 80 - Nao dedutivel)');
+      for (final d in report.donations) {
+        final lines = wrapPdfText('[Cod. 80] ${d.payee} (${d.categoryPath})', 78);
+        ensureSpace(lines.length * 11.0 + 8.0, 'Doacoes Efetuadas');
+        doc.drawText(brl(d.totalCents), marginLeft + 420, y + 11,
+            fontSize: 8.0, bold: true, r: 0.15, g: 0.20, b: 0.30);
+        for (final l in lines) {
+          doc.drawText(l, marginLeft + 4, y + 11,
+              fontSize: 7.8, r: 0.15, g: 0.18, b: 0.25);
+          y += 11.0;
+        }
+        doc.drawLine(marginLeft, y + 4, marginLeft + contentWidth, y + 4,
+            r: 0.90, g: 0.92, b: 0.95, lineWidth: 0.4);
+        y += 6.0;
+      }
+      y += 8;
+    }
+
+    // Ficha 6: Renda Variavel Mensal
+    drawSectionTitle('6. Renda Variavel Mensal (Jan-Dez/${report.year})');
+    for (final m in report.monthlyVariableIncome) {
+      ensureSpace(18, '6. Renda Variavel Mensal');
+      final common = m.pools[TaxPoolKind.commonSwing];
+      final dt = m.pools[TaxPoolKind.dayTrade];
+      final fii = m.pools[TaxPoolKind.fii];
+      doc.drawText(
+        '${m.monthYM}  |  Comum: ${brl(common?.realizedPnlCents ?? 0)}  |  DT: ${brl(dt?.realizedPnlCents ?? 0)}  |  FII: ${brl(fii?.realizedPnlCents ?? 0)}',
+        marginLeft + 4,
+        y + 11,
+        fontSize: 7.5,
+        r: 0.15,
+        g: 0.18,
+        b: 0.25,
+        maxChars: 80,
+      );
+      doc.drawText(
+        'DARF: ${brl(m.totalDarfPayableCents)} (${m.status.label})',
+        marginLeft + 385,
+        y + 11,
+        fontSize: 7.5,
+        bold: m.totalDarfPayableCents > 0,
+        r: 0.15,
+        g: 0.18,
+        b: 0.25,
+      );
+      doc.drawLine(marginLeft, y + 15, marginLeft + contentWidth, y + 15,
+          r: 0.90, g: 0.92, b: 0.95, lineWidth: 0.4);
+      y += 17;
+    }
+
+    final bytes = doc.buildBytes();
+    await saveAndOpenPdfBytes(
+      context,
+      pdfBytes: bytes,
+      defaultFileName: 'dossie_irpf_${report.year}.pdf',
+    );
+  }
+
+  /// Exporta o Espelho IRPF em CSV compatível com Excel (BOM UTF-8 + ';').
+  static Future<void> exportIrpfAnnualCsv(
+    BuildContext context,
+    IrpfAnnualReport report,
+  ) async {
+    final sb = StringBuffer('\uFEFF');
+    sb.writeln('Ficha;Grupo/Codigo;Identificacao;CNPJ;Saldo_Ano_Anterior;Saldo_Ano_Base;Discriminacao');
+    for (final a in report.accounts) {
+      sb.writeln(
+        'Bens e Direitos (Bancos);${a.rfbGroup}/${a.rfbCode};"${a.name.replaceAll('"', '""')}";;'
+        '${brl(a.balancePrevYearCents, showSymbol: false)};'
+        '${brl(a.balanceYearCents, showSymbol: false)};'
+        '"${a.discrimination.replaceAll('"', '""')}"',
+      );
+    }
+    for (final a in report.assets) {
+      sb.writeln(
+        'Bens e Direitos (Investimentos);${a.rfbGroup}/${a.rfbCode};"${a.ticker} - ${a.name.replaceAll('"', '""')}";${a.cnpj};'
+        '${brl(a.costPrevYearCents, showSymbol: false)};'
+        '${brl(a.costYearCents, showSymbol: false)};'
+        '"${a.discrimination.replaceAll('"', '""')}"',
+      );
+    }
+    for (final e in report.exemptIncomes) {
+      sb.writeln(
+        'Rendimentos Isentos;${e.rfbCode};"${e.sourceName.replaceAll('"', '""')}";${e.cnpj};;'
+        '${brl(e.totalCents, showSymbol: false)};"${e.categoryLabel.replaceAll('"', '""')}"',
+      );
+    }
+    for (final e in report.exclusiveIncomes) {
+      sb.writeln(
+        'Tributacao Exclusiva;${e.rfbCode};"${e.sourceName.replaceAll('"', '""')}";${e.cnpj};;'
+        '${brl(e.totalCents, showSymbol: false)};"IR Fonte: ${brl(e.taxWithheldCents)}"',
+      );
+    }
+    for (final p in report.deductiblePayments) {
+      sb.writeln(
+        'Pagamentos Efetuados;${p.rfbCode};"${p.payee.replaceAll('"', '""')}";${p.cnpj};;'
+        '${brl(p.totalCents, showSymbol: false)};"${p.categoryPath.replaceAll('"', '""')}"',
+      );
+    }
+    for (final d in report.donations) {
+      sb.writeln(
+        'Doacoes Efetuadas;80;"${d.payee.replaceAll('"', '""')}";;;'
+        '${brl(d.totalCents, showSymbol: false)};"${d.categoryPath.replaceAll('"', '""')}"',
+      );
+    }
+
+    final csvBytes = Uint8List.fromList(utf8.encode(sb.toString()));
+    if (kIsWeb) {
+      triggerBrowserDownloadBytes(
+        bytes: csvBytes,
+        filename: 'espelho_irpf_${report.year}.csv',
+        mimeType: 'text/csv;charset=utf-8',
+      );
+      return;
+    }
+    final savePath = await NativeFilePicker.saveFile(
+      title: 'Exportar Espelho IRPF (CSV)',
+      defaultName: 'espelho_irpf_${report.year}.csv',
+      allowedExtensions: ['csv'],
+    );
+    if (savePath != null && savePath.isNotEmpty) {
+      final f = File(savePath);
+      f.parent.createSync(recursive: true);
+      f.writeAsBytesSync(csvBytes, flush: true);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('✓ CSV exportado em:\n$savePath')),
+        );
+      }
+    }
   }
 }

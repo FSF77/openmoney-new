@@ -882,5 +882,64 @@ export async function handleMarketRoutes(ctx) {
     return res;
   }
 
+  if (path === "/api/market/cnpj" && request.method === "GET") {
+    const ticker = String(url.searchParams.get("ticker") || "")
+      .trim()
+      .toUpperCase()
+      .replace(/\.SA$/, "");
+    const assetClass = String(url.searchParams.get("assetClass") || "stock")
+      .trim()
+      .toLowerCase();
+
+    const formatCnpj = (raw) => {
+      const d = String(raw || "").replace(/\D/g, "");
+      if (d.length !== 14) return null;
+      return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`;
+    };
+
+    let cnpj = null;
+    if (assetClass === "tesouro") {
+      cnpj = "00.394.460/0058-87";
+    } else if (ticker.length >= 4) {
+      const prefix4 = ticker.slice(0, 4);
+      try {
+        if (assetClass === "fii") {
+          const payload = btoa(JSON.stringify({ typeFund: 7, cnpj: "", identifier: prefix4 }));
+          const resp = await fetch(
+            `https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetDetailFundSIG/${payload}`,
+            { headers: { Accept: "application/json" } }
+          );
+          if (resp.ok) {
+            const data = await resp.json();
+            cnpj = formatCnpj(data?.detailFund?.cnpj || data?.cnpj);
+          }
+        } else if (["stock", "etf", "bdr"].includes(assetClass)) {
+          const payload = btoa(
+            JSON.stringify({ language: "pt-br", pageNumber: 1, pageSize: 10, company: prefix4 })
+          );
+          const resp = await fetch(
+            `https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetInitialCompanies/${payload}`,
+            { headers: { Accept: "application/json" } }
+          );
+          if (resp.ok) {
+            const data = await resp.json();
+            const list = Array.isArray(data?.results) ? data.results : [];
+            for (const item of list) {
+              const issuing = String(item?.issuingCompany || "").trim().toUpperCase();
+              if (issuing === prefix4 || list.length === 1) {
+                cnpj = formatCnpj(item?.cnpj);
+                if (cnpj) break;
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    const res = jsonResponse({ ticker, assetClass, cnpj }, 200, origin);
+    res.headers.set("Cache-Control", cnpj ? "public, max-age=86400" : "no-store");
+    return res;
+  }
+
   return null;
 }

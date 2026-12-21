@@ -12,10 +12,13 @@ import '../services/currency_rate_service.dart';
 import '../services/importers_exporters.dart';
 import '../services/investment_engine.dart';
 import '../services/investment_quote_service.dart';
+import '../services/irpf_annual_report_engine.dart';
 import '../services/native_file_picker.dart';
 import '../services/ofx_reconciliation_service.dart';
 import '../services/platform_io.dart';
 import '../services/sync_engine.dart';
+import '../services/tax_darf_engine.dart';
+import '../services/tax_optimizer_engine.dart';
 import '../services/update_service.dart';
 import '../ui/theme/liquid_glass.dart';
 part 'money_store_investments.dart';
@@ -26,6 +29,7 @@ part 'money_store_transactions.dart';
 part 'money_store_accounts.dart';
 part 'money_store_cloud_backup.dart';
 part 'money_store_preferences.dart';
+part 'money_store_tax.dart';
 
 enum NavModule {
   dashboard,
@@ -44,6 +48,7 @@ enum NavModule {
   dueBills,
   installments,
   predictions,
+  taxIrpf,
   settings,
 }
 

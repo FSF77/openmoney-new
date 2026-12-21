@@ -30,6 +30,10 @@ extension _AppShellTopbarExt on _OpenMoneyAppShellState {
       case NavModule.reports:
         moduleTitle = 'Relatórios';
         break;
+      case NavModule.taxIrpf:
+        moduleTitle = 'Fiscal & IRPF';
+        subTitle = 'DARF, Otimizador & Declaração';
+        break;
       case NavModule.charts:
         moduleTitle = 'Gráficos';
         break;
@@ -379,6 +383,8 @@ extension _AppShellTopbarExt on _OpenMoneyAppShellState {
         return CashFlowView(store: widget.store);
       case NavModule.reports:
         return ReportsView(store: widget.store);
+      case NavModule.taxIrpf:
+        return TaxIrpfView(store: widget.store);
       case NavModule.budget:
         return BudgetView(store: widget.store);
       case NavModule.predictions:

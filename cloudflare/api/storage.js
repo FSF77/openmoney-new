@@ -1064,5 +1064,71 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "openmoney_get_tax_monthly_darf",
+    description:
+      "Calcula a apuração mensal de Renda Variável e Criptomoedas (Operações Comuns, Day Trade, FIIs, Cripto Nacional e Exterior/Lei 14.754), prejuízos acumulados por cesta, isenções e DARFs devidos (6015/4600) ou já pagos.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        year: {
+          type: "number",
+          description: "Ano-calendário (padrão: ano atual)",
+        },
+        monthYM: {
+          type: "string",
+          description: "Mês específico YYYY-MM (opcional; se omitido retorna resumo do ano)",
+        },
+        businessScope: {
+          type: "string",
+          enum: ["PF", "ALL"],
+          description: "Escopo das contas: PF (padrão) ou ALL",
+        },
+      },
+    },
+  },
+  {
+    name: "openmoney_get_tax_optimization",
+    description:
+      "Analisa oportunidades fiscais ativas em tempo real: margem restante da isenção de R$ 20k (Ações) e R$ 35k (Cripto), teto dedutível de 12% em PGBL com economia estimada e lotes de Renda Fixa/Fundos/Previdência próximos de queda de alíquota regressiva.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        asOfDate: {
+          type: "string",
+          description: "Data de referência YYYY-MM-DD (opcional)",
+        },
+        businessScope: {
+          type: "string",
+          enum: ["PF", "ALL"],
+          description: "Escopo das contas: PF (padrão) ou ALL",
+        },
+      },
+    },
+  },
+  {
+    name: "openmoney_get_irpf_annual_report",
+    description:
+      "Gera o Espelho Anual do IRPF para o ano-calendário informado: Bens e Direitos em 31/12 pelo custo de aquisição (Bancos e Investimentos), Rendimentos Tributáveis/Isentos/Exclusivos, Pagamentos Dedutíveis (Saúde, Educação, PGBL) e Renda Variável/Exterior.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        year: {
+          type: "number",
+          description: "Ano-calendário da declaração (padrão: ano atual)",
+        },
+        section: {
+          type: "string",
+          enum: ["all", "accounts", "assets", "incomes", "payments", "variable"],
+          description: "Seção específica do espelho (padrão: all)",
+        },
+        businessScope: {
+          type: "string",
+          enum: ["PF", "ALL"],
+          description: "Escopo das contas: PF (padrão) ou ALL",
+        },
+      },
+    },
+  },
 ];
 

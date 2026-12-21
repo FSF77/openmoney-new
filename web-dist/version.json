@@ -3,26 +3,26 @@
   "version": "2026.12.20",
   "web": {
     "version": "2026.12.20",
-    "build": 225,
+    "build": 226,
     "releaseDate": "20/12/2026"
   },
-  "build": 225,
-  "notes": "Carteira de Investimentos (Abatimento de Custo Médio em Vendas Parciais): corrigido erro de arredondamento de centavos no custo remanescente (currentCostBasisCents) após vendas parciais de Ações, FIIs, ETFs, BDRs, Renda Fixa e Cripto, passando a deduzir a fração exata custoTotal (qtdVendida / qtdAtual) em vez de multiplicar pelo preço médio inteiro (avgBuyPriceCents), tanto no app quanto no servidor MCP (cloudflare/api/finance.js). | Modais de Ativo e Operação (Campo Observação): exibido o campo Observação (opcional) no modal de Novo / Editar Ativo e reposicionado o campo Observação no modal de Nova / Editar Operação logo abaixo da conta de custódia com dica de taxa contratada para Renda Fixa / Tesouro Direto.",
+  "build": 226,
+  "notes": "Motor de Inteligência Tributária & IRPF (\"Pronto para a Receita\" — ADR 045): | Novo módulo Fiscal & IRPF (NavModule.taxIrpf, atalho ⌘/Ctrl + Option + 6) com 4 abas: Visão & Otimizador, DARF Mensal, Espelho IRPF e Configuração Fiscal. | Apuração Mensal de DARF (TaxDarfEngine): cálculo automático por cesta RFB (Operações Comuns 15% com isenção de R\\$ 20 mil em Ações BR sem consumir prejuízo acumulado, Day Trade automático/manual 20%, FIIs 20%, Cripto Nacional com isenção R\\$ 35 mil e DARF 4600, Exterior Lei 14.754/2023 anual 15%), acúmulo de DARF < R\\$ 10,00, vencimento no último dia útil ANBIMA do mês seguinte e conciliação de pagamento no extrato. | Otimizador Fiscal Ativo (TaxOptimizerEngine): radar de isenção restante (20k/35k), sugestões de Step-up isento e Tax-Loss Harvesting, calculadora de aporte PGBL (teto de 12% sobre receitas tributáveis do ano) e alertas de queda de alíquota regressiva em <= 30 dias. | Espelho Anual do IRPF & PDF A4 (IrpfAnnualReportEngine): saldos em 31/12 pelo custo histórico de aquisição, Grupo/Código RFB, discriminação pronta para copiar em 1 clique, Rendimentos Tributáveis/Isentos/Exclusivos, Pagamentos Dedutíveis (Saúde, Educação, Pensão, INSS, PGBL), ficha separada de Doações Efetuadas (Cód. 80) agrupada por favorecido, exportação em PDF A4 vetorial (com quebra de linha automática) e CSV. (+2)",
   "releaseDate": "20/12/2026",
   "windows": {
-    "build": 224,
+    "build": 225,
     "version": "2026.12.20",
     "sizeMb": 14,
     "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip",
-    "sha256": "bc199fd6d78485e11a7f80fcc6c211e7c2186f552ea45290bc148ab1cd883b0d",
+    "sha256": "0cdc899ebe42c82f7c9c39ed58637ef253ec1f0d989a98ef5166dc1a6b27ad00",
     "releaseDate": "20/12/2026"
   },
   "macos": {
     "version": "2026.12.20",
-    "build": 225,
+    "build": 226,
     "releaseDate": "20/12/2026",
     "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip",
-    "sha256": "879f50847235f51f9d3480bc8dc3225cad6035eaf7e403973f88bd89f5b91cd8",
+    "sha256": "77bb340944acd561b2b2f25be5283311ee7986ce8a30819fae3b341980dbb04a",
     "sizeMb": 13
   },
   "title": "OpenMoney Flutter v2026.12.20"

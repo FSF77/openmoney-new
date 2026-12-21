@@ -1787,4 +1787,93 @@ class InvestmentQuoteService {
       return const [];
     }
   }
+
+  /// Busca automaticamente o CNPJ oficial na B3 (FII, Ação, ETF, BDR) ou Tesouro Nacional.
+  static Future<String?> lookupAssetCnpj({
+    required String ticker,
+    required InvestAssetClass assetClass,
+  }) async {
+    if (assetClass == InvestAssetClass.tesouro) {
+      return '00.394.460/0058-87';
+    }
+    final cleanTicker = ticker
+        .trim()
+        .toUpperCase()
+        .replaceAll(RegExp(r'\.SA$'), '');
+    if (cleanTicker.length < 4) return null;
+
+    if (kIsWeb) {
+      final uri = Uri.parse(
+        '${_workerBaseUrl()}/api/market/cnpj'
+        '?ticker=${Uri.encodeQueryComponent(cleanTicker)}'
+        '&assetClass=${Uri.encodeQueryComponent(assetClass.name)}',
+      );
+      final body = await _httpGetText(uri, timeout: const Duration(seconds: 8));
+      if (body == null) return null;
+      try {
+        final decoded = jsonDecode(body);
+        if (decoded is Map && decoded['cnpj'] is String) {
+          final norm = CvmFundCatalogService.normalizeCnpj(decoded['cnpj'] as String);
+          return norm.length == 18 ? norm : null;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    final prefix4 = cleanTicker.substring(0, 4);
+    try {
+      if (assetClass == InvestAssetClass.fii) {
+        final payload = base64Encode(utf8.encode(jsonEncode({
+          'typeFund': 7,
+          'cnpj': '',
+          'identifier': prefix4,
+        })));
+        final uri = Uri.parse(
+          'https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetDetailFundSIG/$payload',
+        );
+        final body = await _httpGetText(uri, timeout: const Duration(seconds: 6));
+        if (body != null && body.trim().isNotEmpty) {
+          final decoded = jsonDecode(body);
+          if (decoded is Map) {
+            final detail = decoded['detailFund'];
+            final rawCnpj = detail is Map
+                ? (detail['cnpj']?.toString() ?? '')
+                : (decoded['cnpj']?.toString() ?? '');
+            final norm = CvmFundCatalogService.normalizeCnpj(rawCnpj);
+            if (norm.length == 18) return norm;
+          }
+        }
+      } else if (assetClass == InvestAssetClass.stock ||
+          assetClass == InvestAssetClass.etf ||
+          assetClass == InvestAssetClass.bdr) {
+        final payload = base64Encode(utf8.encode(jsonEncode({
+          'language': 'pt-br',
+          'pageNumber': 1,
+          'pageSize': 10,
+          'company': prefix4,
+        })));
+        final uri = Uri.parse(
+          'https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetInitialCompanies/$payload',
+        );
+        final body = await _httpGetText(uri, timeout: const Duration(seconds: 6));
+        if (body != null && body.trim().isNotEmpty) {
+          final decoded = jsonDecode(body);
+          final results = decoded is Map ? decoded['results'] : null;
+          if (results is List) {
+            for (final item in results) {
+              if (item is! Map) continue;
+              final issuing =
+                  (item['issuingCompany']?.toString() ?? '').trim().toUpperCase();
+              if (issuing == prefix4 || results.length == 1) {
+                final norm = CvmFundCatalogService.normalizeCnpj(
+                    item['cnpj']?.toString() ?? '');
+                if (norm.length == 18) return norm;
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
 }

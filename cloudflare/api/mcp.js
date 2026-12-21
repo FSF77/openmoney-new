@@ -23,6 +23,11 @@ import {
   searchCryptoMarketAssetsJs,
   searchYahooMarketAssetsJs,
 } from "./routes/market.js";
+import {
+  computeAnnualTaxJs,
+  computeIrpfAnnualReportJs,
+  computeTaxOptimizationJs,
+} from "./tax.js";
 
 export async function executeMcpTool(name, args, userId, permissions, env, tokenId) {
   if (name === "openmoney_get_financial_overview" || name === "openmoney_list_accounts") {
@@ -1115,6 +1120,73 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
     await saveDecryptedUserDatabase(env, userId, db, preferences, syncChanges);
 
     return `Operação registrada: **${INVEST_OP_LABELS_JS[opType] || opType}** de **${qty} ${asset.ticker}** em **${date}** (${formatCurrencyCents(totalCents, asset.currency || db.baseCurrency || "BRL")}) na conta **${targetAcc.name}**.`;
+  }
+
+  if (name === "openmoney_get_tax_monthly_darf") {
+    const { db } = await loadDecryptedUserDatabase(env, userId);
+    const brNow = new Date(Date.now() - 3 * 3600 * 1000);
+    const targetYear =
+      Number(args.year) ||
+      (args.monthYM ? Number(String(args.monthYM).slice(0, 4)) : brNow.getUTCFullYear());
+    const res = computeAnnualTaxJs(db, targetYear, {
+      businessScope: args.businessScope,
+    });
+    const filteredMonths = args.monthYM
+      ? res.months.filter((m) => m.monthYM === String(args.monthYM).trim())
+      : res.months;
+    const lines = [`**Apuração Mensal DARF (${targetYear})**`];
+    for (const m of filteredMonths) {
+      const hasActivity =
+        m.sales.length > 0 ||
+        m.totalDarfPayableCents > 0 ||
+        m.darf6015CarryOutCents > 0;
+      if (!args.monthYM && !hasActivity) continue;
+      lines.push(
+        `- **${m.monthYM}** (${m.status.toUpperCase()}) · DARF 6015: ${formatCurrencyCents(m.darf6015PayableCents, "BRL")} · DARF 4600: ${formatCurrencyCents(m.darf4600PayableCents, "BRL")} · Vencimento: ${m.darf6015DueDateIso}`
+      );
+    }
+    if (lines.length === 1) {
+      lines.push("Nenhuma operação de venda registrada no período.");
+    }
+    lines.push("", "```json", JSON.stringify({ months: filteredMonths, foreign: res.foreign }, null, 2), "```");
+    return lines.join("\n");
+  }
+
+  if (name === "openmoney_get_tax_optimization") {
+    const { db } = await loadDecryptedUserDatabase(env, userId);
+    const report = computeTaxOptimizationJs(db, args.asOfDate, {
+      businessScope: args.businessScope,
+    });
+    const lines = [
+      `**Otimizador Fiscal (${report.monthYM})**`,
+      `- Margem isenta Ações BR (R$ 20k): **${formatCurrencyCents(report.stocksExemptionRemainingCents, "BRL")}** restantes`,
+      `- Margem isenta Cripto BR (R$ 35k): **${formatCurrencyCents(report.cryptoExemptionRemainingCents, "BRL")}** restantes`,
+      `- PGBL 12% (${report.pgbl.year}): teto **${formatCurrencyCents(report.pgbl.maxDeductible12PctCents, "BRL")}**, aportado **${formatCurrencyCents(report.pgbl.pgblContributedOwnCents, "BRL")}**, economia est. **${formatCurrencyCents(report.pgbl.estimatedTaxSavingsCents, "BRL")}**`,
+      "",
+      "```json",
+      JSON.stringify(report, null, 2),
+      "```",
+    ];
+    return lines.join("\n");
+  }
+
+  if (name === "openmoney_get_irpf_annual_report") {
+    const { db } = await loadDecryptedUserDatabase(env, userId);
+    const brNow = new Date(Date.now() - 3 * 3600 * 1000);
+    const targetYear = Number(args.year) || brNow.getUTCFullYear();
+    const report = computeIrpfAnnualReportJs(db, targetYear, {
+      businessScope: args.businessScope,
+    });
+    return [
+      `**Espelho Anual IRPF ${targetYear} (Escopo: ${report.businessScope})**`,
+      `- Contas em 31/12: ${report.accounts.length}`,
+      `- Investimentos (custo de aquisição) em 31/12: ${report.assets.length}`,
+      `- Rendimentos Tributáveis: ${report.taxableIncomes.length} · Isentos: ${report.exemptIncomes.length} · Dedutíveis: ${report.deductiblePayments.length}`,
+      "",
+      "```json",
+      JSON.stringify(report, null, 2),
+      "```",
+    ].join("\n");
   }
 
   throw new Error(`Ferramenta desconhecida: ${name}`);

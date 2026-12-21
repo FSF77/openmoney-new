@@ -511,6 +511,9 @@ O `MoneyStore` e a camada de I/O nativo (`platform_io_native`) detectam `Platfor
 ### Posso abrir mais de uma base local ou conta Cloud ao mesmo tempo no Desktop?
 Sim. Nos aplicativos **Desktop (macOS e Windows)**, ative **Abas de bases e contas (beta)** em **Configurações → Geral & Inicialização** para manter até **5 bases locais e/ou contas Cloud** abertas em abas (com alternância via `⌘/Ctrl + 1..5`, reordenação por arrastar e soltar e fechamento via `⌘/Ctrl + W`). Abas Cloud em segundo plano pausam o WebSocket e sincronizam automaticamente ao voltar para a aba. Veja o [Guia de Abas de Bases e Contas](guia-abas-de-bases.md).
 
+### Como funcionam a apuração de DARF e o Espelho do IRPF no OpenMoney?
+No módulo **Fiscal & IRPF** (`⌘/Ctrl + Option + 6` no Desktop), o OpenMoney calcula automaticamente mês a mês os resultados por cesta oficial da Receita Federal (**Operações Comuns 15%** com isenção de R\$ 20 mil em Ações BR sem consumir prejuízo, **Day Trade 20%**, **FIIs 20%**, **Cripto Nacional** com isenção de R\$ 35 mil e **Exterior Lei 14.754/2023**), aplica o acúmulo de DARF menor que R\$ 10,00, otimiza o teto de **12% de PGBL** e gera o **Espelho Anual do IRPF** com saldos de 31/12 pelo **custo de aquisição**, pronto para copiar ou exportar em **PDF A4 / CSV**. Contas PJ são filtradas por padrão no escopo **PF**. Veja o [Guia de Inteligência Tributária e IRPF](guia-inteligencia-tributaria-e-irpf.md) e o [ADR 045](../adr/045-tax-intelligence-and-irpf-engine.md).
+
 ### Como compilar, testar e publicar releases oficiais?
 ```bash
 # 1. Dependências, análise estática e testes

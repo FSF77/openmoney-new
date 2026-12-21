@@ -257,6 +257,19 @@ extension _AppShellSidebarExt on _OpenMoneyAppShellState {
                 ),
               ),
               Tooltip(
+                message: 'Fiscal & IRPF',
+                child: IconButton(
+                  icon: Icon(
+                    Icons.account_balance_rounded,
+                    size: 20,
+                    color: widget.store.activeModule == NavModule.taxIrpf
+                        ? colors.income
+                        : colors.textSecondary,
+                  ),
+                  onPressed: () => selectModule(NavModule.taxIrpf),
+                ),
+              ),
+              Tooltip(
                 message: 'Pesquisa Global',
                 child: IconButton(
                   icon: Icon(
@@ -894,6 +907,12 @@ extension _AppShellSidebarExt on _OpenMoneyAppShellState {
                   label: 'Limite de Gastos',
                   selected: widget.store.activeModule == NavModule.budget,
                   onTap: () => selectModule(NavModule.budget),
+                ),
+                _SidebarNavTile(
+                  icon: Icons.account_balance_rounded,
+                  label: 'Fiscal & IRPF',
+                  selected: widget.store.activeModule == NavModule.taxIrpf,
+                  onTap: () => selectModule(NavModule.taxIrpf),
                 ),
                 _SidebarNavTile(
                   icon: Icons.manage_search,

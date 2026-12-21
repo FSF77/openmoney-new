@@ -52,6 +52,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
   late bool _taxExempt;
   late bool _manualPrice;
   late bool _inactive;
+  late bool _isForeignCustody;
   late String _liquidity;
 
   final _tickerCtrl = TextEditingController();
@@ -70,6 +71,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
   late String _fundTaxRegime;
   String? _quotaDate;
   String? _pickedPriceSource;
+  bool _lookingUpCnpj = false;
 
   @override
   void initState() {
@@ -91,6 +93,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
     _taxExempt = e?.taxExempt ?? false;
     _manualPrice = e?.manualPrice ?? false;
     _inactive = e?.inactive ?? false;
+    _isForeignCustody = e?.isForeignCustody ?? false;
     _liquidity = e?.liquidity ?? 'daily';
     _pensionType = e?.pensionType ?? 'VGBL';
     _pensionTaxRegime = e?.pensionTaxRegime ?? 'regressivo';
@@ -185,11 +188,8 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
       taxExempt: _assetClass.isFixedIncome ? _taxExempt : false,
       pensionType: _assetClass.isPension ? _pensionType : null,
       pensionTaxRegime: _assetClass.isPension ? _pensionTaxRegime : null,
-      cnpj: (_assetClass.isPension || _assetClass.isFund) &&
-              _cnpjCtrl.text.trim().isNotEmpty
-          ? (_assetClass.isFund
-              ? CvmFundCatalogService.normalizeCnpj(_cnpjCtrl.text)
-              : _cnpjCtrl.text.trim())
+      cnpj: _cnpjCtrl.text.trim().isNotEmpty
+          ? CvmFundCatalogService.normalizeCnpj(_cnpjCtrl.text)
           : null,
       isCorporatePension: _assetClass.isPension ? _isCorporatePension : false,
       fundClassification: _assetClass.isFund ? _fundClassification : null,
@@ -215,6 +215,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                   : widget.existing?.priceSource)),
       memo: _memoCtrl.text.trim().isNotEmpty ? _memoCtrl.text.trim() : null,
       inactive: _inactive,
+      isForeignCustody: _isForeignCustody,
     );
 
     widget.store.addOrUpdateInvestAsset(asset);
@@ -509,9 +510,67 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
               .replaceAll('.', ',');
         }
         _priceCtrl.text = formatInputCents((selected.puVenda * 100).round());
+        if (_cnpjCtrl.text.trim().isEmpty) {
+          _cnpjCtrl.text = '00.394.460/0058-87';
+        }
       });
     }
   }
+
+  Future<void> _lookupAndFillCnpj({bool silent = true}) async {
+    final ticker = _tickerCtrl.text.trim();
+    if (ticker.length < 4 && _assetClass != InvestAssetClass.tesouro) return;
+    setState(() => _lookingUpCnpj = true);
+    try {
+      final found = await InvestmentQuoteService.lookupAssetCnpj(
+        ticker: ticker,
+        assetClass: _assetClass,
+      );
+      if (!mounted) return;
+      if (found != null && found.isNotEmpty) {
+        setState(() => _cnpjCtrl.text = found);
+      } else if (!silent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('CNPJ não encontrado automaticamente para este ticker.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _lookingUpCnpj = false);
+    }
+  }
+
+  String _cnpjLabelForClass(InvestAssetClass cls) {
+    switch (cls) {
+      case InvestAssetClass.fii:
+        return 'CNPJ do Fundo (FII — IRPF)';
+      case InvestAssetClass.stock:
+        return 'CNPJ da Empresa (IRPF)';
+      case InvestAssetClass.etf:
+        return 'CNPJ do ETF (IRPF)';
+      case InvestAssetClass.bdr:
+        return 'CNPJ da Depositária / BDR (IRPF)';
+      case InvestAssetClass.fixedIncome:
+        return 'CNPJ do Banco / Emissor (IRPF)';
+      case InvestAssetClass.tesouro:
+        return 'CNPJ do Tesouro / Corretora (IRPF)';
+      case InvestAssetClass.pension:
+        return 'CNPJ do Fundo / Seguradora (opcional)';
+      case InvestAssetClass.fund:
+        return 'CNPJ do Fundo (CVM / IRPF)';
+      case InvestAssetClass.crypto:
+      case InvestAssetClass.other:
+        return 'CNPJ (opcional — IRPF)';
+    }
+  }
+
+  bool get _supportsAutoCnpjLookup =>
+      _assetClass == InvestAssetClass.fii ||
+      _assetClass == InvestAssetClass.stock ||
+      _assetClass == InvestAssetClass.etf ||
+      _assetClass == InvestAssetClass.bdr ||
+      _assetClass == InvestAssetClass.tesouro;
 
   Future<void> _openMarketAssetPicker() async {
     final searchCtrl = TextEditingController();
@@ -719,6 +778,7 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
         _manualPrice = false;
         _pickedPriceSource = null;
       });
+      _lookupAndFillCnpj(silent: true);
     }
   }
 
@@ -1661,6 +1721,49 @@ class _InvestAssetDialogState extends State<_InvestAssetDialog> {
                   ),
                 ],
                 const SizedBox(height: 6),
+                if (!_assetClass.isPension && !_assetClass.isFund) ...[
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _cnpjCtrl,
+                    decoration: InputDecoration(
+                      labelText: _cnpjLabelForClass(_assetClass),
+                      hintText: '00.000.000/0000-00',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                      suffixIcon: _supportsAutoCnpjLookup
+                          ? (_lookingUpCnpj
+                              ? const Padding(
+                                  padding: EdgeInsets.all(10),
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : IconButton(
+                                  tooltip: 'Buscar CNPJ automaticamente',
+                                  icon: const Icon(Icons.search_rounded, size: 18),
+                                  onPressed: () =>
+                                      _lookupAndFillCnpj(silent: false),
+                                ))
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('Custódia no Exterior (Lei 14.754)'),
+                  subtitle: const Text(
+                    'Marque para corretoras ou exchanges fora do Brasil',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  value: _isForeignCustody,
+                  onChanged: (v) => setState(() => _isForeignCustody = v),
+                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
@@ -1750,6 +1853,7 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
   late String _irCat;
   bool _syncingFields = false;
   bool _taxEditedManually = false;
+  bool _isDayTrade = false;
 
   final _dateCtrl = TextEditingController(text: fmtDate(todayISO()));
   final _qtyCtrl = TextEditingController();
@@ -1757,6 +1861,7 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
   final _feesCtrl = TextEditingController(text: '0,00');
   final _totalCtrl = TextEditingController();
   final _taxCtrl = TextEditingController(text: '0,00');
+  final _irrfCtrl = TextEditingController(text: '0,00');
   final _memoCtrl = TextEditingController();
 
   @override
@@ -1786,6 +1891,8 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
       _feesCtrl.text = formatInputCents(ex.feesCents);
       _totalCtrl.text = formatInputCents(ex.totalCents);
       _taxCtrl.text = formatInputCents(ex.taxCents);
+      _irrfCtrl.text = formatInputCents(ex.irrfCents);
+      _isDayTrade = ex.isDayTrade;
       _taxEditedManually = true;
       if (ex.quantity > 0 && ex.totalCents > 0) {
         final grossCents = ex.type == InvestOpType.sell
@@ -2065,6 +2172,10 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
       linkedTaxTxId: widget.existingOp?.linkedTaxTxId,
       memo: _memoCtrl.text.trim(),
       createdAt: widget.existingOp?.createdAt,
+      isDayTrade: _isDayTrade,
+      irrfCents: _opType == InvestOpType.sell
+          ? (parseCents(_irrfCtrl.text) ?? 0)
+          : 0,
     );
 
     if (_opType.isIncome && _dividendCat.isNotEmpty) {
@@ -2332,6 +2443,37 @@ class _InvestOperationDialogState extends State<_InvestOperationDialog> {
                   isDense: true,
                 ),
               ),
+              if (_opType == InvestOpType.sell &&
+                  selectedAsset != null &&
+                  selectedAsset.assetClass.isVariableIncome) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        value: _isDayTrade,
+                        title: const Text('Day Trade',
+                            style: TextStyle(fontSize: 12.5)),
+                        onChanged: (v) =>
+                            setState(() => _isDayTrade = v ?? false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _irrfCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'IRRF na nota ($cur)',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               if (_opType == InvestOpType.sell &&
                   selectedAsset != null &&
                   ((selectedAsset.isFixedIncome && !selectedAsset.taxExempt) ||

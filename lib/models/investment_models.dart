@@ -295,6 +295,7 @@ class InvestAsset {
   String? priceSource;
   String? memo;
   bool inactive;
+  bool isForeignCustody;
 
   InvestAsset({
     String? id,
@@ -323,6 +324,7 @@ class InvestAsset {
     this.priceSource,
     this.memo,
     this.inactive = false,
+    this.isForeignCustody = false,
   }) : id = (id != null && id.trim().isNotEmpty) ? id.trim() : _genInvestUid(),
         currency = (currency != null && currency.trim().isNotEmpty)
             ? currency.trim().toUpperCase()
@@ -333,6 +335,11 @@ class InvestAsset {
   bool get isPension => assetClass.isPension;
 
   bool get isFund => assetClass.isFund;
+
+  bool effectiveIsForeignCustody({bool accountIsForeign = false}) =>
+      isForeignCustody ||
+      accountIsForeign ||
+      (currency != 'BRL' && assetClass != InvestAssetClass.bdr);
 
   String get fundBadgeSummary {
     if (!isFund) return '';
@@ -440,6 +447,7 @@ class InvestAsset {
       priceSource: json['priceSource'] as String?,
       memo: json['memo'] as String?,
       inactive: json['inactive'] as bool? ?? false,
+      isForeignCustody: json['isForeignCustody'] == true,
     );
   }
 
@@ -475,6 +483,7 @@ class InvestAsset {
         if (priceSource != null) 'priceSource': priceSource,
         if (memo != null && memo!.trim().isNotEmpty) 'memo': memo,
         if (inactive) 'inactive': inactive,
+        if (isForeignCustody) 'isForeignCustody': true,
       };
 
   InvestAsset copyWith({
@@ -506,6 +515,7 @@ class InvestAsset {
     String? priceSource,
     String? memo,
     bool? inactive,
+    bool? isForeignCustody,
   }) {
     return InvestAsset(
       id: id ?? this.id,
@@ -541,6 +551,7 @@ class InvestAsset {
           clearCurrentPrice ? null : (priceSource ?? this.priceSource),
       memo: memo ?? this.memo,
       inactive: inactive ?? this.inactive,
+      isForeignCustody: isForeignCustody ?? this.isForeignCustody,
     );
   }
 }
@@ -562,6 +573,8 @@ class InvestOperation {
   double createdAt;
   bool isEstimated;
   double? estimatedRatePerQuota;
+  bool isDayTrade;
+  int irrfCents;
 
   InvestOperation({
     String? id,
@@ -580,7 +593,9 @@ class InvestOperation {
     double? createdAt,
     this.isEstimated = false,
     this.estimatedRatePerQuota,
-  })  : id = (id != null && id.trim().isNotEmpty) ? id.trim() : _genInvestUid(),
+    this.isDayTrade = false,
+    this.irrfCents = 0,
+  }) : id = (id != null && id.trim().isNotEmpty) ? id.trim() : _genInvestUid(),
         totalCents = totalCents ??
             ((type == InvestOpType.buy || type == InvestOpType.initialPosition)
                 ? ((quantity * unitPriceCents).round() + feesCents)
@@ -609,6 +624,8 @@ class InvestOperation {
       isEstimated: json['isEstimated'] == true,
       estimatedRatePerQuota:
           (json['estimatedRatePerQuota'] as num?)?.toDouble(),
+      isDayTrade: json['isDayTrade'] == true,
+      irrfCents: (json['irrfCents'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -630,6 +647,8 @@ class InvestOperation {
         if (isEstimated) 'isEstimated': true,
         if (isEstimated && estimatedRatePerQuota != null)
           'estimatedRatePerQuota': estimatedRatePerQuota,
+        if (isDayTrade) 'isDayTrade': true,
+        if (irrfCents != 0) 'irrfCents': irrfCents,
       };
 
   InvestOperation copyWith({
@@ -652,6 +671,8 @@ class InvestOperation {
     bool? isEstimated,
     double? estimatedRatePerQuota,
     bool clearEstimatedRate = false,
+    bool? isDayTrade,
+    int? irrfCents,
   }) {
     return InvestOperation(
       id: id ?? this.id,
@@ -673,6 +694,8 @@ class InvestOperation {
       estimatedRatePerQuota: clearEstimatedRate
           ? null
           : (estimatedRatePerQuota ?? this.estimatedRatePerQuota),
+      isDayTrade: isDayTrade ?? this.isDayTrade,
+      irrfCents: irrfCents ?? this.irrfCents,
     );
   }
 }

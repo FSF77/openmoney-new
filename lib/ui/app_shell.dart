@@ -39,6 +39,7 @@ import 'views/global_search_view.dart';
 import 'views/investments_view.dart';
 import 'views/reports_view.dart';
 import 'views/settings_view.dart';
+import 'views/tax_irpf_view.dart';
 import 'widgets/ai_assistant_drawer.dart';
 import 'widgets/command_palette_modal.dart';
 import 'widgets/zoom_control_pill.dart';
@@ -377,6 +378,13 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
             },
             const SingleActivator(LogicalKeyboardKey.comma, control: true): () {
               widget.store.navigateTo(NavModule.settings);
+            },
+            // Fiscal & IRPF (Cmd/Ctrl + Option + 6)
+            const SingleActivator(LogicalKeyboardKey.digit6, meta: true, alt: true): () {
+              widget.store.navigateTo(NavModule.taxIrpf);
+            },
+            const SingleActivator(LogicalKeyboardKey.digit6, control: true, alt: true): () {
+              widget.store.navigateTo(NavModule.taxIrpf);
             },
             // Ajuda e Manual do OpenMoney
             const SingleActivator(LogicalKeyboardKey.f1): () {

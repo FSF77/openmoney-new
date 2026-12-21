@@ -547,3 +547,23 @@ Definidas em `lib/models/agenda_models.dart`:
 
 *(Na versão Web, essas mesmas chaves são armazenadas diretamente no `window.localStorage`).*
 
+---
+
+### 5. Modelos Fiscais e Inteligência Tributária (`lib/models/tax_models.dart` — ADR 045)
+Extensões retrocompatíveis no schema `v: 7` (todas opcionais no JSON):
+* **`Database.taxProfile`** (`TaxProfile?`, sincronizado via Sync v2 em `meta/taxProfile`):
+  * `taxpayerName` (`String?`): Nome opcional exibido no cabeçalho do Dossiê IRPF PDF A4.
+  * `initialLossCommonCents` (`int`, padrão `0`): Prejuízo acumulado anterior em Operações Comuns (`Swing Trade` — Ações/ETFs/BDRs).
+  * `initialLossDayTradeCents` (`int`, padrão `0`): Prejuízo acumulado anterior em `Day Trade`.
+  * `initialLossFiiCents` (`int`, padrão `0`): Prejuízo acumulado anterior em `FIIs / FIAGROs`.
+  * `initialLossForeignCents` (`int`, padrão `0`): Prejuízo acumulado anterior em ativos no Exterior (Lei 14.754/2023).
+  * `annualTaxableIncomeOverrideCents` (`int?`): Override opcional da renda bruta tributável anual para o cálculo do teto de 12% do PGBL.
+  * `marginalIrRatePct` (`double`, padrão `27.5`): Alíquota marginal de IRPF usada para estimar economia tributária em PGBL.
+  * `businessScope` (`String`, padrão `'PF'`): Escopo padrão de apuração (`'PF'` exclui contas PJ; `'ALL'` inclui todas).
+* **`Database.taxDarfs`** (`List<TaxDarfRecord>`, sincronizado via Sync v2 na coleção granular `taxDarfs`):
+  * `id` (`String`), `monthYM` (`String`, `YYYY-MM`), `code` (`String`, `'6015'` ou `'4600'`), `amountCents` (`int`), `paidDate` (`String?`), `linkedTxId` (`String?`), `memo` (`String`).
+* **`CategoryItem.irpfTag`** (`String?`): Classificação fiscal opcional (`taxableIncome`, `exemptIncome`, `health`, `education`, `alimony`, `inss`, `pgbl`, `donation`, `none`) com inferência automática via `effectiveIrpfTag` quando omitida.
+* **`Account.isForeignCustody`** (`bool?`): Marca conta/corretora com custódia no exterior.
+* **`InvestAsset.isForeignCustody`** (`bool`, padrão `false`): Marca custódia no exterior (inferida automaticamente quando `currency != 'BRL'` e `assetClass != 'bdr'`).
+* **`InvestOperation.isDayTrade`** (`bool`, padrão `false`) e **`InvestOperation.irrfCents`** (`int`, padrão `0`): Override manual de Day Trade e registro de IRRF "dedo-duro" retido em nota de corretagem.
+
