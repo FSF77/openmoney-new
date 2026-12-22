@@ -355,6 +355,33 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
       );
     }
 
+    int effectiveSignedAmt = signedAmt;
+    if (widget.store.isPjSimplesEnabled &&
+        !_isExpense &&
+        _txType == 'income' &&
+        _linkedPjInvoiceId != null) {
+      final inv = widget.store.pjInvoices
+          .where((i) => i.id == _linkedPjInvoiceId)
+          .firstOrNull;
+      if (inv != null &&
+          inv.amountCents > 0 &&
+          inv.amountCents != effectiveSignedAmt.abs()) {
+        if (!mounted) return;
+        final decision = await showPjInvoiceAmountMismatchDialog(
+          context,
+          invoiceNumber: inv.number,
+          invoiceAmountCents: inv.amountCents,
+          txAmountCents: effectiveSignedAmt.abs(),
+          txDateIso: isoDate,
+          txPayee: finalPayee,
+        );
+        if (decision == null) return;
+        if (decision) {
+          effectiveSignedAmt = inv.amountCents.abs();
+        }
+      }
+    }
+
     widget.store.updateTransaction(
       txId: _effectiveTx.id,
       newAccId: _accId,
@@ -362,7 +389,7 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
       newPayee: finalPayee,
       newCatSelection: _catSelection,
       newMemo: _memoCtrl.text.trim(),
-      newSignedAmt: signedAmt,
+      newSignedAmt: effectiveSignedAmt,
       scope: _scope,
       newIk: _customIk,
       peerSignedAmt: peerSignedAmt,

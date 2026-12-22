@@ -19,6 +19,16 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.22] — 22/12/2026 (Build 228)
+
+### Adicionado
+- **Modo Empresa (PJ — Simples Nacional, Faturamento Bruto por Competência, Anexo III/V, Fator R e DAS**
+- **Vínculo de Nota Fiscal com Lançamentos PJ (Observação e Divergência de Valores):**
+- Ao vincular uma NF a um lançamento do caixa (na criação/edição da NF, no diálogo *Vincular Recebimentos*, na edição/criação do lançamento no extrato, na cópia de NF ou na importação em lote), o sistema inclui automaticamente `"NF: <número>"` na observação do lançamento (`memo`), sem duplicar caso a referência já exista.
+- Quando o valor da NF e o valor do lançamento vinculado forem diferentes, exibe diálogo perguntando se deseja **Manter diferentes** ou **Atualizar lançamento** com o valor da NF.
+
+---
+
 ## [2026.12.22] — 22/12/2026 (Build 227)
 
 ### Adicionado

@@ -1,29 +1,29 @@
 {
-    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
-    "version":  "2026.12.22",
-    "web":  {
-                "version":  "2026.12.22",
-                "build":  227,
-                "releaseDate":  "22/12/2026"
-            },
-    "build":  227,
-    "notes":  "Modo Empresa (PJ — Simples Nacional, Faturamento Bruto por Competência, Anexo III/V, Fator R e DAS — ADR 046): | Flag isolada por base em Ajustes \u0026 Personalização (Database.pjProfile.enabled, padrão false), garantindo zero impacto visual, funcional e de serialização JSON em bases Pessoa Física (inclusive ao usar múltiplas abas no Desktop). Ao ativar o Modo Empresa, o módulo PF Fiscal \u0026 IRPF é ocultado automaticamente do menu lateral, da paleta de comandos e do atalho ⌘/Ctrl + Option + 6. | Novo módulo condicional Empresa \u0026 Simples (DAS) (NavModule.pjSimples, atalho ⌘/Ctrl + Option + 7) com 4 abas: Apuração DAS \u0026 Fator R, Notas Fiscais, Pró-labore \u0026 Folha (12M) (com Grade Rápida de Histórico 12M) e Configuração \u0026 Tabelas. | Motor determinístico SimplesNacionalEngine com as 6 faixas oficiais dos Anexos III e V (LC 123/2006), fórmula ((A × B) − C) / A, transição automática pelo Fator R (\u003e= 28,00%), simulador preventivo do Pró-labore para o ciclo seguinte, vencimento oficial no dia 20 postergado pelo calendário útil ANBIMA, vínculo opcional entre NF e lançamentos no caixa, card opcional no Dashboard e exportação PDF A4 / CSV. | Cópia de NFs em Lote e Recebimento Padrão: botão Copiar NF para outro(s) mês(es) (copyPjInvoiceToMonths) com prévia antes de confirmar, numeração sequencial inteligente por competência mais recente (nextInvoiceNumber, suportando reinício de série), e parâmetro opcional na configuração PJ para Dia e Mês Padrão de Recebimento da NF (defaultReceiptDay 1..31 e defaultReceiptMonthOffset) que pré-preenche a previsão de recebimento ao incluir/copiar NFs. (+11)",
-    "releaseDate":  "22/12/2026",
-    "windows":  {
-                    "build":  227,
-                    "version":  "2026.12.22",
-                    "sizeMb":  15,
-                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.22.zip",
-                    "sha256":  "ac377d6ead0f9bf862124500770a3c557c859b0425636eb34200e29c1046edf9",
-                    "releaseDate":  "22/12/2026"
-                },
-    "macos":  {
-                  "version":  "2026.12.22",
-                  "build":  227,
-                  "releaseDate":  "22/12/2026",
-                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.22.zip",
-                  "sha256":  "531dafa09c5f652743b8c6dd713233152026f8ce8b07a3408af4aa50e4947db1",
-                  "sizeMb":  13
-              },
-    "title":  "OpenMoney Flutter v2026.12.22"
+  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
+  "version": "2026.12.22",
+  "web": {
+    "version": "2026.12.22",
+    "build": 228,
+    "releaseDate": "22/12/2026"
+  },
+  "build": 228,
+  "notes": "Modo Empresa (PJ — Simples Nacional, Faturamento Bruto por Competência, Anexo III/V, Fator R e DAS | Vínculo de Nota Fiscal com Lançamentos PJ (Observação e Divergência de Valores): | Ao vincular uma NF a um lançamento do caixa (na criação/edição da NF, no diálogo Vincular Recebimentos, na edição/criação do lançamento no extrato, na cópia de NF ou na importação em lote), o sistema inclui automaticamente \"NF: <número>\" na observação do lançamento (memo), sem duplicar caso a referência já exista. | Quando o valor da NF e o valor do lançamento vinculado forem diferentes, exibe diálogo perguntando se deseja Manter diferentes ou Atualizar lançamento com o valor da NF.",
+  "releaseDate": "22/12/2026",
+  "windows": {
+    "build": 227,
+    "version": "2026.12.22",
+    "sizeMb": 15,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.22.zip",
+    "sha256": "ac377d6ead0f9bf862124500770a3c557c859b0425636eb34200e29c1046edf9",
+    "releaseDate": "22/12/2026"
+  },
+  "macos": {
+    "version": "2026.12.22",
+    "build": 228,
+    "releaseDate": "22/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.22.zip",
+    "sha256": "67ea7310e2bb00d90d937f24407c0b792abb7ae5a1ed4ca5fa2e18a6fdb73ba6",
+    "sizeMb": 13
+  },
+  "title": "OpenMoney Flutter v2026.12.22"
 }

@@ -217,6 +217,7 @@ extension MoneyStorePjExt on MoneyStore {
     bool createReceivableTx = false,
     String? receivableAccountId,
     String? receivableCategory,
+    bool syncLinkedTxAmount = false,
   }) {
     var effective = invoice;
     bool txModified = false;
@@ -229,9 +230,10 @@ extension MoneyStorePjExt on MoneyStore {
           ? effective.expectedReceiptDate!
           : effective.issueDate;
       final newTxId = uid();
-      final nfLabel = effective.number.isNotEmpty ? 'NF ${effective.number}' : 'NF';
+      final nfLabel =
+          effective.number.isNotEmpty ? 'NF: ${effective.number}' : 'NF';
       final memoText = effective.description.isNotEmpty
-          ? '$nfLabel — ${effective.description}'
+          ? '$nfLabel // ${effective.description}'
           : nfLabel;
       db.txs.add(
         Transaction(
@@ -260,6 +262,20 @@ extension MoneyStorePjExt on MoneyStore {
       db.pjInvoices.add(effective);
     } else {
       db.pjInvoices[idx] = effective;
+    }
+
+    for (final linkedId in effective.linkedTxIds) {
+      if (_appendNfNumberToTxMemo(linkedId, effective.number)) {
+        txModified = true;
+      }
+    }
+    if (syncLinkedTxAmount &&
+        effective.linkedTxIds.length == 1 &&
+        effective.amountCents > 0) {
+      if (_updateLinkedTxAmount(
+          effective.linkedTxIds.single, effective.amountCents)) {
+        txModified = true;
+      }
     }
 
     if (effective.clientName.trim().isNotEmpty) {
@@ -411,9 +427,9 @@ extension MoneyStorePjExt on MoneyStore {
         final txDate = (targetExpectedIso != null && targetExpectedIso.isNotEmpty)
             ? targetExpectedIso
             : targetIssueIso;
-        final nfLabel = 'NF $newNumber';
+        final nfLabel = 'NF: $newNumber';
         final memoText = source.description.isNotEmpty
-            ? '$nfLabel — ${source.description}'
+            ? '$nfLabel // ${source.description}'
             : nfLabel;
         db.txs.add(
           Transaction(
@@ -472,7 +488,43 @@ extension MoneyStorePjExt on MoneyStore {
     return created;
   }
 
-  void linkPjInvoiceTransactions(String invoiceId, List<String> txIds) {
+  bool _appendNfNumberToTxMemo(String txId, String nfNumber) {
+    final cleanNum = nfNumber.trim();
+    if (cleanNum.isEmpty) return false;
+    final txIdx = db.txs.indexWhere((t) => t.id == txId);
+    if (txIdx < 0) return false;
+    final tx = db.txs[txIdx];
+    if (tx.auto == true) return false;
+
+    final existingNums = PjInvoiceImportService.extractNfNumbersFromText(tx.memo);
+    final normNum = cleanNum.toLowerCase().replaceFirst(RegExp(r'^0+'), '');
+    final normTarget = normNum.isEmpty ? cleanNum.toLowerCase() : normNum;
+    if (existingNums.contains(normTarget)) return false;
+
+    final currentMemo = tx.memo.trim();
+    final updatedMemo =
+        currentMemo.isEmpty ? 'NF: $cleanNum' : 'NF: $cleanNum // $currentMemo';
+    db.txs[txIdx] = tx.copyWith(memo: updatedMemo);
+    return true;
+  }
+
+  bool _updateLinkedTxAmount(String txId, int invoiceAmountCents) {
+    if (invoiceAmountCents <= 0) return false;
+    final txIdx = db.txs.indexWhere((t) => t.id == txId);
+    if (txIdx < 0) return false;
+    final tx = db.txs[txIdx];
+    if (tx.auto == true) return false;
+    final targetAmt = invoiceAmountCents.abs();
+    if (tx.amt == targetAmt) return false;
+    db.txs[txIdx] = tx.copyWith(amt: targetAmt);
+    return true;
+  }
+
+  void linkPjInvoiceTransactions(
+    String invoiceId,
+    List<String> txIds, {
+    bool syncLinkedTxAmount = false,
+  }) {
     final idx = db.pjInvoices.indexWhere((i) => i.id == invoiceId);
     if (idx < 0) return;
     final cleaned = txIds
@@ -480,7 +532,22 @@ extension MoneyStorePjExt on MoneyStore {
         .where((e) => e.isNotEmpty)
         .toSet()
         .toList();
-    db.pjInvoices[idx] = db.pjInvoices[idx].copyWith(linkedTxIds: cleaned);
+    final inv = db.pjInvoices[idx];
+    db.pjInvoices[idx] = inv.copyWith(linkedTxIds: cleaned);
+    bool txModified = false;
+    for (final txId in cleaned) {
+      if (_appendNfNumberToTxMemo(txId, inv.number)) {
+        txModified = true;
+      }
+    }
+    if (syncLinkedTxAmount && cleaned.length == 1 && inv.amountCents > 0) {
+      if (_updateLinkedTxAmount(cleaned.single, inv.amountCents)) {
+        txModified = true;
+      }
+    }
+    if (txModified) {
+      rebuildIndexes();
+    }
     save();
     _notify();
   }
@@ -545,6 +612,7 @@ extension MoneyStorePjExt on MoneyStore {
 
   void attachTxToPjInvoice(String txId, String? invoiceId) {
     bool changed = false;
+    bool txModified = false;
     for (int i = 0; i < db.pjInvoices.length; i++) {
       final inv = db.pjInvoices[i];
       if (inv.id == invoiceId) {
@@ -553,12 +621,19 @@ extension MoneyStorePjExt on MoneyStore {
               inv.copyWith(linkedTxIds: [...inv.linkedTxIds, txId]);
           changed = true;
         }
+        if (_appendNfNumberToTxMemo(txId, inv.number)) {
+          txModified = true;
+          changed = true;
+        }
       } else if (inv.linkedTxIds.contains(txId)) {
         db.pjInvoices[i] = inv.copyWith(
           linkedTxIds: inv.linkedTxIds.where((id) => id != txId).toList(),
         );
         changed = true;
       }
+    }
+    if (txModified) {
+      rebuildIndexes();
     }
     if (changed) {
       save();
@@ -883,6 +958,9 @@ extension MoneyStorePjExt on MoneyStore {
           d.matchedTxId != null &&
           d.matchedTxId!.isNotEmpty) {
         linkedIds.add(d.matchedTxId!);
+        if (_appendNfNumberToTxMemo(d.matchedTxId!, d.number)) {
+          txModified = true;
+        }
         linkedCount++;
       } else if (d.cashAction == PjImportCashAction.createReceivable &&
           !d.canceled &&
@@ -892,9 +970,9 @@ extension MoneyStorePjExt on MoneyStore {
                 d.expectedReceiptDate!.isNotEmpty)
             ? d.expectedReceiptDate!
             : d.issueDate;
-        final nfLabel = d.number.isNotEmpty ? 'NF ${d.number}' : 'NF';
+        final nfLabel = d.number.isNotEmpty ? 'NF: ${d.number}' : 'NF';
         final memoText = d.description.isNotEmpty
-            ? '$nfLabel — ${d.description}'
+            ? '$nfLabel // ${d.description}'
             : nfLabel;
         db.txs.add(
           Transaction(

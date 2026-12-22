@@ -10,6 +10,88 @@ import '../widgets/date_input_formatter.dart';
 
 part 'pj_simples_tabs.dart';
 
+/// Pergunta ao usuário o que fazer quando o valor da NF e o valor do lançamento
+/// bancário vinculado são diferentes:
+/// - retorna `null` se cancelar;
+/// - retorna `false` para manter os valores diferentes;
+/// - retorna `true` para atualizar o lançamento com o valor da NF.
+Future<bool?> showPjInvoiceAmountMismatchDialog(
+  BuildContext context, {
+  required String invoiceNumber,
+  required int invoiceAmountCents,
+  required int txAmountCents,
+  required String txDateIso,
+  required String txPayee,
+}) {
+  final nfLabel = invoiceNumber.trim().isNotEmpty ? 'NF $invoiceNumber' : 'NF';
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Valores diferentes ao vincular NF'),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'O valor da $nfLabel (${brl(invoiceAmountCents)}) é diferente do lançamento selecionado:',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.orange.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '• $nfLabel: ${brl(invoiceAmountCents)}',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '• Lançamento (${fmtDate(txDateIso)} · $txPayee): ${brl(txAmountCents.abs())}',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Deseja manter os valores diferentes ou atualizar o lançamento do caixa com o valor da NF?',
+              style: TextStyle(fontSize: 12.5),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(null),
+          child: const Text('Cancelar'),
+        ),
+        OutlinedButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Manter diferentes'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Atualizar lançamento'),
+        ),
+      ],
+    ),
+  );
+}
+
 class PjSimplesView extends StatefulWidget {
   final MoneyStore store;
   const PjSimplesView({super.key, required this.store});
@@ -636,7 +718,7 @@ class _PjSimplesViewState extends State<PjSimplesView>
               child: const Text('Cancelar'),
             ),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
                 final issueIso = _parseBrOrIsoDate(issueCtrl.text.trim());
                 final amtCents = _parseCentsNonNeg(amtCtrl.text);
                 final comp = compCtrl.text.trim();
@@ -705,13 +787,35 @@ class _PjSimplesViewState extends State<PjSimplesView>
                   linkedTxIds: updatedLinks,
                 );
 
+                bool syncLinkedTxAmount = false;
+                if (updatedLinks.length == 1 && amtCents > 0) {
+                  final linkedTx = widget.store.db.txs
+                      .where((t) => t.id == updatedLinks.single)
+                      .firstOrNull;
+                  if (linkedTx != null && linkedTx.amt.abs() != amtCents) {
+                    final decision = await showPjInvoiceAmountMismatchDialog(
+                      ctx,
+                      invoiceNumber: numStr,
+                      invoiceAmountCents: amtCents,
+                      txAmountCents: linkedTx.amt.abs(),
+                      txDateIso: linkedTx.date,
+                      txPayee: linkedTx.payee,
+                    );
+                    if (decision == null) return;
+                    syncLinkedTxAmount = decision;
+                  }
+                }
+
                 widget.store.upsertPjInvoice(
                   rec,
                   createReceivableTx:
                       !isEdit && selectedLinkedTxId == null && createReceivableTx,
                   receivableAccountId: selectedAccId,
+                  syncLinkedTxAmount: syncLinkedTxAmount,
                 );
-                Navigator.of(ctx).pop();
+                if (ctx.mounted) {
+                  Navigator.of(ctx).pop();
+                }
               },
               child: const Text('Salvar NF'),
             ),
@@ -1249,12 +1353,35 @@ class _PjSimplesViewState extends State<PjSimplesView>
               child: const Text('Cancelar'),
             ),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
+                final linksList = selectedIds.toList();
+                bool syncLinkedTxAmount = false;
+                if (linksList.length == 1 && inv.amountCents > 0) {
+                  final linkedTx = widget.store.db.txs
+                      .where((t) => t.id == linksList.single)
+                      .firstOrNull;
+                  if (linkedTx != null &&
+                      linkedTx.amt.abs() != inv.amountCents) {
+                    final decision = await showPjInvoiceAmountMismatchDialog(
+                      ctx,
+                      invoiceNumber: inv.number,
+                      invoiceAmountCents: inv.amountCents,
+                      txAmountCents: linkedTx.amt.abs(),
+                      txDateIso: linkedTx.date,
+                      txPayee: linkedTx.payee,
+                    );
+                    if (decision == null) return;
+                    syncLinkedTxAmount = decision;
+                  }
+                }
                 widget.store.linkPjInvoiceTransactions(
                   inv.id,
-                  selectedIds.toList(),
+                  linksList,
+                  syncLinkedTxAmount: syncLinkedTxAmount,
                 );
-                Navigator.of(ctx).pop();
+                if (ctx.mounted) {
+                  Navigator.of(ctx).pop();
+                }
               },
               child: const Text('Salvar Vínculos'),
             ),

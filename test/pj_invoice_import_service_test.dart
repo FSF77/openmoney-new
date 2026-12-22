@@ -8,6 +8,7 @@ import 'package:openmoney/services/pj_invoice_import_service.dart';
 import 'package:openmoney/store/money_store.dart';
 import 'package:openmoney/ui/modals/pj_invoice_import_modal.dart';
 import 'package:openmoney/ui/modals/transaction_modal.dart';
+import 'package:openmoney/ui/views/pj_simples_view.dart';
 
 void main() {
   group('PjInvoiceImportService — Parsers XML, ZIP e CSV', () {
@@ -713,6 +714,47 @@ void main() {
           find.textContaining('INSS sobre Pró-labore (11%)'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'showPjInvoiceAmountMismatchDialog retorna false ao manter diferentes e true ao atualizar lançamento',
+      (tester) async {
+        bool? result;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () async {
+                    result = await showPjInvoiceAmountMismatchDialog(
+                      ctx,
+                      invoiceNumber: '15',
+                      invoiceAmountCents: 100000,
+                      txAmountCents: 95000,
+                      txDateIso: '2027-02-10',
+                      txPayee: 'Cliente Teste',
+                    );
+                  },
+                  child: const Text('Abrir'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+        expect(find.text('Valores diferentes ao vincular NF'), findsOneWidget);
+        await tester.tap(find.text('Manter diferentes'));
+        await tester.pumpAndSettle();
+        expect(result, isFalse);
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Atualizar lançamento'));
+        await tester.pumpAndSettle();
+        expect(result, isTrue);
       },
     );
   });

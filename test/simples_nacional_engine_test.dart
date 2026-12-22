@@ -828,5 +828,166 @@ void main() {
         expect(copied.map((n) => n.number).toList(), ['5', '6']);
       },
     );
+
+    test(
+      'Vincular NF ao lançamento inclui "NF: <numero>" na observação sem duplicar',
+      () {
+        final store = MoneyStore();
+        store.setPjSimplesEnabled(true);
+        store.db.txs.addAll([
+          Transaction(
+            id: 'tx_empty_memo',
+            acc: 'a1',
+            date: '2027-01-10',
+            payee: 'Cliente 1',
+            cat: 'Outras Rendas',
+            amt: 100000,
+            memo: '',
+          ),
+          Transaction(
+            id: 'tx_with_memo',
+            acc: 'a1',
+            date: '2027-01-15',
+            payee: 'Cliente 2',
+            cat: 'Outras Rendas',
+            amt: 200000,
+            memo: 'Pagamento PIX',
+          ),
+          Transaction(
+            id: 'tx_already_nf',
+            acc: 'a1',
+            date: '2027-01-20',
+            payee: 'Cliente 3',
+            cat: 'Outras Rendas',
+            amt: 300000,
+            memo: 'NF: 1 // Pagamento PIX',
+          ),
+        ]);
+
+        // 1. Via upsertPjInvoice com memo vazio -> "NF: 1"
+        store.upsertPjInvoice(
+          PjInvoiceRecord(
+            id: 'nf_1',
+            number: '1',
+            issueDate: '2027-01-05',
+            competenceYM: '2027-01',
+            clientName: 'Cliente 1',
+            amountCents: 100000,
+            linkedTxIds: const ['tx_empty_memo'],
+          ),
+        );
+        expect(
+          store.db.txs.firstWhere((t) => t.id == 'tx_empty_memo').memo,
+          'NF: 1',
+        );
+
+        // 2. Via linkPjInvoiceTransactions com memo existente -> "NF: 2 // Pagamento PIX"
+        store.upsertPjInvoice(
+          PjInvoiceRecord(
+            id: 'nf_2',
+            number: '2',
+            issueDate: '2027-01-06',
+            competenceYM: '2027-01',
+            clientName: 'Cliente 2',
+            amountCents: 200000,
+          ),
+        );
+        store.linkPjInvoiceTransactions('nf_2', const ['tx_with_memo']);
+        expect(
+          store.db.txs.firstWhere((t) => t.id == 'tx_with_memo').memo,
+          'NF: 2 // Pagamento PIX',
+        );
+
+        // 3. Via attachTxToPjInvoice quando já tem "NF: 1" -> não duplica
+        store.attachTxToPjInvoice('tx_already_nf', 'nf_1');
+        expect(
+          store.db.txs.firstWhere((t) => t.id == 'tx_already_nf').memo,
+          'NF: 1 // Pagamento PIX',
+        );
+      },
+    );
+
+    test(
+      'syncLinkedTxAmount mantém valores diferentes quando false e atualiza lançamento quando true',
+      () {
+        final store = MoneyStore();
+        store.setPjSimplesEnabled(true);
+        store.db.txs.addAll([
+          Transaction(
+            id: 'tx_diff_1',
+            acc: 'a1',
+            date: '2027-02-10',
+            payee: 'Cliente X',
+            cat: 'Outras Rendas',
+            amt: 95000,
+          ),
+          Transaction(
+            id: 'tx_diff_2',
+            acc: 'a1',
+            date: '2027-02-12',
+            payee: 'Cliente Y',
+            cat: 'Outras Rendas',
+            amt: 180000,
+          ),
+        ]);
+
+        // 1. Mantém diferentes quando syncLinkedTxAmount = false
+        store.upsertPjInvoice(
+          PjInvoiceRecord(
+            id: 'nf_diff_1',
+            number: '10',
+            issueDate: '2027-02-05',
+            competenceYM: '2027-02',
+            clientName: 'Cliente X',
+            amountCents: 100000,
+            linkedTxIds: const ['tx_diff_1'],
+          ),
+          syncLinkedTxAmount: false,
+        );
+        expect(
+          store.db.txs.firstWhere((t) => t.id == 'tx_diff_1').amt,
+          95000,
+        );
+
+        // 2. Atualiza lançamento para o valor da NF quando syncLinkedTxAmount = true
+        store.upsertPjInvoice(
+          PjInvoiceRecord(
+            id: 'nf_diff_1',
+            number: '10',
+            issueDate: '2027-02-05',
+            competenceYM: '2027-02',
+            clientName: 'Cliente X',
+            amountCents: 100000,
+            linkedTxIds: const ['tx_diff_1'],
+          ),
+          syncLinkedTxAmount: true,
+        );
+        expect(
+          store.db.txs.firstWhere((t) => t.id == 'tx_diff_1').amt,
+          100000,
+        );
+
+        // 3. linkPjInvoiceTransactions também respeita syncLinkedTxAmount = true
+        store.upsertPjInvoice(
+          PjInvoiceRecord(
+            id: 'nf_diff_2',
+            number: '11',
+            issueDate: '2027-02-06',
+            competenceYM: '2027-02',
+            clientName: 'Cliente Y',
+            amountCents: 200000,
+          ),
+        );
+        store.linkPjInvoiceTransactions(
+          'nf_diff_2',
+          const ['tx_diff_2'],
+          syncLinkedTxAmount: true,
+        );
+        expect(
+          store.db.txs.firstWhere((t) => t.id == 'tx_diff_2').amt,
+          200000,
+        );
+      },
+    );
   });
 }
