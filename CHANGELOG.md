@@ -19,6 +19,34 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.22] — 22/12/2026 (Build 227)
+
+### Adicionado
+- **Modo Empresa (PJ — Simples Nacional, Faturamento Bruto por Competência, Anexo III/V, Fator R e DAS — [ADR 046](docs/adr/046-pj-simples-nacional-gross-billing-and-fator-r.md)):**
+- Flag isolada por base em **Ajustes & Personalização** (`Database.pjProfile.enabled`, padrão `false`), garantindo **zero impacto** visual, funcional e de serialização JSON em bases Pessoa Física (inclusive ao usar múltiplas abas no Desktop). Ao ativar o Modo Empresa, o módulo PF **Fiscal & IRPF** é ocultado automaticamente do menu lateral, da paleta de comandos e do atalho `⌘/Ctrl + Option + 6`.
+- Novo módulo condicional **Empresa & Simples (DAS)** (`NavModule.pjSimples`, atalho `⌘/Ctrl + Option + 7`) com 4 abas: **Apuração DAS & Fator R**, **Notas Fiscais**, **Pró-labore & Folha (12M)** (com **Grade Rápida de Histórico 12M**) e **Configuração & Tabelas**.
+- Motor determinístico `SimplesNacionalEngine` com as 6 faixas oficiais dos Anexos III e V (LC 123/2006), fórmula `((A × B) − C) / A`, transição automática pelo Fator R (`>= 28,00%`), simulador preventivo do Pró-labore para o ciclo seguinte, vencimento oficial no dia 20 postergado pelo calendário útil ANBIMA, vínculo opcional entre NF e lançamentos no caixa, card opcional no Dashboard e exportação **PDF A4 / CSV**.
+- **Cópia de NFs em Lote e Recebimento Padrão:** botão **Copiar NF para outro(s) mês(es)** (`copyPjInvoiceToMonths`) com prévia antes de confirmar, numeração sequencial inteligente por competência mais recente (`nextInvoiceNumber`, suportando reinício de série), e parâmetro opcional na configuração PJ para **Dia e Mês Padrão de Recebimento da NF** (`defaultReceiptDay` `1..31` e `defaultReceiptMonthOffset`) que pré-preenche a previsão de recebimento ao incluir/copiar NFs.
+- **Importação em Lote de NFs (`PjInvoiceImportService` + `pj_invoice_import_modal.dart`):** leitura de XML (NFS-e Padrão Nacional, ABRASF, NF-e), `.zip`, pasta de XMLs (Desktop) e `.csv`, com detecção de duplicidades, auto-matching inteligente multi-conta (reconhecendo `"NF: X // ..."` na observação sem confundir NF `1` com NF `12`, exibindo conta e `Obs:`) e escolha individual ou em lote entre *Vincular ao Caixa*, *Não gerar financeiro* ou *Gerar no Caixa*.
+- **Automação Financeira, Categorias e Rastreabilidade:** categorias configuráveis (**Faturamento**, **DAS Simples**, **Pró-labore** e **INSS / IRRF**), agendamento automático do DAS no **dia 20 do mês seguinte**, desdobramento automático do **Pró-labore Líquido (dia 01 seguinte)**, **INSS 11% (dia 20 seguinte)** e **IRRF > R\$ 5.000,00 (dia 20 seguinte)**, favorecidos padronizados sem poluir o catálogo com `(YYYY-MM)` (mantendo a competência na observação), e card informativo **"Vinculado ao módulo Empresa & Simples Nacional"** ao editar lançamentos de DAS, Pró-labore, INSS ou IRRF no extrato.
+- **Valor Efetivo do DAS Pago:** cards do painel e exportações **PDF A4 / CSV** exibem automaticamente o valor efetivamente pago quando a guia DAS já estiver quitada.
+- Sincronização granular Sync v2 (`meta/pjProfile`, `pjInvoices`, `pjPayrolls`, `pjDasRecords`) e paridade integral no Servidor MCP (`cloudflare/api/simples.js` + ferramentas `openmoney_get_pj_simples_summary`, `openmoney_upsert_pj_invoice` e `openmoney_upsert_pj_payroll`).
+
+### Alterado
+- **Notas Fiscais PJ (Ergonomia, Datas e Filtros):**
+- Padronizada a máscara `DD/MM/AAAA` com `/` automática (`DateInputFormatter`) nos campos de data do módulo PJ (`Data Emissão`, `Previsão de Recebimento`, `Data do Pagamento` do DAS e `Data de Abertura`).
+- Na tela de **Nova/Editar NF** e de **Vincular Recebimentos**, os lançamentos elegíveis agora são filtrados pela janela de **-15 dias até +6 meses** após a emissão, pelo **Cliente / Tomador** e em ordem cronológica crescente, excluindo lançamentos já vinculados a outras NFs.
+- Exigida confirmação explícita antes de excluir qualquer NF (oferecendo manter ou excluir os lançamentos vinculados no caixa).
+- Simplificado o rótulo de enquadramento de `Anexo III (Serviços Gerais)` para `Anexo III`, e ocultado o filtro mensal na aba *Notas Fiscais* quando o ano selecionado for posterior ao ano atual.
+
+### Corrigido
+- **Dropdown de Vínculo NF / Lançamento:** corrigido crash de asserção do `DropdownButton` quando o lançamento ou a NF vinculada ficava fora da janela inicial truncada de itens, e alinhados pelo topo os campos *Número Inicial da NF* e *Dia Emissão (1-31)* no modal de cópia de NF.
+
+### Documentação
+- Atualizados [ADR 046](docs/adr/046-pj-simples-nacional-gross-billing-and-fator-r.md), [Guia do Usuário PJ](docs/manual/guia-empresa-simples-nacional-e-das.md), [FAQ](docs/manual/faq.md), [Dicionário de Dados](docs/architecture/dicionario-de-dados.md) e [README.md](README.md) com todas as regras, fluxos e campos adicionados ao módulo PJ.
+
+---
+
 ## [2026.12.20] — 20/12/2026 (Build 226)
 
 ### Adicionado

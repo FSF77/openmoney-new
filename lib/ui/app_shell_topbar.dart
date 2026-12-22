@@ -34,6 +34,10 @@ extension _AppShellTopbarExt on _OpenMoneyAppShellState {
         moduleTitle = 'Fiscal & IRPF';
         subTitle = 'DARF, Otimizador & Declaração';
         break;
+      case NavModule.pjSimples:
+        moduleTitle = 'Empresa & Simples Nacional';
+        subTitle = 'Faturamento Bruto, DAS & Fator R';
+        break;
       case NavModule.charts:
         moduleTitle = 'Gráficos';
         break;
@@ -385,6 +389,11 @@ extension _AppShellTopbarExt on _OpenMoneyAppShellState {
         return ReportsView(store: widget.store);
       case NavModule.taxIrpf:
         return TaxIrpfView(store: widget.store);
+      case NavModule.pjSimples:
+        if (!widget.store.isPjSimplesEnabled) {
+          return DashboardOverviewView(store: widget.store);
+        }
+        return PjSimplesView(store: widget.store);
       case NavModule.budget:
         return BudgetView(store: widget.store);
       case NavModule.predictions:

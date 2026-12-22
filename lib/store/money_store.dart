@@ -15,7 +15,9 @@ import '../services/investment_quote_service.dart';
 import '../services/irpf_annual_report_engine.dart';
 import '../services/native_file_picker.dart';
 import '../services/ofx_reconciliation_service.dart';
+import '../services/pj_invoice_import_service.dart';
 import '../services/platform_io.dart';
+import '../services/simples_nacional_engine.dart';
 import '../services/sync_engine.dart';
 import '../services/tax_darf_engine.dart';
 import '../services/tax_optimizer_engine.dart';
@@ -30,6 +32,7 @@ part 'money_store_accounts.dart';
 part 'money_store_cloud_backup.dart';
 part 'money_store_preferences.dart';
 part 'money_store_tax.dart';
+part 'money_store_pj.dart';
 
 enum NavModule {
   dashboard,
@@ -49,6 +52,7 @@ enum NavModule {
   installments,
   predictions,
   taxIrpf,
+  pjSimples,
   settings,
 }
 
@@ -599,6 +603,7 @@ class MoneyStore extends ChangeNotifier {
   bool dashboardCardsShowZeroBalance = true;
   List<String> dashboardWidgetsOrder = [
     'patrimony',
+    'pjSimples',
     'aiInsights',
     'accounts',
     'investments',
@@ -610,6 +615,7 @@ class MoneyStore extends ChangeNotifier {
   ];
   Map<String, bool> dashboardWidgets = {
     'patrimony': true,
+    'pjSimples': true,
     'aiInsights': true,
     'accounts': true,
     'investments': true,
@@ -664,6 +670,9 @@ class MoneyStore extends ChangeNotifier {
   }
 
   void navigateTo(NavModule module, {String? accountId}) {
+    if (module == NavModule.pjSimples && !isPjSimplesEnabled) {
+      module = NavModule.dashboard;
+    }
     activeModule = module;
     if (navNotifier.value != module) {
       navNotifier.value = module;
@@ -1599,6 +1608,10 @@ class MoneyStore extends ChangeNotifier {
     rebuildIndexes();
     if (db.accounts.isNotEmpty && accById(selectedAccountId) == null) {
       selectedAccountId = db.accounts.first.id;
+    }
+    if (activeModule == NavModule.pjSimples && !isPjSimplesEnabled) {
+      activeModule = NavModule.dashboard;
+      navNotifier.value = NavModule.dashboard;
     }
     ensureDailyLocalBackup();
     saveCloudSessionToConfig();

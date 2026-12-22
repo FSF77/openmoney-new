@@ -1,0 +1,978 @@
+part of 'money_store.dart';
+
+extension MoneyStorePjExt on MoneyStore {
+  bool get isPjSimplesEnabled => db.pjProfile?.enabled == true;
+
+  PjSimplesProfile get pjProfile => db.pjProfile ?? PjSimplesProfile();
+
+  List<PjInvoiceRecord> get pjInvoices => db.pjInvoices;
+
+  List<PjPayrollRecord> get pjPayrolls => db.pjPayrolls;
+
+  List<PjDasRecord> get pjDasRecords => db.pjDasRecords;
+
+  String _resolvePjAccountId(String? preferred) {
+    if (preferred != null &&
+        preferred.trim().isNotEmpty &&
+        accById(preferred.trim()) != null) {
+      return preferred.trim();
+    }
+    final def = pjProfile.defaultDasAccountId;
+    if (def != null && def.isNotEmpty && accById(def) != null) {
+      return def;
+    }
+    return activeAccounts
+            .where((a) => a.type != kCardType)
+            .firstOrNull
+            ?.id ??
+        activeAccounts.firstOrNull?.id ??
+        db.accounts.firstOrNull?.id ??
+        'a1';
+  }
+
+  String _resolveIncomeCategory(String? preferred) {
+    if (preferred != null &&
+        preferred.trim().isNotEmpty &&
+        db.cats.any((c) => c.path == preferred.trim())) {
+      return preferred.trim();
+    }
+    final def = pjProfile.defaultBillingCategory;
+    if (db.cats.any((c) => c.path == def)) return def;
+    return db.cats
+            .where((c) => c.type == 'Receita')
+            .firstOrNull
+            ?.path ??
+        def;
+  }
+
+  String _resolveExpenseCategory(String? preferred) {
+    if (preferred != null &&
+        preferred.trim().isNotEmpty &&
+        db.cats.any((c) => c.path == preferred.trim())) {
+      return preferred.trim();
+    }
+    if (db.cats.any((c) => c.path == 'Impostos e Taxas')) {
+      return 'Impostos e Taxas';
+    }
+    return db.cats
+            .where((c) => c.type != 'Receita')
+            .firstOrNull
+            ?.path ??
+        (preferred?.trim().isNotEmpty == true
+            ? preferred!.trim()
+            : 'Impostos e Taxas');
+  }
+
+  void setPjSimplesEnabled(bool enabled) {
+    final current = db.pjProfile ?? PjSimplesProfile();
+    if (current.enabled == enabled) return;
+    db.pjProfile = current.copyWith(enabled: enabled);
+    if (enabled && activeModule == NavModule.taxIrpf) {
+      activeModule = NavModule.pjSimples;
+      navNotifier.value = NavModule.pjSimples;
+    } else if (!enabled && activeModule == NavModule.pjSimples) {
+      activeModule = NavModule.dashboard;
+      navNotifier.value = NavModule.dashboard;
+    }
+    save();
+    _notify();
+  }
+
+  void updatePjProfile(PjSimplesProfile profile) {
+    db.pjProfile = profile;
+    if (profile.enabled && activeModule == NavModule.taxIrpf) {
+      activeModule = NavModule.pjSimples;
+      navNotifier.value = NavModule.pjSimples;
+    } else if (!profile.enabled && activeModule == NavModule.pjSimples) {
+      activeModule = NavModule.dashboard;
+      navNotifier.value = NavModule.dashboard;
+    }
+    save();
+    _notify();
+  }
+
+  PjSimplesMonthSummary computePjMonthSummary(
+    String monthYM, {
+    String? todayIso,
+  }) {
+    return SimplesNacionalEngine.computeMonth(
+      db,
+      monthYM,
+      todayIso: todayIso,
+    );
+  }
+
+  PjSimplesYearSummary computePjYearSummary(
+    int year, {
+    String? todayIso,
+  }) {
+    return SimplesNacionalEngine.computeYear(
+      db,
+      year,
+      todayIso: todayIso,
+    );
+  }
+
+  /// Sincroniza (cria ou atualiza in-place) o lançamento previsto do DAS no dia 20
+  /// do mês seguinte à competência da NF, sem duplicar e sem alterar guias já pagas.
+  bool syncScheduledDasForMonth(String monthYM, {bool persist = true}) {
+    if (!RegExp(r'^\d{4}-\d{2}$').hasMatch(monthYM)) return false;
+    final existingIdx = db.pjDasRecords.indexWhere((d) => d.monthYM == monthYM);
+    final existing = existingIdx >= 0 ? db.pjDasRecords[existingIdx] : null;
+    if (existing != null && existing.isPaid) {
+      return false;
+    }
+
+    final summary = computePjMonthSummary(monthYM);
+    final nextYM = SimplesNacionalEngine.addMonthsYM(monthYM, 1);
+    final scheduledDate = '$nextYM-20';
+    final dasCat = _resolveExpenseCategory(pjProfile.defaultDasCategory);
+    final accId = _resolvePjAccountId(pjProfile.defaultDasAccountId);
+
+    bool txChanged = false;
+
+    if (summary.totalDasCents <= 0) {
+      if (existing != null) {
+        if (existing.linkedTxId != null) {
+          final txIdx =
+              db.txs.indexWhere((t) => t.id == existing.linkedTxId && !t.rec);
+          if (txIdx >= 0) {
+            db.txs.removeAt(txIdx);
+            txChanged = true;
+          }
+        }
+        db.pjDasRecords.removeAt(existingIdx);
+        if (txChanged) rebuildIndexes();
+        if (persist) {
+          save();
+          _notify();
+        }
+        return true;
+      }
+      return false;
+    }
+
+    String? linkedTxId = existing?.linkedTxId;
+    if (linkedTxId != null) {
+      final txIdx = db.txs.indexWhere((t) => t.id == linkedTxId);
+      if (txIdx >= 0) {
+        if (!db.txs[txIdx].rec) {
+          db.txs[txIdx] = db.txs[txIdx].copyWith(
+            acc: accId,
+            date: scheduledDate,
+            cat: dasCat,
+            amt: -summary.totalDasCents.abs(),
+          );
+          txChanged = true;
+        }
+      } else {
+        linkedTxId = null;
+      }
+    }
+
+    if (linkedTxId == null) {
+      final newTxId = uid();
+      db.txs.add(
+        Transaction(
+          id: newTxId,
+          acc: accId,
+          date: scheduledDate,
+          payee: 'Receita Federal — DAS Simples Nacional',
+          cat: dasCat,
+          memo: 'DAS Simples Nacional competência $monthYM (calculado s/ faturamento bruto)',
+          amt: -summary.totalDasCents.abs(),
+          rec: false,
+        ),
+      );
+      linkedTxId = newTxId;
+      txChanged = true;
+    }
+
+    final updatedRec = PjDasRecord(
+      id: existing?.id ?? 'das_$monthYM',
+      monthYM: monthYM,
+      calculatedAmountCents: summary.totalDasCents,
+      paidAmountCents: 0,
+      dueDate: scheduledDate,
+      linkedTxId: linkedTxId,
+      memo: existing?.memo ?? '',
+    );
+
+    if (existingIdx >= 0) {
+      db.pjDasRecords[existingIdx] = updatedRec;
+    } else {
+      db.pjDasRecords.add(updatedRec);
+    }
+
+    if (txChanged) rebuildIndexes();
+    if (persist) {
+      save();
+      _notify();
+    }
+    return true;
+  }
+
+  void upsertPjInvoice(
+    PjInvoiceRecord invoice, {
+    bool createReceivableTx = false,
+    String? receivableAccountId,
+    String? receivableCategory,
+  }) {
+    var effective = invoice;
+    bool txModified = false;
+
+    if (createReceivableTx && !effective.canceled && effective.amountCents > 0) {
+      final accId = _resolvePjAccountId(receivableAccountId);
+      final catName = _resolveIncomeCategory(receivableCategory);
+      final txDate = (effective.expectedReceiptDate != null &&
+              effective.expectedReceiptDate!.isNotEmpty)
+          ? effective.expectedReceiptDate!
+          : effective.issueDate;
+      final newTxId = uid();
+      final nfLabel = effective.number.isNotEmpty ? 'NF ${effective.number}' : 'NF';
+      final memoText = effective.description.isNotEmpty
+          ? '$nfLabel — ${effective.description}'
+          : nfLabel;
+      db.txs.add(
+        Transaction(
+          id: newTxId,
+          acc: accId,
+          date: txDate,
+          payee: effective.clientName.isNotEmpty
+              ? effective.clientName
+              : 'Cliente',
+          cat: catName,
+          memo: memoText,
+          amt: effective.amountCents.abs(),
+          rec: false,
+        ),
+      );
+      effective = effective.copyWith(
+        linkedTxIds: [...effective.linkedTxIds, newTxId],
+      );
+      txModified = true;
+    }
+
+    final idx = db.pjInvoices.indexWhere((i) => i.id == effective.id);
+    final isNew = idx < 0;
+    final String? previousComp = isNew ? null : db.pjInvoices[idx].competenceYM;
+    if (isNew) {
+      db.pjInvoices.add(effective);
+    } else {
+      db.pjInvoices[idx] = effective;
+    }
+
+    if (effective.clientName.trim().isNotEmpty) {
+      final cleanClient = effective.clientName.trim();
+      if (!db.payees.any((p) => p.toLowerCase() == cleanClient.toLowerCase())) {
+        db.payees.add(cleanClient);
+        db.payees.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      }
+    }
+
+    AuditLogManager.instance.logAsync(
+      dbPath: dbPath,
+      action: isNew ? AuditAction.create : AuditAction.update,
+      entity: AuditEntity.transaction,
+      id: effective.id,
+      summary:
+          '${isNew ? "Registrou" : "Atualizou"} NF ${effective.number} (${effective.competenceYM}) — ${brl(effective.amountCents)}',
+    );
+
+    if (isPjSimplesEnabled && pjProfile.autoScheduleDasInCash) {
+      if (previousComp != null && previousComp != effective.competenceYM) {
+        if (syncScheduledDasForMonth(previousComp, persist: false)) {
+          txModified = true;
+        }
+      }
+      if (syncScheduledDasForMonth(effective.competenceYM, persist: false)) {
+        txModified = true;
+      }
+    }
+
+    if (txModified) {
+      rebuildIndexes();
+    }
+    save();
+    _notify();
+  }
+
+  void deletePjInvoice(
+    String id, {
+    bool deleteLinkedTransactions = false,
+  }) {
+    final idx = db.pjInvoices.indexWhere((i) => i.id == id);
+    if (idx < 0) return;
+    final removed = db.pjInvoices.removeAt(idx);
+    bool txModified = false;
+
+    if (deleteLinkedTransactions && removed.linkedTxIds.isNotEmpty) {
+      final targetIds = removed.linkedTxIds.toSet();
+      final prevLen = db.txs.length;
+      db.txs.removeWhere(
+        (t) => t.auto != true && targetIds.contains(t.id),
+      );
+      if (db.txs.length != prevLen) {
+        txModified = true;
+      }
+    }
+
+    AuditLogManager.instance.logAsync(
+      dbPath: dbPath,
+      action: AuditAction.delete,
+      entity: AuditEntity.transaction,
+      id: removed.id,
+      summary:
+          'Excluiu NF ${removed.number} (${removed.competenceYM}) — ${brl(removed.amountCents)}${deleteLinkedTransactions ? " + lançamento(s) vinculado(s)" : ""}',
+    );
+    if (isPjSimplesEnabled && pjProfile.autoScheduleDasInCash) {
+      if (syncScheduledDasForMonth(removed.competenceYM, persist: false)) {
+        txModified = true;
+      }
+    }
+    if (txModified) {
+      rebuildIndexes();
+    }
+    save();
+    _notify();
+  }
+
+  /// Copia uma NF existente para um ou mais meses consecutivos usando numeração
+  /// sequencial a partir da última NF cadastrada (ou `startingNumber`).
+  List<PjInvoiceRecord> copyPjInvoiceToMonths({
+    required PjInvoiceRecord source,
+    required String startMonthYM,
+    required int monthCount,
+    int? startingNumber,
+    int? issueDay,
+    bool createReceivableTx = false,
+    String? receivableAccountId,
+  }) {
+    final count = monthCount.clamp(1, 24);
+    final baseNum = startingNumber ??
+        (int.tryParse(SimplesNacionalEngine.nextInvoiceNumber(
+              db.pjInvoices,
+              referenceMonthYM: startMonthYM,
+            )) ??
+            1);
+    final resolvedIssueDay =
+        (issueDay ?? (DateTime.tryParse(source.issueDate)?.day ?? 1))
+            .clamp(1, 31);
+
+    int? sourceReceiptMonthDelta;
+    if (source.expectedReceiptDate != null &&
+        source.expectedReceiptDate!.length >= 7 &&
+        source.issueDate.length >= 7) {
+      final iss = DateTime.tryParse('${source.issueDate.substring(0, 7)}-01');
+      final exp = DateTime.tryParse(
+          '${source.expectedReceiptDate!.substring(0, 7)}-01');
+      if (iss != null && exp != null) {
+        sourceReceiptMonthDelta =
+            (exp.year - iss.year) * 12 + (exp.month - iss.month);
+      }
+    }
+
+    final accId = _resolvePjAccountId(receivableAccountId);
+    final catName = _resolveIncomeCategory(null);
+    final created = <PjInvoiceRecord>[];
+    final touchedMonths = <String>{};
+    bool txModified = false;
+
+    for (int i = 0; i < count; i++) {
+      final targetYM = SimplesNacionalEngine.addMonthsYM(startMonthYM, i);
+      final targetIssueIso = SimplesNacionalEngine.shiftDateToMonthYM(
+        '${targetYM}-${resolvedIssueDay.toString().padLeft(2, '0')}',
+        targetYM,
+      );
+
+      String? targetExpectedIso;
+      if (pjProfile.defaultReceiptDay != null) {
+        targetExpectedIso = SimplesNacionalEngine.computeDefaultReceiptDateIso(
+          issueDateIso: targetIssueIso,
+          defaultReceiptDay: pjProfile.defaultReceiptDay,
+          defaultReceiptMonthOffset: pjProfile.defaultReceiptMonthOffset,
+        );
+      } else if (source.expectedReceiptDate != null &&
+          source.expectedReceiptDate!.isNotEmpty) {
+        final expYM = SimplesNacionalEngine.addMonthsYM(
+          targetYM,
+          sourceReceiptMonthDelta ?? 0,
+        );
+        targetExpectedIso = SimplesNacionalEngine.shiftDateToMonthYM(
+          source.expectedReceiptDate!,
+          expYM,
+        );
+      }
+
+      final newNumber = '${baseNum + i}';
+      final linkedIds = <String>[];
+      if (createReceivableTx && source.amountCents > 0) {
+        final newTxId = uid();
+        final txDate = (targetExpectedIso != null && targetExpectedIso.isNotEmpty)
+            ? targetExpectedIso
+            : targetIssueIso;
+        final nfLabel = 'NF $newNumber';
+        final memoText = source.description.isNotEmpty
+            ? '$nfLabel — ${source.description}'
+            : nfLabel;
+        db.txs.add(
+          Transaction(
+            id: newTxId,
+            acc: accId,
+            date: txDate,
+            payee: source.clientName.isNotEmpty ? source.clientName : 'Cliente',
+            cat: catName,
+            memo: memoText,
+            amt: source.amountCents.abs(),
+            rec: false,
+          ),
+        );
+        linkedIds.add(newTxId);
+        txModified = true;
+      }
+
+      final rec = PjInvoiceRecord(
+        number: newNumber,
+        issueDate: targetIssueIso,
+        competenceYM: targetYM,
+        clientName: source.clientName,
+        description: source.description,
+        amountCents: source.amountCents,
+        annexMode: source.annexMode,
+        expectedReceiptDate: targetExpectedIso,
+        canceled: false,
+        linkedTxIds: linkedIds,
+      );
+      db.pjInvoices.add(rec);
+      created.add(rec);
+      touchedMonths.add(targetYM);
+    }
+
+    if (isPjSimplesEnabled && pjProfile.autoScheduleDasInCash) {
+      for (final ym in touchedMonths) {
+        if (syncScheduledDasForMonth(ym, persist: false)) {
+          txModified = true;
+        }
+      }
+    }
+
+    AuditLogManager.instance.logAsync(
+      dbPath: dbPath,
+      action: AuditAction.create,
+      entity: AuditEntity.transaction,
+      summary:
+          'Copiou NF ${source.number} para $count mês(es) a partir de $startMonthYM (NFs ${created.first.number}..${created.last.number})',
+    );
+
+    if (txModified) {
+      rebuildIndexes();
+    }
+    save();
+    _notify();
+    return created;
+  }
+
+  void linkPjInvoiceTransactions(String invoiceId, List<String> txIds) {
+    final idx = db.pjInvoices.indexWhere((i) => i.id == invoiceId);
+    if (idx < 0) return;
+    final cleaned = txIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .toList();
+    db.pjInvoices[idx] = db.pjInvoices[idx].copyWith(linkedTxIds: cleaned);
+    save();
+    _notify();
+  }
+
+  PjInvoiceRecord? linkedInvoiceForTx(String txId) {
+    for (final inv in db.pjInvoices) {
+      if (inv.linkedTxIds.contains(txId)) return inv;
+    }
+    return null;
+  }
+
+  ({String type, String monthYM, String title, String subtitle, bool isPaid})?
+      linkedPjObligationForTx(String txId) {
+    for (final d in db.pjDasRecords) {
+      if (d.linkedTxId == txId) {
+        return (
+          type: 'das',
+          monthYM: d.monthYM,
+          title: 'DAS Simples Nacional · Competência ${fmtMonth(d.monthYM)}',
+          subtitle: d.isPaid
+              ? 'Status: Pago (${brl(d.paidAmountCents)}) · Vencimento ${fmtDate(d.dueDate)}'
+              : 'Status: Agendado (${brl(d.calculatedAmountCents)}) · Vencimento ${fmtDate(d.dueDate)}',
+          isPaid: d.isPaid,
+        );
+      }
+    }
+    for (final p in db.pjPayrolls) {
+      if (p.proLaboreTxId == txId) {
+        return (
+          type: 'prolabore',
+          monthYM: p.monthYM,
+          title: 'Pró-labore Líquido · Competência ${fmtMonth(p.monthYM)}',
+          subtitle:
+              'Bruto ${brl(p.proLaboreGrossCents)} · INSS ${brl(p.inssCents)}${p.irrfCents > 0 ? " · IRRF ${brl(p.irrfCents)}" : ""}',
+          isPaid: false,
+        );
+      }
+      if (p.inssTxId == txId) {
+        return (
+          type: 'inss',
+          monthYM: p.monthYM,
+          title:
+              'INSS sobre Pró-labore (11%) · Competência ${fmtMonth(p.monthYM)}',
+          subtitle:
+              'Base Pró-labore ${brl(p.proLaboreGrossCents)} · Gerado pela folha PJ',
+          isPaid: false,
+        );
+      }
+      if (p.irrfTxId == txId) {
+        return (
+          type: 'irrf',
+          monthYM: p.monthYM,
+          title: 'IRRF sobre Pró-labore · Competência ${fmtMonth(p.monthYM)}',
+          subtitle:
+              'Base Pró-labore ${brl(p.proLaboreGrossCents)} · Gerado pela folha PJ',
+          isPaid: false,
+        );
+      }
+    }
+    return null;
+  }
+
+  void attachTxToPjInvoice(String txId, String? invoiceId) {
+    bool changed = false;
+    for (int i = 0; i < db.pjInvoices.length; i++) {
+      final inv = db.pjInvoices[i];
+      if (inv.id == invoiceId) {
+        if (!inv.linkedTxIds.contains(txId)) {
+          db.pjInvoices[i] =
+              inv.copyWith(linkedTxIds: [...inv.linkedTxIds, txId]);
+          changed = true;
+        }
+      } else if (inv.linkedTxIds.contains(txId)) {
+        db.pjInvoices[i] = inv.copyWith(
+          linkedTxIds: inv.linkedTxIds.where((id) => id != txId).toList(),
+        );
+        changed = true;
+      }
+    }
+    if (changed) {
+      save();
+      _notify();
+    }
+  }
+
+  String? _upsertScheduledPayrollTx({
+    required String? existingTxId,
+    required String accId,
+    required String dateIso,
+    required String payee,
+    required String cat,
+    required String memo,
+    required int absAmountCents,
+  }) {
+    if (absAmountCents <= 0) {
+      if (existingTxId != null) {
+        final idx = db.txs.indexWhere((t) => t.id == existingTxId && !t.rec);
+        if (idx >= 0) db.txs.removeAt(idx);
+      }
+      return null;
+    }
+    if (existingTxId != null) {
+      final idx = db.txs.indexWhere((t) => t.id == existingTxId);
+      if (idx >= 0) {
+        if (!db.txs[idx].rec) {
+          db.txs[idx] = db.txs[idx].copyWith(
+            acc: accId,
+            date: dateIso,
+            payee: payee,
+            cat: cat,
+            memo: memo,
+            amt: -absAmountCents.abs(),
+          );
+        }
+        return existingTxId;
+      }
+    }
+    final newId = uid();
+    db.txs.add(
+      Transaction(
+        id: newId,
+        acc: accId,
+        date: dateIso,
+        payee: payee,
+        cat: cat,
+        memo: memo,
+        amt: -absAmountCents.abs(),
+        rec: false,
+      ),
+    );
+    return newId;
+  }
+
+  void upsertPjPayroll(
+    PjPayrollRecord payroll, {
+    bool syncCashTransactions = false,
+    String? accountId,
+    String? payeeName,
+  }) {
+    var effective = payroll;
+    bool txModified = false;
+
+    final existingIdx = db.pjPayrolls.indexWhere(
+        (p) => p.id == effective.id || p.monthYM == effective.monthYM);
+    final prev = existingIdx >= 0 ? db.pjPayrolls[existingIdx] : null;
+
+    if (syncCashTransactions && effective.proLaboreGrossCents > 0) {
+      final nextYM = SimplesNacionalEngine.addMonthsYM(effective.monthYM, 1);
+      final accId = _resolvePjAccountId(accountId);
+      final proLaboreCat =
+          _resolveExpenseCategory(pjProfile.defaultProLaboreCategory);
+      final inssCat = _resolveExpenseCategory(pjProfile.defaultInssCategory);
+      final partnerPayee = (payeeName != null && payeeName.trim().isNotEmpty)
+          ? payeeName.trim()
+          : (effective.proLaborePayee ??
+              pjProfile.defaultProLaborePayee ??
+              'Sócio (Pró-labore)');
+
+      final netTxId = _upsertScheduledPayrollTx(
+        existingTxId: effective.proLaboreTxId ?? prev?.proLaboreTxId,
+        accId: accId,
+        dateIso: '$nextYM-01',
+        payee: partnerPayee,
+        cat: proLaboreCat,
+        memo: 'Pró-labore líquido competência ${effective.monthYM}',
+        absAmountCents: effective.netProLaboreCents,
+      );
+      final inssTxId = _upsertScheduledPayrollTx(
+        existingTxId: effective.inssTxId ?? prev?.inssTxId,
+        accId: accId,
+        dateIso: '$nextYM-20',
+        payee: 'Receita Federal — INSS Pró-labore',
+        cat: inssCat,
+        memo: 'INSS 11% s/ Pró-labore competência ${effective.monthYM}',
+        absAmountCents: effective.inssCents,
+      );
+      final irrfTxId = _upsertScheduledPayrollTx(
+        existingTxId: effective.irrfTxId ?? prev?.irrfTxId,
+        accId: accId,
+        dateIso: '$nextYM-20',
+        payee: 'Receita Federal — IRRF Pró-labore',
+        cat: inssCat,
+        memo: 'IRRF s/ Pró-labore competência ${effective.monthYM}',
+        absAmountCents: effective.irrfCents,
+      );
+
+      final linked = <String>{
+        ...effective.linkedTxIds,
+        if (netTxId != null) netTxId,
+        if (inssTxId != null) inssTxId,
+        if (irrfTxId != null) irrfTxId,
+      }.toList();
+
+      effective = effective.copyWith(
+        proLaborePayee: partnerPayee,
+        proLaboreTxId: netTxId,
+        clearProLaboreTxId: netTxId == null,
+        inssTxId: inssTxId,
+        clearInssTxId: inssTxId == null,
+        irrfTxId: irrfTxId,
+        clearIrrfTxId: irrfTxId == null,
+        linkedTxIds: linked,
+      );
+      txModified = true;
+    }
+
+    if (existingIdx < 0) {
+      db.pjPayrolls.add(effective);
+    } else {
+      db.pjPayrolls[existingIdx] = effective;
+    }
+
+    if (txModified) {
+      rebuildIndexes();
+    }
+    save();
+    _notify();
+  }
+
+  void deletePjPayroll(String id) {
+    db.pjPayrolls.removeWhere((p) => p.id == id);
+    save();
+    _notify();
+  }
+
+  void repeatProLaboreForMonth(
+    String monthYM, {
+    int? amountCents,
+    bool syncCashTransactions = true,
+  }) {
+    final amt = amountCents ?? pjProfile.defaultProLaboreGrossCents;
+    if (amt <= 0) return;
+    final taxes = SimplesNacionalEngine.computeProLaboreTaxes(amt);
+    upsertPjPayroll(
+      PjPayrollRecord(
+        id: 'pay_$monthYM',
+        monthYM: monthYM,
+        proLaboreGrossCents: amt,
+        inssCents: taxes.inssCents,
+        irrfCents: taxes.irrfCents,
+        proLaborePayee: pjProfile.defaultProLaborePayee,
+        memo: 'Pró-labore mensal',
+      ),
+      syncCashTransactions: syncCashTransactions,
+    );
+  }
+
+  void savePjMonthlyHistoryBatch(
+    Map<String, ({int grossRevenueCents, int payrollGrossCents})> entries,
+  ) {
+    final current = db.pjProfile ?? PjSimplesProfile(enabled: true);
+    final updatedHist =
+        Map<String, PjMonthlyHistoryEntry>.from(current.monthlyHistory);
+    entries.forEach((ym, val) {
+      final cleanYm = ym.trim();
+      if (cleanYm.isEmpty) return;
+      if (val.grossRevenueCents <= 0 && val.payrollGrossCents <= 0) {
+        updatedHist.remove(cleanYm);
+      } else {
+        updatedHist[cleanYm] = PjMonthlyHistoryEntry(
+          monthYM: cleanYm,
+          grossRevenueCents: val.grossRevenueCents,
+          payrollGrossCents: val.payrollGrossCents,
+        );
+      }
+    });
+    db.pjProfile = current.copyWith(monthlyHistory: updatedHist);
+    save();
+    _notify();
+  }
+
+  void markPjDasAsPaid({
+    required String monthYM,
+    required int paidAmountCents,
+    required String paidDate,
+    int? calculatedAmountCents,
+    String? payFromAccountId,
+    String memo = '',
+  }) {
+    final existingIdx = db.pjDasRecords.indexWhere((d) => d.monthYM == monthYM);
+    final existing = existingIdx >= 0 ? db.pjDasRecords[existingIdx] : null;
+    String? linkedTxId = existing?.linkedTxId;
+    bool txModified = false;
+
+    final catName = _resolveExpenseCategory(pjProfile.defaultDasCategory);
+
+    if (linkedTxId != null) {
+      final txIdx = db.txs.indexWhere((t) => t.id == linkedTxId);
+      if (txIdx >= 0) {
+        final targetAcc = (payFromAccountId != null &&
+                payFromAccountId.trim().isNotEmpty &&
+                accById(payFromAccountId.trim()) != null)
+            ? payFromAccountId.trim()
+            : db.txs[txIdx].acc;
+        final prevPayee = db.txs[txIdx].payee;
+        final normalizedPayee =
+            prevPayee.startsWith('Receita Federal — DAS Simples Nacional')
+                ? 'Receita Federal — DAS Simples Nacional'
+                : prevPayee;
+        final resolvedMemo = memo.isNotEmpty
+            ? (memo.contains(monthYM) ? memo : '$memo (competência $monthYM)')
+            : 'Pagamento DAS Simples Nacional competência $monthYM';
+        db.txs[txIdx] = db.txs[txIdx].copyWith(
+          acc: targetAcc,
+          date: paidDate,
+          payee: normalizedPayee,
+          cat: catName,
+          amt: -paidAmountCents.abs(),
+          rec: true,
+          memo: resolvedMemo,
+        );
+        txModified = true;
+      } else {
+        linkedTxId = null;
+      }
+    }
+
+    if (linkedTxId == null &&
+        payFromAccountId != null &&
+        payFromAccountId.trim().isNotEmpty) {
+      final acc = accById(payFromAccountId.trim());
+      if (acc != null) {
+        final txId = uid();
+        final resolvedMemo = memo.isNotEmpty
+            ? (memo.contains(monthYM) ? memo : '$memo (competência $monthYM)')
+            : 'Pagamento DAS Simples Nacional competência $monthYM';
+        db.txs.add(
+          Transaction(
+            id: txId,
+            acc: acc.id,
+            date: paidDate,
+            payee: 'Receita Federal — DAS Simples Nacional',
+            cat: catName,
+            memo: resolvedMemo,
+            amt: -paidAmountCents.abs(),
+            rec: true,
+          ),
+        );
+        linkedTxId = txId;
+        txModified = true;
+      }
+    }
+
+    final dueDate = SimplesNacionalEngine.dasDueDateForMonth(monthYM);
+    db.pjDasRecords.removeWhere((d) => d.monthYM == monthYM);
+    db.pjDasRecords.add(
+      PjDasRecord(
+        id: 'das_$monthYM',
+        monthYM: monthYM,
+        calculatedAmountCents:
+            (calculatedAmountCents ?? existing?.calculatedAmountCents ?? paidAmountCents)
+                .abs(),
+        paidAmountCents: paidAmountCents.abs(),
+        dueDate: dueDate,
+        paidDate: paidDate,
+        linkedTxId: linkedTxId,
+        memo: memo,
+      ),
+    );
+    if (txModified) {
+      rebuildIndexes();
+    }
+    save();
+    _notify();
+  }
+
+  void deletePjDasRecord(String id) {
+    db.pjDasRecords.removeWhere((d) => d.id == id);
+    save();
+    _notify();
+  }
+
+  ({int importedCount, int linkedCount, int createdTxCount})
+      importPjInvoicesBatch({
+    required List<PjInvoiceImportDraft> drafts,
+    required String targetAccountId,
+    required String targetCategory,
+    bool markCreatedTxAsReconciled = false,
+    bool syncDasForCurrentAndFutureMonths = true,
+  }) {
+    final selected = drafts.where((d) => d.selected).toList();
+    if (selected.isEmpty) {
+      return (importedCount: 0, linkedCount: 0, createdTxCount: 0);
+    }
+
+    final accId = _resolvePjAccountId(targetAccountId);
+    final catName = _resolveIncomeCategory(targetCategory);
+
+    int importedCount = 0;
+    int linkedCount = 0;
+    int createdTxCount = 0;
+    bool txModified = false;
+    bool payeesModified = false;
+    final touchedMonths = <String>{};
+
+    for (final d in selected) {
+      final linkedIds = <String>[];
+
+      if (d.cashAction == PjImportCashAction.linkExisting &&
+          d.matchedTxId != null &&
+          d.matchedTxId!.isNotEmpty) {
+        linkedIds.add(d.matchedTxId!);
+        linkedCount++;
+      } else if (d.cashAction == PjImportCashAction.createReceivable &&
+          !d.canceled &&
+          d.amountCents > 0) {
+        final newTxId = uid();
+        final txDate = (d.expectedReceiptDate != null &&
+                d.expectedReceiptDate!.isNotEmpty)
+            ? d.expectedReceiptDate!
+            : d.issueDate;
+        final nfLabel = d.number.isNotEmpty ? 'NF ${d.number}' : 'NF';
+        final memoText = d.description.isNotEmpty
+            ? '$nfLabel — ${d.description}'
+            : nfLabel;
+        db.txs.add(
+          Transaction(
+            id: newTxId,
+            acc: accId,
+            date: txDate,
+            payee: d.clientName.isNotEmpty ? d.clientName : 'Cliente',
+            cat: catName,
+            memo: memoText,
+            amt: d.amountCents.abs(),
+            rec: markCreatedTxAsReconciled,
+          ),
+        );
+        linkedIds.add(newTxId);
+        createdTxCount++;
+        txModified = true;
+      }
+
+      db.pjInvoices.add(
+        PjInvoiceRecord(
+          number: d.number,
+          issueDate: d.issueDate,
+          competenceYM: d.competenceYM,
+          clientName: d.clientName,
+          description: d.description,
+          amountCents: d.amountCents,
+          annexMode: d.annexMode,
+          expectedReceiptDate: d.expectedReceiptDate,
+          canceled: d.canceled,
+          linkedTxIds: linkedIds,
+        ),
+      );
+      if (d.competenceYM.isNotEmpty) touchedMonths.add(d.competenceYM);
+      importedCount++;
+
+      final cleanClient = d.clientName.trim();
+      if (cleanClient.isNotEmpty &&
+          !db.payees.any((p) => p.toLowerCase() == cleanClient.toLowerCase())) {
+        db.payees.add(cleanClient);
+        payeesModified = true;
+      }
+    }
+
+    if (payeesModified) {
+      db.payees.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    }
+
+    if (syncDasForCurrentAndFutureMonths &&
+        isPjSimplesEnabled &&
+        pjProfile.autoScheduleDasInCash) {
+      final currentYM = todayISO().substring(0, 7);
+      for (final ym in touchedMonths) {
+        if (ym.compareTo(currentYM) >= 0) {
+          if (syncScheduledDasForMonth(ym, persist: false)) {
+            txModified = true;
+          }
+        }
+      }
+    }
+
+    if (txModified) {
+      rebuildIndexes();
+    }
+
+    AuditLogManager.instance.logAsync(
+      dbPath: dbPath,
+      action: AuditAction.importBatch,
+      entity: AuditEntity.transaction,
+      summary:
+          'Importou $importedCount NF(s) PJ ($linkedCount vinculada(s), $createdTxCount lançamento(s) gerado(s))',
+    );
+
+    save();
+    _notify();
+    return (
+      importedCount: importedCount,
+      linkedCount: linkedCount,
+      createdTxCount: createdTxCount,
+    );
+  }
+}

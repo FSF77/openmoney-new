@@ -15,8 +15,8 @@
 
 | Plataforma | Versão | Pacote / Instalador | Tamanho | Data |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **macOS** | **v2026.12.20** (Build 225) | [⬇️ Baixar OpenMoney-macOS-2026.12.20.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip) | ~13 MB | 20/12/2026 |
-| 🪟 **Windows** | **v2026.12.20** (Build 225) | [⬇️ Baixar OpenMoney-Windows-2026.12.20.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip) | ~14 MB | 20/12/2026 |
+| 🍏 **macOS** | **v2026.12.20** (Build 226) | [⬇️ Baixar OpenMoney-macOS-2026.12.20.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip) | ~13 MB | 20/12/2026 |
+| 🪟 **Windows** | **v2026.12.20** (Build 226) | [⬇️ Baixar OpenMoney-Windows-2026.12.20.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip) | ~14 MB | 20/12/2026 |
 | 🌐 **Web** | **v2026.12.20** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 20/12/2026 |
 ### ⚡ Instalação Rápida via Terminal / PowerShell
 
@@ -55,6 +55,7 @@ O **OpenMoney** combina o poder de controle financeiro e o rigor contábil do cl
 - **🧾 Importação Inteligente de Comprovantes via OCR & IA Multimodal (macOS & Windows)**: Varredura de pastas de recibos, faturas e cupons fiscais (PDF e imagens). Utiliza OCR nativo (Apple Vision no macOS / Windows.Media.Ocr no Windows) e Inteligência Artificial multimodal (Google Gemini Flash com modelo BYOK) com tela de conferência em Split View e arquivamento automático para subpasta `processados/`.
 - **📊 Controle Financeiro Rigoroso**: Saldo Real vs. Previsto, conciliação de lançamentos, gestão de faturas de cartão de crédito com pagamento parcial/adiantamento, lançamentos recorrentes, parcelamentos inteligentes, limites de gastos e relatórios analíticos detalhados.
 - **📈 Carteira de Investimentos Completa (Ações, FIIs, ETFs, BDRs, Renda Fixa, Tesouro Direto, Fundos CVM, Previdência PGBL/VGBL e Cripto)**: Controle multi-corretora com Preço Médio de compra e venda, lucro realizado, **busca e seleção assistida de ativos em todas as classes** (catálogo oficial CVM FIF com 25 mil+ fundos, títulos vigentes do Tesouro Direto com vencimento exato, busca por nome/ticker na B3/Exterior, CoinGecko e modelos rápidos de Renda Fixa), proventos B3/Fundamentus com provisionamento mensal até Dezembro do ano seguinte, planos de aportes mensais, IOF/IR regressivo automático (incluindo *Come-cotas* e tabela PGBL/VGBL), cotações/indicadores online (Yahoo, BCB CDI/Selic/IPCA, Binance/Coinbase/Mercado Bitcoin e CVM), importação de planilhas B3 (`.xlsx`/`.csv`), saldo atualizado (`Caixa Livre + Carteira`) no Dashboard e exportação PDF A4/CSV.
+- **🏢 Modo Empresa — Simples Nacional (Opcional e Isolado por Base — ADR 046)**: Para bases dedicadas a empresas no **Simples Nacional**, permite ativar exclusivamente naquela base (ocultando *Fiscal & IRPF* apenas nessa base) o controle de **Faturamento Bruto por Competência (Notas Fiscais)** desacoplado do caixa, **importação em lote (XML, ZIP, pasta e CSV)** com conciliação multi-conta, **cópia de NFs para múltiplos meses**, **previsão padrão de recebimento** e numeração sequencial inteligente por competência, **Pró-labore / Folha 12M (`FS12`)**, **Fator R (`>= 28%`)**, cálculo automático do **DAS** nas 6 faixas dos **Anexos III e V** (`((A × B) − C) / A`), agendamento automático de **DAS (dia 20), Pró-labore líquido (dia 01), INSS 11% e IRRF (dia 20)** no caixa com rastreabilidade nos lançamentos, simulador preventivo de Pró-labore, exportação PDF A4/CSV (refletindo o valor pago do DAS) e paridade no Servidor MCP — sem qualquer impacto em bases Pessoa Física.
 
 ---
 
@@ -885,6 +886,7 @@ OpenMoneyFlutter/
 - [Guia do Usuário: Catálogo e Seletor de Favorecidos](docs/manual/guia-favorecidos.md)
 - [Guia do Usuário: Conciliação Bancária e de Faturas via Extrato OFX](docs/manual/guia-conciliacao-bancaria-ofx.md)
 - [Guia do Usuário: Contas Multi-Moeda, Câmbio e Cotações Históricas](docs/manual/guia-multi-moeda-e-cambio.md)
+- [Guia do Usuário: Controle de Empresa (PJ), Simples Nacional (DAS) e Fator R](docs/manual/guia-empresa-simples-nacional-e-das.md)
 - [Guia do Usuário: Dashboard Geral, Cockpit e Central de Personalização](docs/manual/guia-dashboard-e-personalizacao.md)
 - [Guia do Usuário: Filtros Avançados e Edição em Massa (Lote)](docs/manual/guia-edicao-em-massa.md)
 - [Guia do Usuário: Gestão e Acompanhamento de Previsões Orçamentárias](docs/manual/guia-gestao-de-previsoes.md)
@@ -942,6 +944,7 @@ OpenMoneyFlutter/
 - [ADR 043: Modularização do Backend Cloudflare, Pipeline de CI e Otimização de Rebuilds](docs/adr/043-cloudflare-backend-modularization-and-ci-pipeline.md)
 - [ADR 044: Abas de Múltiplas Bases e Contas no Desktop](docs/adr/044-desktop-workspace-tabs.md)
 - [ADR 045: Motor de Inteligência Tributária, Apuração de DARF e Espelho Anual do IRPF](docs/adr/045-tax-intelligence-and-irpf-engine.md)
+- [ADR 046: Modo Empresa (PJ) com Faturamento Bruto, Simples Nacional (DAS) e Fator R Isolado por Base](docs/adr/046-pj-simples-nacional-gross-billing-and-fator-r.md)
 
 ---
 

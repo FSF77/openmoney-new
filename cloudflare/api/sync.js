@@ -21,6 +21,9 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   if (!Array.isArray(payloadObj.investOps)) payloadObj.investOps = [];
   if (!Array.isArray(payloadObj.investPlans)) payloadObj.investPlans = [];
   if (!Array.isArray(payloadObj.taxDarfs)) payloadObj.taxDarfs = [];
+  if (!Array.isArray(payloadObj.pjInvoices)) payloadObj.pjInvoices = [];
+  if (!Array.isArray(payloadObj.pjPayrolls)) payloadObj.pjPayrolls = [];
+  if (!Array.isArray(payloadObj.pjDasRecords)) payloadObj.pjDasRecords = [];
   if (!Array.isArray(payloadObj.tags)) payloadObj.tags = [];
   if (!Array.isArray(payloadObj.payees)) payloadObj.payees = [];
   if (!payloadObj.budgets || typeof payloadObj.budgets !== "object") {
@@ -38,6 +41,9 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   let investOpMap = null;
   let investPlanMap = null;
   let taxDarfMap = null;
+  let pjInvoiceMap = null;
+  let pjPayrollMap = null;
+  let pjDasMap = null;
   let pendingAccountOrder = null;
 
   for (const ch of changes) {
@@ -179,6 +185,42 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
       } else {
         taxDarfMap.set(id, ch.data);
       }
+    } else if (coll === "pjInvoices") {
+      if (!pjInvoiceMap) {
+        pjInvoiceMap = new Map();
+        for (const inv of payloadObj.pjInvoices) {
+          if (inv && inv.id !== undefined) pjInvoiceMap.set(String(inv.id), inv);
+        }
+      }
+      if (isDel) {
+        pjInvoiceMap.delete(id);
+      } else {
+        pjInvoiceMap.set(id, ch.data);
+      }
+    } else if (coll === "pjPayrolls") {
+      if (!pjPayrollMap) {
+        pjPayrollMap = new Map();
+        for (const pay of payloadObj.pjPayrolls) {
+          if (pay && pay.id !== undefined) pjPayrollMap.set(String(pay.id), pay);
+        }
+      }
+      if (isDel) {
+        pjPayrollMap.delete(id);
+      } else {
+        pjPayrollMap.set(id, ch.data);
+      }
+    } else if (coll === "pjDasRecords") {
+      if (!pjDasMap) {
+        pjDasMap = new Map();
+        for (const das of payloadObj.pjDasRecords) {
+          if (das && das.id !== undefined) pjDasMap.set(String(das.id), das);
+        }
+      }
+      if (isDel) {
+        pjDasMap.delete(id);
+      } else {
+        pjDasMap.set(id, ch.data);
+      }
     } else if (coll === "meta") {
       if (id === "predMode" && !isDel) {
         payloadObj.predMode = ch.data === "invoice" ? "invoice" : "month";
@@ -191,6 +233,12 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
           delete payloadObj.taxProfile;
         } else if (ch.data && typeof ch.data === "object") {
           payloadObj.taxProfile = ch.data;
+        }
+      } else if (id === "pjProfile") {
+        if (isDel) {
+          delete payloadObj.pjProfile;
+        } else if (ch.data && typeof ch.data === "object") {
+          payloadObj.pjProfile = ch.data;
         }
       }
     } else if (coll === "prefs") {
@@ -208,6 +256,9 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   if (investOpMap) payloadObj.investOps = Array.from(investOpMap.values());
   if (investPlanMap) payloadObj.investPlans = Array.from(investPlanMap.values());
   if (taxDarfMap) payloadObj.taxDarfs = Array.from(taxDarfMap.values());
+  if (pjInvoiceMap) payloadObj.pjInvoices = Array.from(pjInvoiceMap.values());
+  if (pjPayrollMap) payloadObj.pjPayrolls = Array.from(pjPayrollMap.values());
+  if (pjDasMap) payloadObj.pjDasRecords = Array.from(pjDasMap.values());
 
   if (pendingAccountOrder && Array.isArray(payloadObj.accounts)) {
     const byId = new Map();

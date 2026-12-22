@@ -153,6 +153,7 @@ extension MoneyStorePreferences on MoneyStore {
         dashboardWidgetsOrder = list;
         for (final k in [
           'patrimony',
+          'pjSimples',
           'aiInsights',
           'accounts',
           'investments',
@@ -166,7 +167,9 @@ extension MoneyStorePreferences on MoneyStore {
             final patIdx = dashboardWidgetsOrder.indexOf('patrimony');
             final accIdx = dashboardWidgetsOrder.indexOf('accounts');
             final dueIdx = dashboardWidgetsOrder.indexOf('dueBills');
-            if (k == 'aiInsights' && patIdx != -1) {
+            if (k == 'pjSimples' && patIdx != -1) {
+              dashboardWidgetsOrder.insert(patIdx + 1, k);
+            } else if (k == 'aiInsights' && patIdx != -1) {
               dashboardWidgetsOrder.insert(patIdx + 1, k);
             } else if (k == 'investments' && accIdx != -1) {
               dashboardWidgetsOrder.insert(accIdx + 1, k);

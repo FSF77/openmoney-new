@@ -1,0 +1,832 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openmoney/models/openmoney_models.dart';
+import 'package:openmoney/services/pdf_report_generator.dart';
+import 'package:openmoney/services/simples_nacional_engine.dart';
+import 'package:openmoney/services/sync_engine.dart';
+import 'package:openmoney/store/money_store.dart';
+
+void main() {
+  group('SimplesNacionalEngine — Cálculo Oficial & Fator R', () {
+    test('Anexo III Faixa 2 (180k–360k): B=11,20%, C=R\$ 9.360,00', () {
+      // RBT12 = R$ 240.000,00 (R$ 20.000/mês nos 12 meses anteriores)
+      final hist = <String, PjMonthlyHistoryEntry>{};
+      for (int m = 1; m <= 12; m++) {
+        final ym = '2025-${m.toString().padLeft(2, '0')}';
+        hist[ym] = PjMonthlyHistoryEntry(
+          monthYM: ym,
+          grossRevenueCents: 2000000, // R$ 20.000,00
+        );
+      }
+
+      final db = Database(
+        pjProfile: PjSimplesProfile(
+          enabled: true,
+          companyName: 'Minha Empresa LTDA',
+          monthlyHistory: hist,
+        ),
+        pjInvoices: [
+          PjInvoiceRecord(
+            id: 'nf_1',
+            number: '101',
+            issueDate: '2026-01-10',
+            competenceYM: '2026-01',
+            clientName: 'Cliente A',
+            amountCents: 2000000, // R$ 20.000,00
+            annexMode: SimplesAnnexMode.anexo3,
+          ),
+        ],
+      );
+
+      final summary = SimplesNacionalEngine.computeMonth(
+        db,
+        '2026-01',
+        todayIso: '2026-01-15',
+      );
+
+      // A = 240.000 -> ((240.000 * 11,20%) - 9.360) / 240.000 = 7,30%
+      // DAS = 20.000 * 7,30% = R$ 1.460,00 (146000 centavos)
+      expect(summary.effectiveRbt12Cents, 24000000);
+      expect(summary.anexo3Bracket.bracket, 2);
+      expect(summary.anexo3EffectiveRate, closeTo(0.073, 1e-6));
+      expect(summary.totalMonthRevenueCents, 2000000);
+      expect(summary.totalDasCents, 146000);
+    });
+
+    test('Anexo III Faixa 3 (360k–720k): B=13,50%, C=R\$ 17.640,00', () {
+      // RBT12 = R$ 480.000,00 (R$ 40.000/mês nos 12 meses anteriores)
+      final hist = <String, PjMonthlyHistoryEntry>{};
+      for (int m = 1; m <= 12; m++) {
+        final ym = '2025-${m.toString().padLeft(2, '0')}';
+        hist[ym] = PjMonthlyHistoryEntry(
+          monthYM: ym,
+          grossRevenueCents: 4000000, // R$ 40.000,00
+        );
+      }
+
+      final db = Database(
+        pjProfile: PjSimplesProfile(
+          enabled: true,
+          monthlyHistory: hist,
+        ),
+        pjInvoices: [
+          PjInvoiceRecord(
+            id: 'nf_2',
+            number: '201',
+            issueDate: '2026-01-20',
+            competenceYM: '2026-01',
+            clientName: 'Cliente B',
+            amountCents: 4000000, // R$ 40.000,00
+            annexMode: SimplesAnnexMode.anexo3,
+          ),
+        ],
+      );
+
+      final summary = SimplesNacionalEngine.computeMonth(
+        db,
+        '2026-01',
+        todayIso: '2026-01-25',
+      );
+
+      // A = 480.000 -> ((480.000 * 13,50%) - 17.640) / 480.000 = 9,825%
+      // DAS = 40.000 * 9,825% = R$ 3.930,00 (393000 centavos)
+      expect(summary.effectiveRbt12Cents, 48000000);
+      expect(summary.anexo3Bracket.bracket, 3);
+      expect(summary.anexo3EffectiveRate, closeTo(0.09825, 1e-6));
+      expect(summary.totalDasCents, 393000);
+    });
+
+    test('Anexo V com e sem Fator R no limiar exato de 28,00%', () {
+      // RBT12 = R$ 300.000,00 (25.000/mês)
+      // FS12 = R$ 84.000,00 (7.000/mês) => Fator R = 28,00% exato
+      final hist = <String, PjMonthlyHistoryEntry>{};
+      for (int m = 1; m <= 12; m++) {
+        final ym = '2025-${m.toString().padLeft(2, '0')}';
+        hist[ym] = PjMonthlyHistoryEntry(
+          monthYM: ym,
+          grossRevenueCents: 2500000,
+          payrollGrossCents: 700000,
+        );
+      }
+
+      final dbQualifies = Database(
+        pjProfile: PjSimplesProfile(enabled: true, monthlyHistory: hist),
+        pjInvoices: [
+          PjInvoiceRecord(
+            id: 'nf_fr',
+            number: '301',
+            issueDate: '2026-01-12',
+            clientName: 'Cliente Fator R',
+            amountCents: 1000000, // R$ 10.000,00
+            annexMode: SimplesAnnexMode.anexo5FatorR,
+          ),
+          PjInvoiceRecord(
+            id: 'nf_pure',
+            number: '302',
+            issueDate: '2026-01-14',
+            clientName: 'Cliente Puro',
+            amountCents: 1000000, // R$ 10.000,00
+            annexMode: SimplesAnnexMode.anexo5Pure,
+          ),
+        ],
+      );
+
+      final s1 = SimplesNacionalEngine.computeMonth(
+        dbQualifies,
+        '2026-01',
+        todayIso: '2026-01-15',
+      );
+      // Anexo III em 300k: ((300.000 * 11,20%) - 9.360) / 300.000 = 8,08% -> 80.800 cents
+      // Anexo V em 300k: ((300.000 * 18,00%) - 4.500) / 300.000 = 16,50% -> 165.000 cents
+      expect(s1.qualifiesFatorR, isTrue);
+      expect(s1.fatorR, closeTo(0.28, 1e-6));
+      expect(s1.dasAnexo5FatorRCents, 80800);
+      expect(s1.dasAnexo5PureCents, 165000);
+      expect(s1.totalDasCents, 80800 + 165000);
+
+      // Reduzindo 100 centavos (R$ 1,00) no FS12 -> 27,9996% < 28%
+      hist['2025-12'] = hist['2025-12']!.copyWith(payrollGrossCents: 699900);
+      final dbBelow = Database(
+        pjProfile: PjSimplesProfile(enabled: true, monthlyHistory: hist),
+        pjInvoices: [
+          PjInvoiceRecord(
+            id: 'nf_fr',
+            number: '301',
+            issueDate: '2026-01-12',
+            clientName: 'Cliente Fator R',
+            amountCents: 1000000,
+            annexMode: SimplesAnnexMode.anexo5FatorR,
+          ),
+        ],
+      );
+
+      final s2 = SimplesNacionalEngine.computeMonth(
+        dbBelow,
+        '2026-01',
+        todayIso: '2026-01-15',
+      );
+      expect(s2.qualifiesFatorR, isFalse);
+      expect(s2.dasAnexo5FatorRCents, 165000);
+    });
+
+    test('Competência vs. Caixa: NF emitida em Nov/26 e paga em Dez/26 + NF cancelada', () {
+      final db = Database(
+        pjProfile: PjSimplesProfile(enabled: true),
+        txs: [
+          Transaction(
+            id: 'tx_dec_receipt',
+            acc: 'a1',
+            date: '2026-12-15',
+            payee: 'Cliente X',
+            cat: 'Outras Rendas › Prestação de Serviços',
+            amt: 1500000,
+            rec: true,
+          ),
+        ],
+        pjInvoices: [
+          PjInvoiceRecord(
+            id: 'nf_nov',
+            number: '401',
+            issueDate: '2026-11-28',
+            competenceYM: '2026-11',
+            clientName: 'Cliente X',
+            amountCents: 1500000,
+            annexMode: SimplesAnnexMode.anexo3,
+            linkedTxIds: ['tx_dec_receipt'],
+          ),
+          PjInvoiceRecord(
+            id: 'nf_canc',
+            number: '402',
+            issueDate: '2026-11-29',
+            competenceYM: '2026-11',
+            clientName: 'Cliente Y',
+            amountCents: 900000,
+            canceled: true,
+          ),
+        ],
+      );
+
+      final nov = SimplesNacionalEngine.computeMonth(
+        db,
+        '2026-11',
+        todayIso: '2026-12-16',
+      );
+      final dec = SimplesNacionalEngine.computeMonth(
+        db,
+        '2026-12',
+        todayIso: '2026-12-16',
+      );
+
+      expect(nov.totalMonthRevenueCents, 1500000);
+      expect(nov.totalDasCents, 90000); // 6% de R$ 15.000
+      expect(nov.cashReceivedForInvoicesCents, 1500000);
+      expect(nov.invoices.first.status, PjInvoiceReceiptStatus.received);
+      expect(nov.invoices[1].status, PjInvoiceReceiptStatus.canceled);
+
+      // Dezembro não foi faturado (recebimento no caixa não gera DAS duplicado)
+      expect(dec.totalMonthRevenueCents, 0);
+      expect(dec.totalDasCents, 0);
+    });
+
+    test('Vencimento do DAS avança para próximo dia útil ANBIMA', () {
+      // 2026-11 -> vencimento dia 20/12/2026 (domingo) -> segunda 21/12/2026
+      expect(SimplesNacionalEngine.dasDueDateForMonth('2026-11'), '2026-12-21');
+      // 2026-10 -> vencimento dia 20/11/2026 (feriado nacional Consciência Negra) -> segunda 23/11/2026
+      expect(SimplesNacionalEngine.dasDueDateForMonth('2026-10'), '2026-11-23');
+      // 2026-03 -> vencimento dia 20/04/2026 (segunda útil)
+      expect(SimplesNacionalEngine.dasDueDateForMonth('2026-03'), '2026-04-20');
+    });
+
+    test('Simulador preventivo do Fator R calcula Pró-labore mínimo para próximo ciclo', () {
+      final hist = <String, PjMonthlyHistoryEntry>{};
+      for (int m = 1; m <= 12; m++) {
+        final ym = '2025-${m.toString().padLeft(2, '0')}';
+        hist[ym] = PjMonthlyHistoryEntry(
+          monthYM: ym,
+          grossRevenueCents: 2000000, // 20k/mês
+          payrollGrossCents: 500000, // 5k/mês
+        );
+      }
+      final db = Database(
+        pjProfile: PjSimplesProfile(enabled: true, monthlyHistory: hist),
+        pjInvoices: [
+          PjInvoiceRecord(
+            id: 'nf_jan',
+            number: '501',
+            issueDate: '2026-01-10',
+            clientName: 'Cliente',
+            amountCents: 2000000,
+            annexMode: SimplesAnnexMode.anexo5FatorR,
+          ),
+        ],
+      );
+
+      final jan = SimplesNacionalEngine.computeMonth(db, '2026-01');
+      // Próximo RBT12 (fev/26) = 11*20k + 20k = 240k -> 28% = 67.200
+      // Folha nos 11 meses anteriores (fev/25..dez/25) = 11 * 5k = 55k
+      // Mínimo em jan/26 = 67.200 - 55.000 = R$ 12.200,00
+      expect(jan.nextMonthSimulation.nextRbt12Cents, 24000000);
+      expect(jan.nextMonthSimulation.requiredTotalFs12Cents, 6720000);
+      expect(
+        jan.nextMonthSimulation.recommendedPayrollInCurrentMonthCents,
+        1220000,
+      );
+    });
+
+    test('Pró-labore: INSS 11%, isenção IR <= R\$ 5.000 e IRRF > R\$ 5.000', () {
+      // R$ 1.700,00 -> INSS R$ 187,00, IRRF R$ 0,00, Líquido R$ 1.513,00
+      final t1700 = SimplesNacionalEngine.computeProLaboreTaxes(170000);
+      expect(t1700.inssCents, 18700);
+      expect(t1700.irrfCents, 0);
+      expect(t1700.netCents, 151300);
+
+      // R$ 5.000,00 -> isento de IRRF, INSS 11% = R$ 550,00
+      final t5000 = SimplesNacionalEngine.computeProLaboreTaxes(500000);
+      expect(t5000.inssCents, 55000);
+      expect(t5000.irrfCents, 0);
+      expect(t5000.netCents, 445000);
+
+      // R$ 6.000,00 -> INSS 11% = R$ 660,00, IRRF > 0
+      final t6000 = SimplesNacionalEngine.computeProLaboreTaxes(600000);
+      expect(t6000.inssCents, 66000);
+      expect(t6000.irrfCents, greaterThan(0));
+
+      // R$ 10.000,00 -> INSS limitado ao teto e IRRF > 0
+      final t10000 = SimplesNacionalEngine.computeProLaboreTaxes(1000000);
+      expect(t10000.inssCents, (847555 * 0.11).round());
+      expect(t10000.irrfCents, greaterThan(0));
+    });
+
+    test('Agendamento automático do DAS no dia 20 seguinte e baixa sem duplicar', () {
+      final store = MoneyStore();
+      store.updatePjProfile(
+        PjSimplesProfile(
+          enabled: true,
+          defaultDasAccountId: 'a1',
+          defaultDasCategory: 'Impostos e Taxas',
+          autoScheduleDasInCash: true,
+        ),
+      );
+
+      // Emite 1ª NF em dez/26 de R$ 10.000,00 (6% -> DAS R$ 600,00)
+      store.upsertPjInvoice(
+        PjInvoiceRecord(
+          id: 'nf_d1',
+          number: '1',
+          issueDate: '2026-12-05',
+          competenceYM: '2026-12',
+          clientName: 'Cliente 1',
+          amountCents: 1000000,
+          annexMode: SimplesAnnexMode.anexo3,
+        ),
+      );
+
+      final dasTxs1 = store.db.txs
+          .where((t) =>
+              t.payee == 'Receita Federal — DAS Simples Nacional' &&
+              t.memo.contains('2026-12'))
+          .toList();
+      expect(dasTxs1.length, 1);
+      expect(dasTxs1.first.date, '2027-01-20');
+      expect(dasTxs1.first.amt, -60000);
+      expect(dasTxs1.first.rec, isFalse);
+
+      // Emite 2ª NF no mesmo mês de R$ 5.000,00 -> atualiza o DAS agendado in-place para -90000
+      store.upsertPjInvoice(
+        PjInvoiceRecord(
+          id: 'nf_d2',
+          number: '2',
+          issueDate: '2026-12-15',
+          competenceYM: '2026-12',
+          clientName: 'Cliente 2',
+          amountCents: 500000,
+          annexMode: SimplesAnnexMode.anexo3,
+        ),
+      );
+
+      final dasTxs2 = store.db.txs
+          .where((t) =>
+              t.payee == 'Receita Federal — DAS Simples Nacional' &&
+              t.memo.contains('2026-12'))
+          .toList();
+      expect(dasTxs2.length, 1);
+      expect(dasTxs2.first.amt, -90000);
+
+      // Marca como pago com valor diferente (R$ 910,00) -> concilia in-place sem duplicar
+      store.markPjDasAsPaid(
+        monthYM: '2026-12',
+        paidAmountCents: 91000,
+        paidDate: '2027-01-20',
+        payFromAccountId: 'a1',
+      );
+      final dasTxs3 = store.db.txs
+          .where((t) =>
+              t.payee == 'Receita Federal — DAS Simples Nacional' &&
+              t.memo.contains('2026-12'))
+          .toList();
+      expect(dasTxs3.length, 1);
+      expect(dasTxs3.first.amt, -91000);
+      expect(dasTxs3.first.rec, isTrue);
+      expect(store.pjDasRecords.first.paidAmountCents, 91000);
+    });
+
+    test('Pró-labore gera líquido dia 01 e INSS/IRRF dia 20 do mês seguinte no caixa', () {
+      final store = MoneyStore();
+      store.updatePjProfile(
+        PjSimplesProfile(
+          enabled: true,
+          defaultDasAccountId: 'a1',
+          defaultProLaboreCategory: 'Pró-labore',
+          defaultInssCategory: 'Impostos e Taxas',
+          defaultProLaborePayee: 'Fabiano',
+        ),
+      );
+
+      // Dez/26: R$ 1.700,00 -> Jan/27 dia 01: -151300 (Fabiano), dia 20: -18700 (INSS)
+      final taxes = SimplesNacionalEngine.computeProLaboreTaxes(170000);
+      store.upsertPjPayroll(
+        PjPayrollRecord(
+          monthYM: '2026-12',
+          proLaboreGrossCents: 170000,
+          inssCents: taxes.inssCents,
+          irrfCents: taxes.irrfCents,
+          proLaborePayee: 'Fabiano',
+        ),
+        syncCashTransactions: true,
+        accountId: 'a1',
+        payeeName: 'Fabiano',
+      );
+
+      final netTx = store.db.txs.firstWhere((t) => t.payee == 'Fabiano');
+      final inssTx = store.db.txs
+          .firstWhere((t) => t.payee == 'Receita Federal — INSS Pró-labore');
+      expect(netTx.date, '2027-01-01');
+      expect(netTx.amt, -151300);
+      expect(inssTx.date, '2027-01-20');
+      expect(inssTx.amt, -18700);
+      expect(inssTx.memo, contains('2026-12'));
+      expect(
+        store.db.txs.any((t) => t.payee == 'Receita Federal — IRRF Pró-labore'),
+        isFalse,
+      );
+
+      // Atualiza para R$ 10.000,00 -> também cria IRRF no dia 20
+      final taxes10k = SimplesNacionalEngine.computeProLaboreTaxes(1000000);
+      store.upsertPjPayroll(
+        PjPayrollRecord(
+          monthYM: '2026-12',
+          proLaboreGrossCents: 1000000,
+          inssCents: taxes10k.inssCents,
+          irrfCents: taxes10k.irrfCents,
+          proLaborePayee: 'Fabiano',
+        ),
+        syncCashTransactions: true,
+        accountId: 'a1',
+        payeeName: 'Fabiano',
+      );
+      final irrfTx = store.db.txs
+          .firstWhere((t) => t.payee == 'Receita Federal — IRRF Pró-labore');
+      expect(irrfTx.date, '2027-01-20');
+      expect(irrfTx.amt, -taxes10k.irrfCents);
+      expect(irrfTx.memo, contains('2026-12'));
+    });
+
+    test('Exclusão de NF com opção de manter ou excluir lançamento vinculado', () {
+      final store = MoneyStore();
+      store.updatePjProfile(
+        PjSimplesProfile(
+          enabled: true,
+          defaultDasAccountId: 'a1',
+          autoScheduleDasInCash: true,
+        ),
+      );
+
+      // Caso 1: NF vinculada a lançamento existente -> excluir só a NF mantém o lançamento
+      store.db.txs.add(
+        Transaction(
+          id: 'tx_keep',
+          acc: 'a1',
+          date: '2026-11-10',
+          payee: 'Cliente Keep',
+          cat: 'Outras Rendas',
+          amt: 1000000,
+          rec: true,
+        ),
+      );
+      store.upsertPjInvoice(
+        PjInvoiceRecord(
+          id: 'nf_keep',
+          number: '10',
+          issueDate: '2026-11-05',
+          competenceYM: '2026-11',
+          clientName: 'Cliente Keep',
+          amountCents: 1000000,
+          linkedTxIds: ['tx_keep'],
+        ),
+      );
+      store.deletePjInvoice('nf_keep', deleteLinkedTransactions: false);
+      expect(store.pjInvoices.any((i) => i.id == 'nf_keep'), isFalse);
+      expect(store.db.txs.any((t) => t.id == 'tx_keep'), isTrue);
+
+      // Caso 2: NF criada gerando lançamento a receber -> excluir NF + lançamento remove ambos
+      store.upsertPjInvoice(
+        PjInvoiceRecord(
+          id: 'nf_del_both',
+          number: '11',
+          issueDate: '2026-12-05',
+          competenceYM: '2026-12',
+          clientName: 'Cliente Del',
+          amountCents: 800000,
+        ),
+        createReceivableTx: true,
+        receivableAccountId: 'a1',
+      );
+      final createdTxId = store.pjInvoices
+          .firstWhere((i) => i.id == 'nf_del_both')
+          .linkedTxIds
+          .single;
+      store.deletePjInvoice('nf_del_both', deleteLinkedTransactions: true);
+      expect(store.pjInvoices.any((i) => i.id == 'nf_del_both'), isFalse);
+      expect(store.db.txs.any((t) => t.id == createdTxId), isFalse);
+    });
+  });
+
+  group('Isolamento Estrito PF vs. PJ & Sync v2', () {
+    test('Base PF padrão não serializa campos PJ e mantém zero impacto', () {
+      final pfDb = Database();
+      final json = pfDb.toJson();
+
+      expect(json.containsKey('pjProfile'), isFalse);
+      expect(json.containsKey('pjInvoices'), isFalse);
+      expect(json.containsKey('pjPayrolls'), isFalse);
+      expect(json.containsKey('pjDasRecords'), isFalse);
+
+      final storePf = MoneyStore();
+      final storePj = MoneyStore();
+      storePj.setPjSimplesEnabled(true);
+
+      expect(storePf.isPjSimplesEnabled, isFalse);
+      expect(storePj.isPjSimplesEnabled, isTrue);
+    });
+
+    test('SyncEngine.computeDiff e applyChangesToDatabase sincronizam registros PJ', () {
+      final dbA = Database(
+        pjProfile: PjSimplesProfile(
+          enabled: true,
+          companyName: 'Empresa Sync LTDA',
+        ),
+        pjInvoices: [
+          PjInvoiceRecord(
+            id: 'nf_sync_1',
+            number: '77',
+            issueDate: '2026-05-05',
+            clientName: 'Cliente Sync',
+            amountCents: 1200000,
+            annexMode: SimplesAnnexMode.anexo5FatorR,
+          ),
+        ],
+        pjPayrolls: [
+          PjPayrollRecord(
+            monthYM: '2026-05',
+            proLaboreGrossCents: 400000,
+          ),
+        ],
+        pjDasRecords: [
+          PjDasRecord(
+            monthYM: '2026-05',
+            calculatedAmountCents: 72000,
+            paidAmountCents: 72000,
+            dueDate: '2026-06-22',
+            paidDate: '2026-06-19',
+          ),
+        ],
+      );
+
+      final baseline = <String, String>{};
+      final changes = SyncEngine.computeDiff(
+        baseline: baseline,
+        db: dbA,
+        prefs: const {},
+      );
+
+      final dbB = Database();
+      final baselineB = <String, String>{};
+      final modified = SyncEngine.applyChangesToDatabase(
+        db: dbB,
+        prefs: <String, dynamic>{},
+        changes: changes,
+        baseline: baselineB,
+      );
+
+      expect(modified, isTrue);
+      expect(dbB.pjProfile?.enabled, isTrue);
+      expect(dbB.pjProfile?.companyName, 'Empresa Sync LTDA');
+      expect(dbB.pjInvoices.length, 1);
+      expect(dbB.pjInvoices.first.number, '77');
+      expect(dbB.pjPayrolls.length, 1);
+      expect(dbB.pjPayrolls.first.proLaboreGrossCents, 400000);
+      expect(dbB.pjDasRecords.length, 1);
+      expect(dbB.pjDasRecords.first.isPaid, isTrue);
+
+      // Tombstone de exclusão da NF
+      dbA.pjInvoices.clear();
+      final delChanges = SyncEngine.computeDiff(
+        baseline: baseline,
+        db: dbA,
+        prefs: const {},
+      );
+      SyncEngine.applyChangesToDatabase(
+        db: dbB,
+        prefs: <String, dynamic>{},
+        changes: delChanges,
+        baseline: baselineB,
+      );
+      expect(dbB.pjInvoices, isEmpty);
+    });
+
+    test(
+      'setPjSimplesEnabled(true) redireciona de Fiscal & IRPF e CSV exibe valor pago da DAS',
+      () {
+        final store = MoneyStore();
+        store.navigateTo(NavModule.taxIrpf);
+        expect(store.activeModule, NavModule.taxIrpf);
+
+        store.setPjSimplesEnabled(true);
+        expect(store.activeModule, NavModule.pjSimples);
+
+        store.upsertPjInvoice(
+          PjInvoiceRecord(
+            number: '1',
+            issueDate: '2026-01-10',
+            competenceYM: '2026-01',
+            clientName: 'Cliente 1',
+            amountCents: 1000000,
+          ),
+        );
+        store.upsertPjInvoice(
+          PjInvoiceRecord(
+            number: '2',
+            issueDate: '2026-02-10',
+            competenceYM: '2026-02',
+            clientName: 'Cliente 2',
+            amountCents: 1000000,
+          ),
+        );
+
+        // DAS de Jan/2026 foi pago com valor ajustado (R$ 650,00) diferente do calculado (R$ 600,00)
+        store.markPjDasAsPaid(
+          monthYM: '2026-01',
+          paidAmountCents: 65000,
+          paidDate: '2026-02-20',
+          calculatedAmountCents: 60000,
+          payFromAccountId: 'a1',
+        );
+
+        final dasTx = store.db.txs.firstWhere(
+          (t) => t.payee == 'Receita Federal — DAS Simples Nacional',
+        );
+        expect(dasTx.memo, contains('2026-01'));
+
+        final summary = store.computePjYearSummary(2026);
+        final csv = PdfReportGenerator.buildPjSimplesAnnualCsv(summary);
+        final lines = csv.trim().split('\n');
+        final janLine = lines.firstWhere((l) => l.startsWith('2026-01;'));
+        final febLine = lines.firstWhere((l) => l.startsWith('2026-02;'));
+
+        // Em Jan/2026 (pago), Valor_DAS mostra 650,00 (valor pago)
+        expect(janLine, contains(';650,00;'));
+        expect(janLine, isNot(contains(';600,00;')));
+        // Em Fev/2026 (em aberto), Valor_DAS mostra 600,00 (valor calculado)
+        expect(febLine, contains(';600,00;'));
+      },
+    );
+
+    test(
+      'nextInvoiceNumber, computeDefaultReceiptDateIso e copyPjInvoiceToMonths funcionam em conjunto',
+      () {
+        expect(SimplesNacionalEngine.nextInvoiceNumber(const []), '1');
+        expect(
+          SimplesNacionalEngine.nextInvoiceNumber([
+            PjInvoiceRecord(
+                number: '10',
+                issueDate: '2026-01-01',
+                clientName: 'A',
+                amountCents: 100),
+            PjInvoiceRecord(
+                number: '25',
+                issueDate: '2026-02-01',
+                clientName: 'B',
+                amountCents: 100),
+            PjInvoiceRecord(
+                number: 'NF-12',
+                issueDate: '2026-03-01',
+                clientName: 'C',
+                amountCents: 100),
+          ]),
+          '13',
+        );
+
+        expect(
+          SimplesNacionalEngine.computeDefaultReceiptDateIso(
+            issueDateIso: '2027-01-05',
+            defaultReceiptDay: 25,
+            defaultReceiptMonthOffset: 0,
+          ),
+          '2027-01-25',
+        );
+        expect(
+          SimplesNacionalEngine.computeDefaultReceiptDateIso(
+            issueDateIso: '2027-01-05',
+            defaultReceiptDay: 25,
+            defaultReceiptMonthOffset: 1,
+          ),
+          '2027-02-25',
+        );
+        expect(
+          SimplesNacionalEngine.computeDefaultReceiptDateIso(
+            issueDateIso: '2027-01-31',
+            defaultReceiptDay: 31,
+            defaultReceiptMonthOffset: 1,
+          ),
+          '2027-02-28',
+        );
+
+        final profile = PjSimplesProfile(
+          enabled: true,
+          defaultReceiptDay: 25,
+          defaultReceiptMonthOffset: 1,
+        );
+        final decodedProfile = PjSimplesProfile.fromJson(profile.toJson());
+        expect(decodedProfile.defaultReceiptDay, 25);
+        expect(decodedProfile.defaultReceiptMonthOffset, 1);
+
+        final store = MoneyStore();
+        store.updatePjProfile(
+          PjSimplesProfile(
+            enabled: true,
+            defaultDasAccountId: 'a1',
+            defaultReceiptDay: 25,
+            defaultReceiptMonthOffset: 0,
+            autoScheduleDasInCash: true,
+          ),
+        );
+        final source = PjInvoiceRecord(
+          number: '10',
+          issueDate: '2027-01-05',
+          competenceYM: '2027-01',
+          clientName: 'Cliente Recorrente',
+          description: 'Mensalidade',
+          amountCents: 1000000,
+          linkedTxIds: const ['tx_antiga'],
+        );
+        store.upsertPjInvoice(source);
+        store.upsertPjInvoice(
+          PjInvoiceRecord(
+            number: '25',
+            issueDate: '2027-01-10',
+            competenceYM: '2027-01',
+            clientName: 'Outro',
+            amountCents: 200000,
+          ),
+        );
+
+        final copied = store.copyPjInvoiceToMonths(
+          source: source,
+          startMonthYM: '2027-02',
+          monthCount: 3,
+        );
+        expect(copied.length, 3);
+        expect(copied.map((n) => n.number).toList(), ['26', '27', '28']);
+        expect(copied.map((n) => n.issueDate).toList(), [
+          '2027-02-05',
+          '2027-03-05',
+          '2027-04-05',
+        ]);
+        expect(copied.map((n) => n.expectedReceiptDate).toList(), [
+          '2027-02-25',
+          '2027-03-25',
+          '2027-04-25',
+        ]);
+        expect(copied.every((n) => n.linkedTxIds.isEmpty), isTrue);
+        expect(store.pjDasRecords.any((d) => d.monthYM == '2027-02'), isTrue);
+        expect(store.pjDasRecords.any((d) => d.monthYM == '2027-03'), isTrue);
+        expect(store.pjDasRecords.any((d) => d.monthYM == '2027-04'), isTrue);
+      },
+    );
+
+    test(
+      'nextInvoiceNumber considera maior número do mês mais recente após reinício de série',
+      () {
+        final invoices = [
+          PjInvoiceRecord(
+            number: '142',
+            issueDate: '2026-10-20',
+            competenceYM: '2026-10',
+            clientName: 'Cliente A',
+            amountCents: 100000,
+          ),
+          PjInvoiceRecord(
+            number: '1',
+            issueDate: '2026-11-05',
+            competenceYM: '2026-11',
+            clientName: 'Cliente A',
+            amountCents: 100000,
+          ),
+          PjInvoiceRecord(
+            number: '3',
+            issueDate: '2026-11-18',
+            competenceYM: '2026-11',
+            clientName: 'Cliente B',
+            amountCents: 100000,
+          ),
+        ];
+
+        // Em dez/26 ainda sem NFs: usa o maior número do mês anterior (nov/26 = 3 -> sugere 4)
+        expect(
+          SimplesNacionalEngine.nextInvoiceNumber(
+            invoices,
+            referenceMonthYM: '2026-12',
+          ),
+          '4',
+        );
+
+        // Após emitir a NF 4 em dez/26: sugere 5 para dez/26 e jan/27
+        invoices.add(
+          PjInvoiceRecord(
+            number: '4',
+            issueDate: '2026-12-05',
+            competenceYM: '2026-12',
+            clientName: 'Cliente A',
+            amountCents: 100000,
+          ),
+        );
+        expect(
+          SimplesNacionalEngine.nextInvoiceNumber(
+            invoices,
+            referenceMonthYM: '2026-12',
+          ),
+          '5',
+        );
+        expect(
+          SimplesNacionalEngine.nextInvoiceNumber(
+            invoices,
+            referenceMonthYM: '2027-01',
+          ),
+          '5',
+        );
+
+        // Cópia a partir de jan/27 continua a partir de 5 (ignorando o 142 de out/26)
+        final store = MoneyStore();
+        store.setPjSimplesEnabled(true);
+        for (final inv in invoices) {
+          store.upsertPjInvoice(inv);
+        }
+        final copied = store.copyPjInvoiceToMonths(
+          source: invoices.first,
+          startMonthYM: '2027-01',
+          monthCount: 2,
+        );
+        expect(copied.map((n) => n.number).toList(), ['5', '6']);
+      },
+    );
+  });
+}

@@ -1130,5 +1130,69 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "openmoney_get_pj_simples_summary",
+    description:
+      "Calcula a apuração do Simples Nacional (PJ) para o mês ou ano informado: Faturamento Bruto por competência (NFs emitidas), RBT12 (12 meses anteriores), Folha/Pró-labore 12M (FS12), Fator R (>= 28% migra Anexo V para Anexo III), alíquota efetiva, valor e vencimento do DAS e simulador de Pró-labore para o mês seguinte.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        year: {
+          type: "number",
+          description: "Ano-calendário (padrão: ano atual)",
+        },
+        monthYM: {
+          type: "string",
+          description: "Competência específica YYYY-MM (opcional; se omitido retorna resumo do mês atual e totais do ano)",
+        },
+      },
+    },
+  },
+  {
+    name: "openmoney_upsert_pj_invoice",
+    description:
+      "Registra ou atualiza uma Nota Fiscal emitida (PJ — Simples Nacional) por competência, opcionalmente gerando o lançamento pendente a receber no caixa.",
+    inputSchema: {
+      type: "object",
+      required: ["number", "issueDate", "clientName", "amountCents"],
+      properties: {
+        id: { type: "string", description: "ID da NF existente para atualização (opcional)" },
+        number: { type: "string", description: "Número da Nota Fiscal" },
+        issueDate: { type: "string", description: "Data de emissão YYYY-MM-DD" },
+        competenceYM: { type: "string", description: "Competência YYYY-MM (padrão: mês da emissão)" },
+        clientName: { type: "string", description: "Nome do cliente / tomador" },
+        description: { type: "string", description: "Descrição dos serviços (opcional)" },
+        amountCents: { type: "number", description: "Valor bruto da NF em centavos inteiros" },
+        annexMode: {
+          type: "string",
+          enum: ["anexo3", "anexo5FatorR", "anexo5Pure"],
+          description: "Anexo do Simples Nacional (padrão: anexo3 ou padrão da empresa)",
+        },
+        expectedReceiptDate: { type: "string", description: "Data prevista de recebimento YYYY-MM-DD (opcional)" },
+        canceled: { type: "boolean", description: "Se true, marca a NF como cancelada" },
+        createReceivableTx: {
+          type: "boolean",
+          description: "Se true, cria lançamento pendente a receber no caixa",
+        },
+        accountId: { type: "string", description: "ID ou nome da conta para o lançamento a receber (se createReceivableTx=true)" },
+      },
+    },
+  },
+  {
+    name: "openmoney_upsert_pj_payroll",
+    description:
+      "Registra ou atualiza o Pró-labore bruto e folha mensal (competência YYYY-MM) para composição do FS12 e Fator R do Simples Nacional.",
+    inputSchema: {
+      type: "object",
+      required: ["monthYM", "proLaboreGrossCents"],
+      properties: {
+        monthYM: { type: "string", description: "Competência YYYY-MM" },
+        proLaboreGrossCents: { type: "number", description: "Pró-labore bruto em centavos inteiros" },
+        salariesGrossCents: { type: "number", description: "Salários brutos adicionais em centavos (opcional)" },
+        fgtsAndCppCents: { type: "number", description: "FGTS/CPP em centavos (opcional)" },
+        memo: { type: "string", description: "Observação opcional" },
+      },
+    },
+  },
 ];
 

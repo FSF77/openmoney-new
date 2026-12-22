@@ -28,6 +28,10 @@ import {
   computeIrpfAnnualReportJs,
   computeTaxOptimizationJs,
 } from "./tax.js";
+import {
+  computePjSimplesMonthJs,
+  computePjSimplesYearJs,
+} from "./simples.js";
 
 export async function executeMcpTool(name, args, userId, permissions, env, tokenId) {
   if (name === "openmoney_get_financial_overview" || name === "openmoney_list_accounts") {
@@ -1187,6 +1191,150 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
       JSON.stringify(report, null, 2),
       "```",
     ].join("\n");
+  }
+
+  if (name === "openmoney_get_pj_simples_summary") {
+    const { db } = await loadDecryptedUserDatabase(env, userId);
+    const brNow = new Date(Date.now() - 3 * 3600 * 1000);
+    const currentYM = brNow.toISOString().slice(0, 7);
+    const targetYM = (args.monthYM || currentYM).trim();
+    const targetYear = Number(args.year) || Number(targetYM.slice(0, 4)) || brNow.getUTCFullYear();
+    const enabled = Boolean(db?.pjProfile?.enabled);
+    const monthSummary = computePjSimplesMonthJs(db, targetYM);
+    const yearSummary = computePjSimplesYearJs(db, targetYear);
+    return [
+      `**Simples Nacional (PJ) — Competência ${targetYM}**${enabled ? "" : " *(Modo Empresa desativado nesta base)*"}`,
+      `- Faturamento Bruto do Mês (NFs): ${formatCurrencyCents(monthSummary.totalMonthRevenueCents, "BRL")} (${monthSummary.invoiceCount} NF(s))`,
+      `- RBT12 (A — 12 meses anteriores): ${formatCurrencyCents(monthSummary.effectiveRbt12Cents, "BRL")}`,
+      `- Folha/Pró-labore 12M (FS12): ${formatCurrencyCents(monthSummary.fs12Cents, "BRL")}`,
+      `- Fator R: ${(monthSummary.fatorR * 100).toFixed(2)}% (${monthSummary.qualifiesFatorR ? ">= 28% -> Anexo III" : "< 28% -> Anexo V"})`,
+      `- Alíquota Efetiva Anexo III: ${(monthSummary.anexo3EffectiveRate * 100).toFixed(2)}% (Faixa ${monthSummary.anexo3Bracket.bracket}) | Anexo V: ${(monthSummary.anexo5EffectiveRate * 100).toFixed(2)}% (Faixa ${monthSummary.anexo5Bracket.bracket})`,
+      `- DAS Calculado: ${formatCurrencyCents(monthSummary.totalDasCents, "BRL")} (Vencimento: ${monthSummary.dueDate} · Status: ${monthSummary.dasStatus})`,
+      `- Pró-labore recomendado neste mês para garantir 28% em ${monthSummary.nextMonthSimulation.nextMonthYM}: ${formatCurrencyCents(monthSummary.nextMonthSimulation.recommendedPayrollInCurrentMonthCents, "BRL")}`,
+      `- Totais ${targetYear}: Faturamento ${formatCurrencyCents(yearSummary.annualGrossRevenueCents, "BRL")} · DAS Calculado ${formatCurrencyCents(yearSummary.annualDasCalculatedCents, "BRL")} · DAS Pago ${formatCurrencyCents(yearSummary.annualDasPaidCents, "BRL")}`,
+      "",
+      "```json",
+      JSON.stringify({ enabled, monthSummary, yearTotals: { year: targetYear, annualGrossRevenueCents: yearSummary.annualGrossRevenueCents, annualPayrollCents: yearSummary.annualPayrollCents, annualDasCalculatedCents: yearSummary.annualDasCalculatedCents, annualDasPaidCents: yearSummary.annualDasPaidCents } }, null, 2),
+      "```",
+    ].join("\n");
+  }
+
+  if (name === "openmoney_upsert_pj_invoice") {
+    if (permissions === "read_only") {
+      throw new Error("Token de acesso possui permissão apenas de leitura (read_only).");
+    }
+    const { db, preferences } = await loadDecryptedUserDatabase(env, userId);
+    if (!Array.isArray(db.pjInvoices)) db.pjInvoices = [];
+    if (!db.pjProfile || typeof db.pjProfile !== "object") {
+      db.pjProfile = { enabled: true };
+    } else if (!db.pjProfile.enabled) {
+      db.pjProfile.enabled = true;
+    }
+
+    const issueDate = String(args.issueDate || new Date().toISOString().slice(0, 10)).trim();
+    const competenceYM = String(args.competenceYM || issueDate.slice(0, 7)).trim().slice(0, 7);
+    const invId = args.id ? String(args.id).trim() : `nf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const amountCents = Math.max(0, Math.round(Number(args.amountCents || 0)));
+    const annexMode = ["anexo3", "anexo5FatorR", "anexo5Pure"].includes(String(args.annexMode || ""))
+      ? String(args.annexMode)
+      : (db.pjProfile.defaultAnnexMode || "anexo3");
+
+    const syncChanges = [{ coll: "meta", id: "pjProfile", data: db.pjProfile }];
+    const existingIdx = db.pjInvoices.findIndex((i) => i && i.id === invId);
+    const existing = existingIdx >= 0 ? db.pjInvoices[existingIdx] : null;
+    const linkedTxIds = Array.isArray(existing?.linkedTxIds) ? [...existing.linkedTxIds] : [];
+
+    if (args.createReceivableTx === true && !args.canceled && amountCents > 0) {
+      const accounts = Array.isArray(db.accounts) ? db.accounts : [];
+      const targetAcc =
+        accounts.find((a) => a.id === args.accountId || a.name.toLowerCase() === String(args.accountId || "").toLowerCase()) ||
+        accounts[0];
+      if (targetAcc) {
+        const txId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const tx = {
+          id: txId,
+          acc: targetAcc.id,
+          date: (args.expectedReceiptDate || issueDate).trim(),
+          payee: String(args.clientName || "Cliente").trim(),
+          cat: "Outras Rendas › Prestação de Serviços",
+          memo: `NF ${String(args.number || "").trim()}${args.description ? ` — ${String(args.description).trim()}` : ""}`,
+          amt: amountCents,
+          rec: false,
+          createdAt: Date.now() / 1000,
+        };
+        if (!Array.isArray(db.txs)) db.txs = [];
+        db.txs.push(tx);
+        linkedTxIds.push(txId);
+        syncChanges.push({ coll: "txs", id: txId, data: tx });
+      }
+    }
+
+    const record = {
+      id: invId,
+      number: String(args.number || "").trim(),
+      issueDate,
+      competenceYM,
+      clientName: String(args.clientName || "").trim(),
+      ...(args.description ? { description: String(args.description).trim() } : {}),
+      amountCents,
+      annexMode,
+      ...(args.expectedReceiptDate ? { expectedReceiptDate: String(args.expectedReceiptDate).trim() } : {}),
+      ...(args.canceled === true ? { canceled: true } : {}),
+      ...(linkedTxIds.length > 0 ? { linkedTxIds } : {}),
+      createdAt: existing?.createdAt || Date.now() / 1000,
+    };
+
+    if (existingIdx >= 0) db.pjInvoices[existingIdx] = record;
+    else db.pjInvoices.push(record);
+    syncChanges.push({ coll: "pjInvoices", id: invId, data: record });
+
+    await saveDecryptedUserDatabase(env, userId, db, preferences, {
+      syncChanges,
+      auditEntry: {
+        action: existingIdx >= 0 ? "update" : "create",
+        entity: "transaction",
+        targetId: invId,
+        summary: `[MCP Remoto] ${existingIdx >= 0 ? "Atualizou" : "Registrou"} NF ${record.number} (${competenceYM}) — ${formatCurrencyCents(amountCents, "BRL")}`,
+      },
+    });
+
+    return `✓ NF ${record.number} (${competenceYM}) salva com sucesso: ${formatCurrencyCents(amountCents, "BRL")} [${annexMode}] (ID: \`${invId}\`).`;
+  }
+
+  if (name === "openmoney_upsert_pj_payroll") {
+    if (permissions === "read_only") {
+      throw new Error("Token de acesso possui permissão apenas de leitura (read_only).");
+    }
+    const { db, preferences } = await loadDecryptedUserDatabase(env, userId);
+    if (!Array.isArray(db.pjPayrolls)) db.pjPayrolls = [];
+    const monthYM = String(args.monthYM || "").trim().slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(monthYM)) {
+      throw new Error("monthYM inválido. Use o formato YYYY-MM.");
+    }
+    const payId = `pay_${monthYM}`;
+    const record = {
+      id: payId,
+      monthYM,
+      proLaboreGrossCents: Math.max(0, Math.round(Number(args.proLaboreGrossCents || 0))),
+      ...(Number(args.salariesGrossCents || 0) > 0 ? { salariesGrossCents: Math.round(Number(args.salariesGrossCents)) } : {}),
+      ...(Number(args.fgtsAndCppCents || 0) > 0 ? { fgtsAndCppCents: Math.round(Number(args.fgtsAndCppCents)) } : {}),
+      ...(args.memo ? { memo: String(args.memo).trim() } : {}),
+    };
+    const idx = db.pjPayrolls.findIndex((p) => p && (p.id === payId || p.monthYM === monthYM));
+    if (idx >= 0) db.pjPayrolls[idx] = record;
+    else db.pjPayrolls.push(record);
+
+    await saveDecryptedUserDatabase(env, userId, db, preferences, {
+      syncChanges: [{ coll: "pjPayrolls", id: payId, data: record }],
+      auditEntry: {
+        action: idx >= 0 ? "update" : "create",
+        entity: "transaction",
+        targetId: payId,
+        summary: `[MCP Remoto] Registrou Pró-labore/Folha (${monthYM}) — ${formatCurrencyCents(record.proLaboreGrossCents, "BRL")}`,
+      },
+    });
+
+    return `✓ Pró-labore/Folha de ${monthYM} salvo com sucesso: ${formatCurrencyCents(record.proLaboreGrossCents, "BRL")} (ID: \`${payId}\`).`;
   }
 
   throw new Error(`Ferramenta desconhecida: ${name}`);

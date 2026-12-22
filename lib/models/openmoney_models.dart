@@ -1,7 +1,9 @@
 import 'dart:math';
 import 'investment_models.dart';
+import 'pj_simples_models.dart';
 import 'tax_models.dart';
 export 'investment_models.dart';
+export 'pj_simples_models.dart';
 export 'tax_models.dart';
 
 const String kCardType = 'Cartão de crédito';
@@ -939,6 +941,12 @@ class Database {
   TaxProfile? taxProfile;
   List<TaxDarfRecord> taxDarfs;
 
+  /// Modo Empresa (PJ — Simples Nacional)
+  PjSimplesProfile? pjProfile;
+  List<PjInvoiceRecord> pjInvoices;
+  List<PjPayrollRecord> pjPayrolls;
+  List<PjDasRecord> pjDasRecords;
+
   String get effectiveBaseCurrency =>
       baseCurrency.trim().isNotEmpty ? baseCurrency.trim().toUpperCase() : 'BRL';
 
@@ -962,6 +970,10 @@ class Database {
     this.investIndicators,
     this.taxProfile,
     List<TaxDarfRecord>? taxDarfs,
+    this.pjProfile,
+    List<PjInvoiceRecord>? pjInvoices,
+    List<PjPayrollRecord>? pjPayrolls,
+    List<PjDasRecord>? pjDasRecords,
   })  : baseCurrency = (baseCurrency != null && baseCurrency.trim().isNotEmpty)
             ? baseCurrency.trim().toUpperCase()
             : 'BRL',
@@ -972,6 +984,9 @@ class Database {
         investOps = investOps ?? [],
         investPlans = investPlans ?? [],
         taxDarfs = taxDarfs ?? [],
+        pjInvoices = pjInvoices ?? [],
+        pjPayrolls = pjPayrolls ?? [],
+        pjDasRecords = pjDasRecords ?? [],
         accounts = accounts ??
             [
               Account(
@@ -1111,6 +1126,36 @@ class Database {
           .toList();
     }
 
+    PjSimplesProfile? parsedPjProfile;
+    if (json['pjProfile'] is Map) {
+      parsedPjProfile = PjSimplesProfile.fromJson(
+          Map<String, dynamic>.from(json['pjProfile'] as Map));
+    }
+
+    List<PjInvoiceRecord> parsedPjInvoices = [];
+    if (json['pjInvoices'] is List) {
+      parsedPjInvoices = (json['pjInvoices'] as List)
+          .whereType<Map>()
+          .map((m) => PjInvoiceRecord.fromJson(Map<String, dynamic>.from(m)))
+          .toList();
+    }
+
+    List<PjPayrollRecord> parsedPjPayrolls = [];
+    if (json['pjPayrolls'] is List) {
+      parsedPjPayrolls = (json['pjPayrolls'] as List)
+          .whereType<Map>()
+          .map((m) => PjPayrollRecord.fromJson(Map<String, dynamic>.from(m)))
+          .toList();
+    }
+
+    List<PjDasRecord> parsedPjDasRecords = [];
+    if (json['pjDasRecords'] is List) {
+      parsedPjDasRecords = (json['pjDasRecords'] as List)
+          .whereType<Map>()
+          .map((m) => PjDasRecord.fromJson(Map<String, dynamic>.from(m)))
+          .toList();
+    }
+
     return Database(
       accounts: (parsedAccounts != null && parsedAccounts.isNotEmpty)
           ? parsedAccounts
@@ -1142,6 +1187,10 @@ class Database {
       investIndicators: parsedIndicators,
       taxProfile: parsedTaxProfile,
       taxDarfs: parsedTaxDarfs,
+      pjProfile: parsedPjProfile,
+      pjInvoices: parsedPjInvoices,
+      pjPayrolls: parsedPjPayrolls,
+      pjDasRecords: parsedPjDasRecords,
     );
   }
 
@@ -1171,6 +1220,14 @@ class Database {
         if (taxProfile != null) 'taxProfile': taxProfile!.toJson(),
         if (taxDarfs.isNotEmpty)
           'taxDarfs': taxDarfs.map((d) => d.toJson()).toList(),
+        if (pjProfile != null && pjProfile!.hasPersistedData)
+          'pjProfile': pjProfile!.toJson(),
+        if (pjInvoices.isNotEmpty)
+          'pjInvoices': pjInvoices.map((e) => e.toJson()).toList(),
+        if (pjPayrolls.isNotEmpty)
+          'pjPayrolls': pjPayrolls.map((e) => e.toJson()).toList(),
+        if (pjDasRecords.isNotEmpty)
+          'pjDasRecords': pjDasRecords.map((e) => e.toJson()).toList(),
       };
 }
 

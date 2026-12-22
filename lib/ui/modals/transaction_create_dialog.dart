@@ -49,6 +49,7 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
   late String _catSelection;
   late String? _customIk;
   List<String> _tags = [];
+  String? _linkedPjInvoiceId;
   bool _isUpdatingCross = false;
 
   String? _dateError;
@@ -458,6 +459,7 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
       if (!proceed) return;
     }
 
+    final prevTxLen = widget.store.db.txs.length;
     widget.store.addTransaction(
       accId: _accId,
       date: dateStr,
@@ -474,6 +476,13 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
       txRate: txRate,
       tags: _tags,
     );
+    if (_linkedPjInvoiceId != null &&
+        _txType == 'income' &&
+        !_isExpense &&
+        widget.store.db.txs.length > prevTxLen) {
+      final createdTx = widget.store.db.txs.last;
+      widget.store.attachTxToPjInvoice(createdTx.id, _linkedPjInvoiceId);
+    }
 
     if (!mounted) return;
 
@@ -484,6 +493,7 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
         _memoCtrl.clear();
         _peerAmtCtrl.clear();
         _tags = [];
+        _linkedPjInvoiceId = null;
         _suggestions = [];
       });
       _payeeFocus.requestFocus();
@@ -1021,6 +1031,67 @@ class _TransactionCreateDialogState extends State<_TransactionCreateDialog> {
                       colors: OpenMoneyColors(
                           Theme.of(context).brightness == Brightness.dark),
                     ),
+                    if (widget.store.isPjSimplesEnabled &&
+                        !_isExpense &&
+                        _txType == 'income' &&
+                        widget.store.pjInvoices.any((i) => !i.canceled)) ...[
+                      const SizedBox(height: 12),
+                      () {
+                        final activeInvs = widget.store.pjInvoices
+                            .where((i) => !i.canceled)
+                            .toList()
+                          ..sort((a, b) => b.issueDate.compareTo(a.issueDate));
+                        final pjOptions = <PjInvoiceRecord>[];
+                        final seenIds = <String>{};
+                        if (_linkedPjInvoiceId != null) {
+                          for (final inv in activeInvs) {
+                            if (inv.id == _linkedPjInvoiceId &&
+                                seenIds.add(inv.id)) {
+                              pjOptions.add(inv);
+                              break;
+                            }
+                          }
+                        }
+                        for (final inv in activeInvs) {
+                          if (pjOptions.length >= 60) break;
+                          if (seenIds.add(inv.id)) {
+                            pjOptions.add(inv);
+                          }
+                        }
+                        final selectedValue =
+                            pjOptions.any((i) => i.id == _linkedPjInvoiceId)
+                                ? _linkedPjInvoiceId
+                                : null;
+                        return DropdownButtonFormField<String?>(
+                          key: ValueKey('create_nf_link_${selectedValue ?? "none"}'),
+                          initialValue: selectedValue,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText:
+                                'Vincular a Nota Fiscal (Simples Nacional)',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('Nenhuma NF vinculada'),
+                            ),
+                            ...pjOptions.map(
+                              (inv) => DropdownMenuItem<String?>(
+                                value: inv.id,
+                                child: Text(
+                                  'NF ${inv.number} · ${inv.clientName} · ${fmtDate(inv.issueDate)} · ${brl(inv.amountCents)}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _linkedPjInvoiceId = v),
+                        );
+                      }(),
+                    ],
                     if (isCross)
                       _CrossCurrencyTransferBox(
                         store: widget.store,

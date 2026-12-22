@@ -31,6 +31,7 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
   late String _catSelection;
   late String? _customIk;
   List<String> _tags = [];
+  String? _linkedPjInvoiceId;
   ScopeChoice _scope = ScopeChoice.only;
   bool _isUpdatingCross = false;
   String? _dateError;
@@ -112,6 +113,7 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
     }
     _customIk = eff.ik;
     _tags = List<String>.from(eff.tags ?? const []);
+    _linkedPjInvoiceId = widget.store.linkedInvoiceForTx(eff.id)?.id;
 
     // Inicializar campos cross-currency caso seja transferência entre moedas distintas
     final int peerAbs = _peerTx?.amt.abs() ?? 0;
@@ -367,6 +369,9 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
       txRate: txRate,
       newTags: _tags,
     );
+    if (widget.store.isPjSimplesEnabled && !_isExpense && _txType == 'income') {
+      widget.store.attachTxToPjInvoice(_effectiveTx.id, _linkedPjInvoiceId);
+    }
     if (mounted) {
       Navigator.of(context).pop();
     }
@@ -928,6 +933,132 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
                       colors: OpenMoneyColors(
                           Theme.of(context).brightness == Brightness.dark),
                     ),
+                    if (widget.store.isPjSimplesEnabled) ...[
+                      () {
+                        final pjObligation =
+                            widget.store.linkedPjObligationForTx(widget.tx.id);
+                        if (pjObligation == null) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: colors.accent.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: colors.accent.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.domain_rounded,
+                                  size: 18,
+                                  color: colors.accent,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Vinculado ao módulo Empresa & Simples Nacional',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        pjObligation.title,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: colors.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        pjObligation.subtitle,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }(),
+                    ],
+                    if (widget.store.isPjSimplesEnabled &&
+                        !_isExpense &&
+                        _txType == 'income' &&
+                        widget.store.pjInvoices.any((i) => !i.canceled)) ...[
+                      const SizedBox(height: 12),
+                      () {
+                        final activeInvs = widget.store.pjInvoices
+                            .where((i) => !i.canceled)
+                            .toList()
+                          ..sort((a, b) => b.issueDate.compareTo(a.issueDate));
+                        final pjOptions = <PjInvoiceRecord>[];
+                        final seenIds = <String>{};
+                        if (_linkedPjInvoiceId != null) {
+                          for (final inv in activeInvs) {
+                            if (inv.id == _linkedPjInvoiceId &&
+                                seenIds.add(inv.id)) {
+                              pjOptions.add(inv);
+                              break;
+                            }
+                          }
+                        }
+                        for (final inv in activeInvs) {
+                          if (pjOptions.length >= 60) break;
+                          if (seenIds.add(inv.id)) {
+                            pjOptions.add(inv);
+                          }
+                        }
+                        final selectedValue =
+                            pjOptions.any((i) => i.id == _linkedPjInvoiceId)
+                                ? _linkedPjInvoiceId
+                                : null;
+                        return DropdownButtonFormField<String?>(
+                          key: ValueKey('edit_nf_link_${selectedValue ?? "none"}'),
+                          initialValue: selectedValue,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText:
+                                'Vincular a Nota Fiscal (Simples Nacional)',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('Nenhuma NF vinculada'),
+                            ),
+                            ...pjOptions.map(
+                              (inv) => DropdownMenuItem<String?>(
+                                value: inv.id,
+                                child: Text(
+                                  'NF ${inv.number} · ${inv.clientName} · ${fmtDate(inv.issueDate)} · ${brl(inv.amountCents)}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _linkedPjInvoiceId = v),
+                        );
+                      }(),
+                    ],
                     if (isCross)
                       _CrossCurrencyTransferBox(
                         store: widget.store,

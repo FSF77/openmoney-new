@@ -244,6 +244,16 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       );
     }
 
+    if (db.pjProfile != null && db.pjProfile!.hasPersistedData) {
+      final d = db.pjProfile!.toJson();
+      map['meta/pjProfile'] = (
+        coll: 'meta',
+        id: 'pjProfile',
+        data: d,
+        jsonStr: jsonEncode(d),
+      );
+    }
+
     for (final asset in db.investAssets) {
       final d = asset.toJson();
       map['investAssets/${asset.id}'] = (
@@ -279,6 +289,36 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       map['taxDarfs/${darf.id}'] = (
         coll: 'taxDarfs',
         id: darf.id,
+        data: d,
+        jsonStr: jsonEncode(d),
+      );
+    }
+
+    for (final inv in db.pjInvoices) {
+      final d = inv.toJson();
+      map['pjInvoices/${inv.id}'] = (
+        coll: 'pjInvoices',
+        id: inv.id,
+        data: d,
+        jsonStr: jsonEncode(d),
+      );
+    }
+
+    for (final pay in db.pjPayrolls) {
+      final d = pay.toJson();
+      map['pjPayrolls/${pay.id}'] = (
+        coll: 'pjPayrolls',
+        id: pay.id,
+        data: d,
+        jsonStr: jsonEncode(d),
+      );
+    }
+
+    for (final das in db.pjDasRecords) {
+      final d = das.toJson();
+      map['pjDasRecords/${das.id}'] = (
+        coll: 'pjDasRecords',
+        id: das.id,
         data: d,
         jsonStr: jsonEncode(d),
       );
@@ -363,6 +403,9 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     Map<String, InvestOperation>? investOpMap;
     Map<String, InvestContributionPlan>? investPlanMap;
     Map<String, TaxDarfRecord>? taxDarfMap;
+    Map<String, PjInvoiceRecord>? pjInvoiceMap;
+    Map<String, PjPayrollRecord>? pjPayrollMap;
+    Map<String, PjDasRecord>? pjDasMap;
     List<String>? pendingAccountOrder;
 
     for (final ch in changes) {
@@ -521,6 +564,42 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
           baseline[key] = jsonEncode(parsed.toJson());
           modified = true;
         }
+      } else if (coll == 'pjInvoices') {
+        pjInvoiceMap ??= {for (final i in db.pjInvoices) i.id: i};
+        if (isDel) {
+          if (pjInvoiceMap.remove(id) != null) modified = true;
+          baseline.remove(key);
+        } else if (ch.data is Map) {
+          final parsed = PjInvoiceRecord.fromJson(
+              Map<String, dynamic>.from(ch.data as Map));
+          pjInvoiceMap[id] = parsed;
+          baseline[key] = jsonEncode(parsed.toJson());
+          modified = true;
+        }
+      } else if (coll == 'pjPayrolls') {
+        pjPayrollMap ??= {for (final p in db.pjPayrolls) p.id: p};
+        if (isDel) {
+          if (pjPayrollMap.remove(id) != null) modified = true;
+          baseline.remove(key);
+        } else if (ch.data is Map) {
+          final parsed = PjPayrollRecord.fromJson(
+              Map<String, dynamic>.from(ch.data as Map));
+          pjPayrollMap[id] = parsed;
+          baseline[key] = jsonEncode(parsed.toJson());
+          modified = true;
+        }
+      } else if (coll == 'pjDasRecords') {
+        pjDasMap ??= {for (final d in db.pjDasRecords) d.id: d};
+        if (isDel) {
+          if (pjDasMap.remove(id) != null) modified = true;
+          baseline.remove(key);
+        } else if (ch.data is Map) {
+          final parsed = PjDasRecord.fromJson(
+              Map<String, dynamic>.from(ch.data as Map));
+          pjDasMap[id] = parsed;
+          baseline[key] = jsonEncode(parsed.toJson());
+          modified = true;
+        }
       } else if (coll == 'meta') {
         if (id == 'predMode' && !isDel) {
           final mode = ch.data == 'invoice' ? 'invoice' : 'month';
@@ -550,6 +629,17 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
             baseline[key] = jsonEncode(db.taxProfile!.toJson());
             modified = true;
           }
+        } else if (id == 'pjProfile') {
+          if (isDel) {
+            db.pjProfile = null;
+            baseline.remove(key);
+            modified = true;
+          } else if (ch.data is Map) {
+            db.pjProfile = PjSimplesProfile.fromJson(
+                Map<String, dynamic>.from(ch.data as Map));
+            baseline[key] = jsonEncode(db.pjProfile!.toJson());
+            modified = true;
+          }
         }
       } else if (coll == 'prefs') {
         if (id == 'userPrefs' && ch.data is Map) {
@@ -574,6 +664,9 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     if (investOpMap != null) db.investOps = investOpMap.values.toList();
     if (investPlanMap != null) db.investPlans = investPlanMap.values.toList();
     if (taxDarfMap != null) db.taxDarfs = taxDarfMap.values.toList();
+    if (pjInvoiceMap != null) db.pjInvoices = pjInvoiceMap.values.toList();
+    if (pjPayrollMap != null) db.pjPayrolls = pjPayrollMap.values.toList();
+    if (pjDasMap != null) db.pjDasRecords = pjDasMap.values.toList();
 
     if (pendingAccountOrder != null && db.accounts.length > 1) {
       final byId = {for (final a in db.accounts) a.id: a};

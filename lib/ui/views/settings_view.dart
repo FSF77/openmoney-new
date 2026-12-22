@@ -268,6 +268,43 @@ class _SettingsViewState extends State<SettingsView> {
                 const Divider(height: 20),
                 _buildSettingRow(
                   colors: colors,
+                  title: 'Modo Empresa — Simples Nacional (Desta Base)',
+                  subtitle:
+                      'Isolado por base: habilita faturamento bruto por competência (NFs), Anexo III/V, Fator R e Pró-labore 12M apenas nesta base, sem afetar bases PF.',
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.store.isPjSimplesEnabled)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.domain_rounded, size: 16),
+                            label: const Text('Abrir Painel PJ'),
+                            onPressed: () =>
+                                widget.store.navigateTo(NavModule.pjSimples),
+                          ),
+                        ),
+                      Switch(
+                        value: widget.store.isPjSimplesEnabled,
+                        onChanged: (v) {
+                          widget.store.setPjSimplesEnabled(v);
+                          if (v && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  '✓ Modo Empresa (Simples Nacional) ativado nesta base!',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 20),
+                _buildSettingRow(
+                  colors: colors,
                   title: 'Meses no Ajuste de Previsões',
                   subtitle:
                       'Quantidade de meses consecutivos avaliados ao rodar o abatimento automático de previsões orçamentárias.',
@@ -659,6 +696,15 @@ class _SettingsViewState extends State<SettingsView> {
                   value: widget.store.dashboardWidgets['patrimony'] ?? true,
                   onChanged: (v) => widget.store.setDashboardWidget('patrimony', v ?? true),
                 ),
+                if (widget.store.isPjSimplesEnabled)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('Empresa & Simples Nacional (DAS e Fator R)'),
+                    subtitle: const Text('Faturamento bruto por competência, Fator R e vencimento do DAS.'),
+                    value: widget.store.dashboardWidgets['pjSimples'] ?? true,
+                    onChanged: (v) => widget.store.setDashboardWidget('pjSimples', v ?? true),
+                  ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,

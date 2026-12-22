@@ -1946,4 +1946,152 @@ class PdfReportGenerator {
       }
     }
   }
+
+  /// Gera Relatório Contábil Anual do Simples Nacional (PJ) em PDF A4.
+  static Future<void> exportPjSimplesAnnualPdf(
+    BuildContext context,
+    MoneyStore store,
+    int year,
+  ) async {
+    final doc = _SimpleA4PdfDocument(isLandscape: false);
+    const marginLeft = 36.0;
+    const contentWidth = 523.28;
+    final profile = store.pjProfile;
+    final summary = store.computePjYearSummary(year);
+    final company = (profile.companyName ?? 'Empresa (Simples Nacional)').trim();
+    final cnpj = (profile.cnpj ?? '').trim();
+
+    void drawHeader() {
+      doc.fillRect(0, 0, doc.effectiveWidth, 60, r: 0.09, g: 0.14, b: 0.24);
+      doc.drawText(
+        'OpenMoney - Simples Nacional $year (DAS & Fator R)',
+        marginLeft,
+        24,
+        fontSize: 13.5,
+        bold: true,
+        r: 1,
+        g: 1,
+        b: 1,
+      );
+      doc.drawText(
+        '$company${cnpj.isNotEmpty ? " - CNPJ: $cnpj" : ""} | Gerado em ${fmtDate(todayISO())}',
+        marginLeft,
+        43,
+        fontSize: 8.5,
+        r: 0.85,
+        g: 0.90,
+        b: 0.98,
+      );
+    }
+
+    drawHeader();
+
+    double y = 76;
+    doc.drawText(
+      'Resumo Anual $year: Faturamento Bruto ${brl(summary.annualGrossRevenueCents)} | '
+      'Folha/Pro-labore ${brl(summary.annualPayrollCents)} | '
+      'DAS Total ${brl(summary.annualDasEffectiveCents)} | '
+      'DAS Pago ${brl(summary.annualDasPaidCents)}',
+      marginLeft,
+      y,
+      fontSize: 8.5,
+      bold: true,
+      r: 0.15,
+      g: 0.20,
+      b: 0.28,
+      maxChars: 105,
+    );
+    y += 18;
+
+    doc.fillRect(marginLeft, y, contentWidth, 18, r: 0.92, g: 0.94, b: 0.97);
+    doc.drawText('Comp.', marginLeft + 4, y + 12, fontSize: 7.5, bold: true);
+    doc.drawText('Fat. Bruto', marginLeft + 62, y + 12, fontSize: 7.5, bold: true);
+    doc.drawText('RBT12 (A)', marginLeft + 142, y + 12, fontSize: 7.5, bold: true);
+    doc.drawText('FS12', marginLeft + 225, y + 12, fontSize: 7.5, bold: true);
+    doc.drawText('Fator R', marginLeft + 300, y + 12, fontSize: 7.5, bold: true);
+    doc.drawText('Valor DAS', marginLeft + 360, y + 12, fontSize: 7.5, bold: true);
+    doc.drawText('Status', marginLeft + 445, y + 12, fontSize: 7.5, bold: true);
+    y += 22;
+
+    for (final m in summary.months) {
+      if (y > doc.effectiveHeight - 40) {
+        doc.newPage();
+        drawHeader();
+        y = 76;
+      }
+      doc.drawText(m.monthYM, marginLeft + 4, y + 10, fontSize: 7.5);
+      doc.drawText(brl(m.totalMonthRevenueCents), marginLeft + 62, y + 10, fontSize: 7.5);
+      doc.drawText(brl(m.effectiveRbt12Cents), marginLeft + 142, y + 10, fontSize: 7.5);
+      doc.drawText(brl(m.fs12Cents), marginLeft + 225, y + 10, fontSize: 7.5);
+      doc.drawText('${(m.fatorR * 100).toStringAsFixed(2)}%', marginLeft + 300, y + 10, fontSize: 7.5);
+      doc.drawText(brl(m.effectiveDasCents), marginLeft + 360, y + 10, fontSize: 7.5, bold: m.effectiveDasCents > 0);
+      doc.drawText(m.dasStatus.label, marginLeft + 445, y + 10, fontSize: 7.2);
+      doc.drawLine(marginLeft, y + 14, marginLeft + contentWidth, y + 14,
+          r: 0.90, g: 0.92, b: 0.95, lineWidth: 0.4);
+      y += 16;
+    }
+
+    final bytes = doc.buildBytes();
+    await saveAndOpenPdfBytes(
+      context,
+      pdfBytes: bytes,
+      defaultFileName: 'simples_nacional_$year.pdf',
+    );
+  }
+
+  /// Gera o conteúdo CSV do demonstrativo anual do Simples Nacional (PJ).
+  static String buildPjSimplesAnnualCsv(PjSimplesYearSummary summary) {
+    final sb = StringBuffer('\uFEFF');
+    sb.writeln(
+        'Competencia;Faturamento_Bruto;RBT12_A;Folha_Mes;FS12;Fator_R_Pct;Qualifica_Anexo_III;Valor_DAS;Vencimento;Status;DAS_Pago');
+    for (final m in summary.months) {
+      sb.writeln(
+        '${m.monthYM};'
+        '${brl(m.totalMonthRevenueCents, showSymbol: false)};'
+        '${brl(m.effectiveRbt12Cents, showSymbol: false)};'
+        '${brl(m.currentMonthPayrollCents, showSymbol: false)};'
+        '${brl(m.fs12Cents, showSymbol: false)};'
+        '${(m.fatorR * 100).toStringAsFixed(2)};'
+        '${m.qualifiesFatorR ? "Sim" : "Nao"};'
+        '${brl(m.effectiveDasCents, showSymbol: false)};'
+        '${m.dueDate};'
+        '${m.dasStatus.label};'
+        '${brl(m.dasRecord?.paidAmountCents ?? 0, showSymbol: false)}',
+      );
+    }
+    return sb.toString();
+  }
+
+  /// Exporta o demonstrativo anual do Simples Nacional (PJ) em CSV.
+  static Future<void> exportPjSimplesAnnualCsv(
+    BuildContext context,
+    MoneyStore store,
+    int year,
+  ) async {
+    final summary = store.computePjYearSummary(year);
+    final csvBytes = Uint8List.fromList(utf8.encode(buildPjSimplesAnnualCsv(summary)));
+    if (kIsWeb) {
+      triggerBrowserDownloadBytes(
+        bytes: csvBytes,
+        filename: 'simples_nacional_$year.csv',
+        mimeType: 'text/csv;charset=utf-8',
+      );
+      return;
+    }
+    final savePath = await NativeFilePicker.saveFile(
+      title: 'Exportar Simples Nacional (CSV)',
+      defaultName: 'simples_nacional_$year.csv',
+      allowedExtensions: ['csv'],
+    );
+    if (savePath != null && savePath.isNotEmpty) {
+      final f = File(savePath);
+      f.parent.createSync(recursive: true);
+      f.writeAsBytesSync(csvBytes, flush: true);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('✓ CSV exportado em:\n$savePath')),
+        );
+      }
+    }
+  }
 }

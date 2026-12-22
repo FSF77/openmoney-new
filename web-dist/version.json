@@ -1,29 +1,29 @@
 {
   "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.20",
+  "version": "2026.12.22",
   "web": {
-    "version": "2026.12.20",
-    "build": 226,
-    "releaseDate": "20/12/2026"
+    "version": "2026.12.22",
+    "build": 227,
+    "releaseDate": "22/12/2026"
   },
-  "build": 226,
-  "notes": "Motor de Inteligência Tributária & IRPF (\"Pronto para a Receita\" — ADR 045): | Novo módulo Fiscal & IRPF (NavModule.taxIrpf, atalho ⌘/Ctrl + Option + 6) com 4 abas: Visão & Otimizador, DARF Mensal, Espelho IRPF e Configuração Fiscal. | Apuração Mensal de DARF (TaxDarfEngine): cálculo automático por cesta RFB (Operações Comuns 15% com isenção de R\\$ 20 mil em Ações BR sem consumir prejuízo acumulado, Day Trade automático/manual 20%, FIIs 20%, Cripto Nacional com isenção R\\$ 35 mil e DARF 4600, Exterior Lei 14.754/2023 anual 15%), acúmulo de DARF < R\\$ 10,00, vencimento no último dia útil ANBIMA do mês seguinte e conciliação de pagamento no extrato. | Otimizador Fiscal Ativo (TaxOptimizerEngine): radar de isenção restante (20k/35k), sugestões de Step-up isento e Tax-Loss Harvesting, calculadora de aporte PGBL (teto de 12% sobre receitas tributáveis do ano) e alertas de queda de alíquota regressiva em <= 30 dias. | Espelho Anual do IRPF & PDF A4 (IrpfAnnualReportEngine): saldos em 31/12 pelo custo histórico de aquisição, Grupo/Código RFB, discriminação pronta para copiar em 1 clique, Rendimentos Tributáveis/Isentos/Exclusivos, Pagamentos Dedutíveis (Saúde, Educação, Pensão, INSS, PGBL), ficha separada de Doações Efetuadas (Cód. 80) agrupada por favorecido, exportação em PDF A4 vetorial (com quebra de linha automática) e CSV. (+2)",
-  "releaseDate": "20/12/2026",
+  "build": 227,
+  "notes": "Modo Empresa (PJ — Simples Nacional, Faturamento Bruto por Competência, Anexo III/V, Fator R e DAS — ADR 046): | Flag isolada por base em Ajustes & Personalização (Database.pjProfile.enabled, padrão false), garantindo zero impacto visual, funcional e de serialização JSON em bases Pessoa Física (inclusive ao usar múltiplas abas no Desktop). Ao ativar o Modo Empresa, o módulo PF Fiscal & IRPF é ocultado automaticamente do menu lateral, da paleta de comandos e do atalho ⌘/Ctrl + Option + 6. | Novo módulo condicional Empresa & Simples (DAS) (NavModule.pjSimples, atalho ⌘/Ctrl + Option + 7) com 4 abas: Apuração DAS & Fator R, Notas Fiscais, Pró-labore & Folha (12M) (com Grade Rápida de Histórico 12M) e Configuração & Tabelas. | Motor determinístico SimplesNacionalEngine com as 6 faixas oficiais dos Anexos III e V (LC 123/2006), fórmula ((A × B) − C) / A, transição automática pelo Fator R (>= 28,00%), simulador preventivo do Pró-labore para o ciclo seguinte, vencimento oficial no dia 20 postergado pelo calendário útil ANBIMA, vínculo opcional entre NF e lançamentos no caixa, card opcional no Dashboard e exportação PDF A4 / CSV. | Cópia de NFs em Lote e Recebimento Padrão: botão Copiar NF para outro(s) mês(es) (copyPjInvoiceToMonths) com prévia antes de confirmar, numeração sequencial inteligente por competência mais recente (nextInvoiceNumber, suportando reinício de série), e parâmetro opcional na configuração PJ para Dia e Mês Padrão de Recebimento da NF (defaultReceiptDay 1..31 e defaultReceiptMonthOffset) que pré-preenche a previsão de recebimento ao incluir/copiar NFs. (+11)",
+  "releaseDate": "22/12/2026",
   "windows": {
-    "build": 225,
+    "build": 226,
     "version": "2026.12.20",
     "sizeMb": 14,
     "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.20.zip",
-    "sha256": "0cdc899ebe42c82f7c9c39ed58637ef253ec1f0d989a98ef5166dc1a6b27ad00",
+    "sha256": "c93a23ba0d6e22b9871198582388a5893b7ebb70a4b12c3bd6361e669b8a0e3d",
     "releaseDate": "20/12/2026"
   },
   "macos": {
-    "version": "2026.12.20",
-    "build": 226,
-    "releaseDate": "20/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.20.zip",
-    "sha256": "77bb340944acd561b2b2f25be5283311ee7986ce8a30819fae3b341980dbb04a",
+    "version": "2026.12.22",
+    "build": 227,
+    "releaseDate": "22/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.22.zip",
+    "sha256": "531dafa09c5f652743b8c6dd713233152026f8ce8b07a3408af4aa50e4947db1",
     "sizeMb": 13
   },
-  "title": "OpenMoney Flutter v2026.12.20"
+  "title": "OpenMoney Flutter v2026.12.22"
 }

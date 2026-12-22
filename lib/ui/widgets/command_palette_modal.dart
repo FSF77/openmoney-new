@@ -263,16 +263,30 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
         widget.store.navigateTo(NavModule.reports);
       },
     ));
-    list.add(_CommandItem(
-      title: 'Fiscal & IRPF',
-      subtitle: 'DARF mensal, otimizador fiscal e Espelho IRPF',
-      icon: Icons.account_balance_rounded,
-      category: 'MÓDULOS DO SISTEMA',
-      onSelect: () {
-        Navigator.of(context).pop();
-        widget.store.navigateTo(NavModule.taxIrpf);
-      },
-    ));
+    if (!widget.store.isPjSimplesEnabled) {
+      list.add(_CommandItem(
+        title: 'Fiscal & IRPF',
+        subtitle: 'DARF mensal, otimizador fiscal e Espelho IRPF',
+        icon: Icons.account_balance_rounded,
+        category: 'MÓDULOS DO SISTEMA',
+        onSelect: () {
+          Navigator.of(context).pop();
+          widget.store.navigateTo(NavModule.taxIrpf);
+        },
+      ));
+    }
+    if (widget.store.isPjSimplesEnabled) {
+      list.add(_CommandItem(
+        title: 'Empresa & Simples Nacional (DAS)',
+        subtitle: 'Faturamento bruto, Anexo III/V, Fator R e Pró-labore 12M',
+        icon: Icons.domain_rounded,
+        category: 'MÓDULOS DO SISTEMA',
+        onSelect: () {
+          Navigator.of(context).pop();
+          widget.store.navigateTo(NavModule.pjSimples);
+        },
+      ));
+    }
     list.add(_CommandItem(
       title: 'Dashboard de Gráficos',
       subtitle: 'KPIs interativos: poupança, reserva, fluxo e patrimônio',

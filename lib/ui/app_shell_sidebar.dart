@@ -256,19 +256,34 @@ extension _AppShellSidebarExt on _OpenMoneyAppShellState {
                   onPressed: () => selectModule(NavModule.budget),
                 ),
               ),
-              Tooltip(
-                message: 'Fiscal & IRPF',
-                child: IconButton(
-                  icon: Icon(
-                    Icons.account_balance_rounded,
-                    size: 20,
-                    color: widget.store.activeModule == NavModule.taxIrpf
-                        ? colors.income
-                        : colors.textSecondary,
+              if (!widget.store.isPjSimplesEnabled)
+                Tooltip(
+                  message: 'Fiscal & IRPF',
+                  child: IconButton(
+                    icon: Icon(
+                      Icons.account_balance_rounded,
+                      size: 20,
+                      color: widget.store.activeModule == NavModule.taxIrpf
+                          ? colors.income
+                          : colors.textSecondary,
+                    ),
+                    onPressed: () => selectModule(NavModule.taxIrpf),
                   ),
-                  onPressed: () => selectModule(NavModule.taxIrpf),
                 ),
-              ),
+              if (widget.store.isPjSimplesEnabled)
+                Tooltip(
+                  message: 'Empresa & Simples (DAS)',
+                  child: IconButton(
+                    icon: Icon(
+                      Icons.domain_rounded,
+                      size: 20,
+                      color: widget.store.activeModule == NavModule.pjSimples
+                          ? colors.accent
+                          : colors.textSecondary,
+                    ),
+                    onPressed: () => selectModule(NavModule.pjSimples),
+                  ),
+                ),
               Tooltip(
                 message: 'Pesquisa Global',
                 child: IconButton(
@@ -908,12 +923,20 @@ extension _AppShellSidebarExt on _OpenMoneyAppShellState {
                   selected: widget.store.activeModule == NavModule.budget,
                   onTap: () => selectModule(NavModule.budget),
                 ),
-                _SidebarNavTile(
-                  icon: Icons.account_balance_rounded,
-                  label: 'Fiscal & IRPF',
-                  selected: widget.store.activeModule == NavModule.taxIrpf,
-                  onTap: () => selectModule(NavModule.taxIrpf),
-                ),
+                if (!widget.store.isPjSimplesEnabled)
+                  _SidebarNavTile(
+                    icon: Icons.account_balance_rounded,
+                    label: 'Fiscal & IRPF',
+                    selected: widget.store.activeModule == NavModule.taxIrpf,
+                    onTap: () => selectModule(NavModule.taxIrpf),
+                  ),
+                if (widget.store.isPjSimplesEnabled)
+                  _SidebarNavTile(
+                    icon: Icons.domain_rounded,
+                    label: 'Empresa & Simples (DAS)',
+                    selected: widget.store.activeModule == NavModule.pjSimples,
+                    onTap: () => selectModule(NavModule.pjSimples),
+                  ),
                 _SidebarNavTile(
                   icon: Icons.manage_search,
                   label: 'Pesquisa Global',

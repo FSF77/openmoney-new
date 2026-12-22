@@ -40,6 +40,7 @@ import 'views/investments_view.dart';
 import 'views/reports_view.dart';
 import 'views/settings_view.dart';
 import 'views/tax_irpf_view.dart';
+import 'views/pj_simples_view.dart';
 import 'widgets/ai_assistant_drawer.dart';
 import 'widgets/command_palette_modal.dart';
 import 'widgets/zoom_control_pill.dart';
@@ -380,11 +381,22 @@ class _OpenMoneyAppShellState extends State<OpenMoneyAppShell> {
               widget.store.navigateTo(NavModule.settings);
             },
             // Fiscal & IRPF (Cmd/Ctrl + Option + 6)
-            const SingleActivator(LogicalKeyboardKey.digit6, meta: true, alt: true): () {
-              widget.store.navigateTo(NavModule.taxIrpf);
+            if (!widget.store.isPjSimplesEnabled) ...{
+              const SingleActivator(LogicalKeyboardKey.digit6, meta: true, alt: true): () {
+                widget.store.navigateTo(NavModule.taxIrpf);
+              },
+              const SingleActivator(LogicalKeyboardKey.digit6, control: true, alt: true): () {
+                widget.store.navigateTo(NavModule.taxIrpf);
+              },
             },
-            const SingleActivator(LogicalKeyboardKey.digit6, control: true, alt: true): () {
-              widget.store.navigateTo(NavModule.taxIrpf);
+            // Empresa & Simples Nacional (Cmd/Ctrl + Option + 7)
+            if (widget.store.isPjSimplesEnabled) ...{
+              const SingleActivator(LogicalKeyboardKey.digit7, meta: true, alt: true): () {
+                widget.store.navigateTo(NavModule.pjSimples);
+              },
+              const SingleActivator(LogicalKeyboardKey.digit7, control: true, alt: true): () {
+                widget.store.navigateTo(NavModule.pjSimples);
+              },
             },
             // Ajuda e Manual do OpenMoney
             const SingleActivator(LogicalKeyboardKey.f1): () {

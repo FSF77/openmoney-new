@@ -67,6 +67,16 @@ class DashboardOverviewView extends StatelessWidget {
             widgetKey: key,
           );
           break;
+        case 'pjSimples':
+          if (!store.isPjSimplesEnabled) {
+            continue;
+          }
+          cardWidget = _buildPjSimplesCard(
+            context,
+            colors,
+            widgetKey: key,
+          );
+          break;
         case 'aiInsights':
           if (!store.isAiAssistantEnabled) {
             continue;
@@ -2068,6 +2078,101 @@ class DashboardOverviewView extends StatelessWidget {
       ),
     );
       },
+    );
+  }
+
+  Widget _buildPjSimplesCard(
+    BuildContext context,
+    OpenMoneyColors colors, {
+    required String widgetKey,
+  }) {
+    final ym = todayISO().substring(0, 7);
+    final summary = store.computePjMonthSummary(ym);
+    final fatorPct = (summary.fatorR * 100).toStringAsFixed(2);
+    final dasColor = summary.dasStatus == PjDasStatus.paid
+        ? colors.income
+        : (summary.dasStatus == PjDasStatus.overdue
+            ? colors.expense
+            : colors.warning);
+
+    return GlassCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.domain_rounded, size: 18, color: colors.accent),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Simples Nacional (${_fmtMonthShort(ym)})',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              TextButton(
+                onPressed: () => store.navigateTo(NavModule.pjSimples),
+                child: const Text('Abrir Painel'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Faturamento Bruto (NFs)',
+                    style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                  ),
+                  Text(
+                    brl(summary.totalMonthRevenueCents),
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: colors.income,
+                    ),
+                  ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'DAS (${summary.dasStatus.label})',
+                    style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                  ),
+                  Text(
+                    (summary.dasStatus == PjDasStatus.paid &&
+                            summary.dasRecord != null)
+                        ? brl(summary.dasRecord!.paidAmountCents)
+                        : brl(summary.totalDasCents),
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: dasColor,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'RBT12: ${brl(summary.effectiveRbt12Cents)} · Fator R: $fatorPct% (${summary.qualifiesFatorR ? "Anexo III" : "Anexo V"}) · Vence ${fmtDate(summary.dueDate)}',
+            style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
+          ),
+        ],
+      ),
     );
   }
 }

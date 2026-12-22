@@ -75,6 +75,10 @@ class NativeFilePicker {
           types.add('com.pkware.zip-archive');
           types.add('zip');
           break;
+        case 'xml':
+          types.add('public.xml');
+          types.add('xml');
+          break;
         case 'pdf':
           types.add('com.adobe.pdf');
           types.add('pdf');
