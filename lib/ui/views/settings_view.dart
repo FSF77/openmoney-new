@@ -1273,6 +1273,7 @@ class _SettingsViewState extends State<SettingsView> {
                                 useCloudManaged:
                                     widget.store.aiConsumptionMode ==
                                         'cloudManaged',
+                                preferredModel: widget.store.aiPreferredModel,
                               );
                               if (!mounted) return;
                               setState(() {

@@ -553,8 +553,129 @@ class AIAssistantService {
   bool? _cachedAppleIntelligenceAvailable;
   bool _nativeListenersRegistered = false;
   String? _lastProviderError;
+  String? _lastModelUsed;
 
   String? get lastProviderError => _lastProviderError;
+  String? get lastModelUsed => _lastModelUsed;
+
+  static List<String> candidateModelsFor(
+    AIProviderType provider, {
+    String preferredModel = '',
+  }) {
+    final defaults = switch (provider) {
+      AIProviderType.gemini => const [
+          'gemini-2.5-flash-lite',
+          'gemini-2.5-flash',
+          'gemini-flash-latest',
+          'gemini-3.5-flash-lite',
+          'gemini-3.8-flash',
+        ],
+      AIProviderType.openrouter => const [
+          'google/gemini-2.5-flash-lite',
+          'google/gemini-2.5-flash',
+          'openai/gpt-4o-mini',
+          'openrouter/free',
+        ],
+      AIProviderType.claude => const [
+          'claude-sonnet-4-6',
+          'claude-3-7-sonnet-latest',
+          'claude-3-5-sonnet-latest',
+          'claude-3-5-haiku-latest',
+        ],
+      AIProviderType.openai => const [
+          'gpt-4o-mini',
+          'gpt-4o',
+        ],
+      AIProviderType.appleIntelligence || AIProviderType.bridge => const <String>[],
+    };
+
+    final result = <String>[];
+    final seen = <String>{};
+    final pref = preferredModel.trim();
+    if (pref.isNotEmpty) {
+      seen.add(pref);
+      result.add(pref);
+    }
+    for (final m in defaults) {
+      if (seen.add(m)) {
+        result.add(m);
+      }
+    }
+    return result;
+  }
+
+  static bool isOpenRouterFreeModel(String model) {
+    final m = model.trim();
+    return m == 'openrouter/free' || m.endsWith(':free');
+  }
+
+  static bool isFatalAuthError(int statusCode, String message) {
+    if (statusCode == 401 || statusCode == 403) return true;
+    if (statusCode == 400) {
+      final lower = message.toLowerCase();
+      return lower.contains('api_key_invalid') ||
+          lower.contains('api key not valid') ||
+          lower.contains('invalid api key');
+    }
+    return false;
+  }
+
+  static Map<String, dynamic> buildOpenRouterPayload({
+    required String model,
+    required String systemPrompt,
+    required String userPrompt,
+    String? attachmentBase64,
+    String? attachmentMimeType,
+    bool forceNoResponseFormat = false,
+  }) {
+    final hasImage = attachmentBase64 != null &&
+        attachmentBase64.isNotEmpty &&
+        (attachmentMimeType ?? '').startsWith('image/');
+    final dynamic userContent = hasImage
+        ? <Map<String, dynamic>>[
+            {'type': 'text', 'text': userPrompt},
+            {
+              'type': 'image_url',
+              'image_url': {
+                'url': 'data:$attachmentMimeType;base64,$attachmentBase64',
+              },
+            },
+          ]
+        : userPrompt;
+
+    final payload = <String, dynamic>{
+      'model': model,
+      'temperature': 0.15,
+      'messages': [
+        if (systemPrompt.trim().isNotEmpty)
+          {'role': 'system', 'content': systemPrompt},
+        {'role': 'user', 'content': userContent},
+      ],
+    };
+    if (!forceNoResponseFormat && !isOpenRouterFreeModel(model)) {
+      payload['response_format'] = {'type': 'json_object'};
+    }
+    return payload;
+  }
+
+  static String _pickBestProviderError(
+    List<({int statusCode, String message})> errors,
+  ) {
+    for (final e in errors) {
+      if (isFatalAuthError(e.statusCode, e.message)) {
+        return e.message;
+      }
+    }
+    for (final e in errors) {
+      if (e.statusCode == 429 ||
+          e.statusCode == 503 ||
+          e.statusCode == 504 ||
+          e.statusCode == 408) {
+        return e.message;
+      }
+    }
+    return errors.last.message;
+  }
 
   void initNativeListeners() {
     if (_nativeListenersRegistered || kIsWeb) return;
@@ -631,6 +752,7 @@ class AIAssistantService {
     required AIProviderType provider,
     required String apiKey,
     bool useCloudManaged = false,
+    String preferredModel = '',
   }) async {
     if (provider == AIProviderType.bridge) {
       return (
@@ -650,6 +772,14 @@ class AIAssistantService {
       );
     }
 
+    if (useCloudManaged && !CloudSyncService.instance.isAuthenticated) {
+      return (
+        ok: false,
+        message:
+            'Faça login no OpenMoney Cloud para testar a IA gerenciada na nuvem.'
+      );
+    }
+
     final cleanKey = apiKey.trim();
     if (!useCloudManaged && cleanKey.isEmpty) {
       return (
@@ -659,21 +789,28 @@ class AIAssistantService {
     }
 
     _lastProviderError = null;
+    _lastModelUsed = null;
     final stopwatch = Stopwatch()..start();
     try {
       final testRes = await _callProviderRaw(
         provider: provider,
         apiKey: cleanKey,
         useCloudManaged: useCloudManaged,
+        preferredModel: preferredModel,
         systemPrompt: 'Responda apenas com um JSON: {"reply": "OK", "actions": []}',
         userPrompt: 'Ping de verificação de conexão OpenMoney.',
+        perModelTimeout: const Duration(seconds: 15),
       );
       stopwatch.stop();
       if (testRes != null && testRes.trim().isNotEmpty) {
+        final modelTag =
+            _lastModelUsed != null && _lastModelUsed!.isNotEmpty
+                ? '$_lastModelUsed · '
+                : '';
         return (
           ok: true,
           message:
-              'Conexão com ${provider.label} validada com sucesso (${stopwatch.elapsedMilliseconds} ms)!'
+              'Conexão com ${provider.label} validada com sucesso ($modelTag${stopwatch.elapsedMilliseconds} ms)!'
         );
       }
       final specific = _lastProviderError;
@@ -1264,7 +1401,11 @@ INSTRUÇÕES:
     required String userPrompt,
     String? attachmentBase64,
     String? attachmentMimeType,
+    Duration perModelTimeout = const Duration(seconds: 25),
   }) async {
+    _lastProviderError = null;
+    _lastModelUsed = null;
+
     // 1. Apple Intelligence (On-Device FoundationModels via MethodChannel / swift)
     if (provider == AIProviderType.appleIntelligence) {
       return _callAppleIntelligenceLocal(
@@ -1273,31 +1414,59 @@ INSTRUÇÕES:
       );
     }
 
-    // 2. Se estiver na Web (para Claude/OpenAI que exigem proxy anti-CORS) ou em modo Cloud Managed
+    // 2. Se estiver no modo Cloud Managed ou na Web (para Claude/OpenAI que exigem proxy anti-CORS)
     final cloud = CloudSyncService.instance;
-    final needsCloudProxy = useCloudManaged ||
-        (kIsWeb &&
-            (provider == AIProviderType.claude ||
-                provider == AIProviderType.openai) &&
-            cloud.isAuthenticated);
-
-    if (needsCloudProxy && cloud.isAuthenticated) {
+    if (useCloudManaged) {
+      if (!cloud.isAuthenticated) {
+        _lastProviderError =
+            'Faça login no OpenMoney Cloud para usar a IA gerenciada na nuvem.';
+        return null;
+      }
+      final cloudTimeout = Duration(
+        seconds: perModelTimeout.inSeconds >= 25 ? 55 : 30,
+      );
       final cloudRes = await _callCloudflareAIEndpoint(
         provider: provider,
         apiKey: apiKey,
-        useManaged: useCloudManaged,
+        useManaged: true,
         model: preferredModel,
         systemPrompt: systemPrompt,
         userPrompt: userPrompt,
         attachmentBase64: attachmentBase64,
         attachmentMimeType: attachmentMimeType,
+        timeout: cloudTimeout,
       );
       if (cloudRes != null && cloudRes.trim().isNotEmpty) {
         return cloudRes;
       }
-      if (useCloudManaged && apiKey.isEmpty) {
-        return null;
+      // Nunca cai silenciosamente para BYOK quando o usuário selecionou Nuvem Cloud
+      return null;
+    }
+
+    final needsWebProxy = kIsWeb &&
+        (provider == AIProviderType.claude ||
+            provider == AIProviderType.openai) &&
+        cloud.isAuthenticated;
+
+    if (needsWebProxy) {
+      final cloudTimeout = Duration(
+        seconds: perModelTimeout.inSeconds >= 25 ? 55 : 30,
+      );
+      final cloudRes = await _callCloudflareAIEndpoint(
+        provider: provider,
+        apiKey: apiKey,
+        useManaged: false,
+        model: preferredModel,
+        systemPrompt: systemPrompt,
+        userPrompt: userPrompt,
+        attachmentBase64: attachmentBase64,
+        attachmentMimeType: attachmentMimeType,
+        timeout: cloudTimeout,
+      );
+      if (cloudRes != null && cloudRes.trim().isNotEmpty) {
+        return cloudRes;
       }
+      return null;
     }
 
     // 3. Chamada direta BYOK ao provedor
@@ -1310,6 +1479,7 @@ INSTRUÇÕES:
           userPrompt: userPrompt,
           attachmentBase64: attachmentBase64,
           attachmentMimeType: attachmentMimeType,
+          timeout: perModelTimeout,
         );
       case AIProviderType.openrouter:
         return _callOpenRouterDirect(
@@ -1319,6 +1489,7 @@ INSTRUÇÕES:
           userPrompt: userPrompt,
           attachmentBase64: attachmentBase64,
           attachmentMimeType: attachmentMimeType,
+          timeout: perModelTimeout,
         );
       case AIProviderType.claude:
         return _callClaudeDirect(
@@ -1328,6 +1499,7 @@ INSTRUÇÕES:
           userPrompt: userPrompt,
           attachmentBase64: attachmentBase64,
           attachmentMimeType: attachmentMimeType,
+          timeout: perModelTimeout,
         );
       case AIProviderType.openai:
         return _callOpenAIDirect(
@@ -1337,6 +1509,7 @@ INSTRUÇÕES:
           userPrompt: userPrompt,
           attachmentBase64: attachmentBase64,
           attachmentMimeType: attachmentMimeType,
+          timeout: perModelTimeout,
         );
       case AIProviderType.appleIntelligence:
       case AIProviderType.bridge:
@@ -1353,6 +1526,7 @@ INSTRUÇÕES:
     required String userPrompt,
     String? attachmentBase64,
     String? attachmentMimeType,
+    Duration timeout = const Duration(seconds: 55),
   }) async {
     final cloud = CloudSyncService.instance;
     final base = cloud.apiBaseUrl;
@@ -1380,12 +1554,18 @@ INSTRUÇÕES:
         url: '$base/api/ai/chat',
         headers: headers,
         body: jsonEncode(payload),
-        timeout: const Duration(seconds: 40),
+        timeout: timeout,
       );
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
-        if (decoded is Map && decoded['text'] is String) {
-          return decoded['text'] as String;
+        if (decoded is Map) {
+          if (decoded['model'] is String &&
+              (decoded['model'] as String).trim().isNotEmpty) {
+            _lastModelUsed = (decoded['model'] as String).trim();
+          }
+          if (decoded['text'] is String) {
+            return decoded['text'] as String;
+          }
         }
       } else {
         try {
@@ -1405,6 +1585,25 @@ INSTRUÇÕES:
     return null;
   }
 
+  String _extractApiErrorMessage(int statusCode, String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map &&
+          decoded['error'] is Map &&
+          decoded['error']['message'] is String) {
+        return decoded['error']['message'] as String;
+      }
+      if (decoded is Map && decoded['message'] is String) {
+        return decoded['message'] as String;
+      }
+    } catch (_) {}
+    final trimmed = body.trim();
+    if (trimmed.isNotEmpty && trimmed.length <= 200) {
+      return trimmed;
+    }
+    return 'HTTP $statusCode';
+  }
+
   Future<String?> _callGeminiDirect({
     required String apiKey,
     String preferredModel = '',
@@ -1412,66 +1611,65 @@ INSTRUÇÕES:
     required String userPrompt,
     String? attachmentBase64,
     String? attachmentMimeType,
+    Duration timeout = const Duration(seconds: 25),
   }) async {
     final cleanKey = apiKey.trim();
     if (cleanKey.isEmpty) return null;
 
-    final models = <String>[
-      if (preferredModel.trim().isNotEmpty) preferredModel.trim(),
-      'gemini-2.0-flash',
-      'gemini-1.5-flash',
-      'gemini-1.5-flash-latest',
-      'gemini-flash-latest',
+    final models = candidateModelsFor(
+      AIProviderType.gemini,
+      preferredModel: preferredModel,
+    );
+    final errors = <({int statusCode, String message})>[];
+
+    final parts = <Map<String, dynamic>>[
+      {'text': userPrompt},
     ];
+    if (attachmentBase64 != null && attachmentBase64.isNotEmpty) {
+      parts.add({
+        'inline_data': {
+          'mime_type': attachmentMimeType ?? 'image/jpeg',
+          'data': attachmentBase64,
+        },
+      });
+    }
+
+    final payload = <String, dynamic>{
+      'contents': [
+        {'role': 'user', 'parts': parts},
+      ],
+      'generationConfig': {
+        'temperature': 0.15,
+        'response_mime_type': 'application/json',
+      },
+      if (systemPrompt.trim().isNotEmpty)
+        'system_instruction': {
+          'parts': [
+            {'text': systemPrompt},
+          ],
+        },
+    };
+    final encodedPayload = jsonEncode(payload);
 
     for (final model in models) {
       final url =
           'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey';
-
-      final parts = <Map<String, dynamic>>[
-        {'text': '$systemPrompt\n\nPEDIDO DO USUÁRIO:\n$userPrompt'},
-      ];
-      if (attachmentBase64 != null && attachmentBase64.isNotEmpty) {
-        parts.add({
-          'inline_data': {
-            'mime_type': attachmentMimeType ?? 'image/jpeg',
-            'data': attachmentBase64,
-          },
-        });
-      }
-
-      final payload = {
-        'contents': [
-          {'parts': parts},
-        ],
-        'generationConfig': {
-          'temperature': 0.15,
-          'response_mime_type': 'application/json',
-        },
-      };
 
       try {
         final res = await platformHttpRequest(
           method: 'POST',
           url: url,
           headers: {'Content-Type': 'application/json; charset=utf-8'},
-          body: jsonEncode(payload),
-          timeout: const Duration(seconds: 35),
+          body: encodedPayload,
+          timeout: timeout,
         );
         if (res.statusCode != 200) {
-          try {
-            final decoded = jsonDecode(res.body);
-            if (decoded is Map &&
-                decoded['error'] is Map &&
-                decoded['error']['message'] is String) {
-              _lastProviderError =
-                  '${decoded['error']['message']} (HTTP ${res.statusCode})';
-            } else {
-              _lastProviderError = 'HTTP ${res.statusCode}: ${res.body}';
-            }
-          } catch (_) {
-            _lastProviderError = 'HTTP ${res.statusCode}';
-          }
+          final errMsg = _extractApiErrorMessage(res.statusCode, res.body);
+          errors.add((
+            statusCode: res.statusCode,
+            message: '[$model] $errMsg (HTTP ${res.statusCode})',
+          ));
+          if (isFatalAuthError(res.statusCode, errMsg)) break;
           continue;
         }
         final decoded = jsonDecode(res.body);
@@ -1480,12 +1678,20 @@ INSTRUÇÕES:
         final text =
             candidates.first['content']?['parts']?[0]?['text'] as String?;
         if (text != null && text.trim().isNotEmpty) {
+          _lastModelUsed = model;
           return text.trim();
         }
       } catch (e) {
-        _lastProviderError = 'Falha de requisição: $e';
+        errors.add((
+          statusCode: 504,
+          message: '[$model] Falha de requisição: $e',
+        ));
         continue;
       }
+    }
+
+    if (errors.isNotEmpty) {
+      _lastProviderError = _pickBestProviderError(errors);
     }
     return null;
   }
@@ -1497,46 +1703,36 @@ INSTRUÇÕES:
     required String userPrompt,
     String? attachmentBase64,
     String? attachmentMimeType,
+    Duration timeout = const Duration(seconds: 25),
   }) async {
     final cleanKey = apiKey.trim();
     if (cleanKey.isEmpty) return null;
 
-    final models = <String>[
-      if (preferredModel.trim().isNotEmpty) preferredModel.trim(),
-      'google/gemini-2.0-flash-001',
-      'google/gemini-2.0-flash-exp:free',
-      'deepseek/deepseek-chat',
-      'meta-llama/llama-3.3-70b-instruct:free',
-      'mistralai/mistral-small-24b-instruct-2501:free',
-    ];
+    final models = candidateModelsFor(
+      AIProviderType.openrouter,
+      preferredModel: preferredModel,
+    );
+    final errors = <({int statusCode, String message})>[];
+    var skipPaidModels = false;
 
     for (final model in models) {
-      final userContent = <Map<String, dynamic>>[
-        {'type': 'text', 'text': userPrompt},
-      ];
-      if (attachmentBase64 != null &&
-          attachmentBase64.isNotEmpty &&
-          (attachmentMimeType ?? '').startsWith('image/')) {
-        userContent.add({
-          'type': 'image_url',
-          'image_url': {
-            'url': 'data:$attachmentMimeType;base64,$attachmentBase64',
-          },
-        });
+      final isFree = isOpenRouterFreeModel(model);
+      if (skipPaidModels && !isFree) {
+        continue;
       }
 
-      final payload = {
-        'model': model,
-        'temperature': 0.15,
-        'response_format': {'type': 'json_object'},
-        'messages': [
-          {'role': 'system', 'content': systemPrompt},
-          {'role': 'user', 'content': userContent},
-        ],
-      };
-
-      try {
-        final res = await platformHttpRequest(
+      Future<({int statusCode, String body})> sendRequest({
+        bool forceNoResponseFormat = false,
+      }) {
+        final payload = buildOpenRouterPayload(
+          model: model,
+          systemPrompt: systemPrompt,
+          userPrompt: userPrompt,
+          attachmentBase64: attachmentBase64,
+          attachmentMimeType: attachmentMimeType,
+          forceNoResponseFormat: forceNoResponseFormat,
+        );
+        return platformHttpRequest(
           method: 'POST',
           url: 'https://openrouter.ai/api/v1/chat/completions',
           headers: {
@@ -1546,35 +1742,55 @@ INSTRUÇÕES:
             'X-Title': 'OpenMoney',
           },
           body: jsonEncode(payload),
-          timeout: const Duration(seconds: 40),
+          timeout: timeout,
         );
+      }
+
+      try {
+        var res = await sendRequest();
         if (res.statusCode != 200) {
-          try {
-            final decoded = jsonDecode(res.body);
-            if (decoded is Map &&
-                decoded['error'] is Map &&
-                decoded['error']['message'] is String) {
-              _lastProviderError =
-                  '${decoded['error']['message']} (HTTP ${res.statusCode})';
-            } else {
-              _lastProviderError = 'HTTP ${res.statusCode}: ${res.body}';
+          var errMsg = _extractApiErrorMessage(res.statusCode, res.body);
+          final lowerErr = errMsg.toLowerCase();
+          if (res.statusCode == 400 &&
+              !isFree &&
+              (lowerErr.contains('response_format') ||
+                  lowerErr.contains('json_object'))) {
+            res = await sendRequest(forceNoResponseFormat: true);
+            if (res.statusCode != 200) {
+              errMsg = _extractApiErrorMessage(res.statusCode, res.body);
             }
-          } catch (_) {
-            _lastProviderError = 'HTTP ${res.statusCode}';
           }
-          continue;
+          if (res.statusCode != 200) {
+            errors.add((
+              statusCode: res.statusCode,
+              message: '[$model] $errMsg (HTTP ${res.statusCode})',
+            ));
+            if (isFatalAuthError(res.statusCode, errMsg)) break;
+            if (res.statusCode == 402) {
+              skipPaidModels = true;
+            }
+            continue;
+          }
         }
         final decoded = jsonDecode(res.body);
         final choices = decoded['choices'] as List?;
         if (choices == null || choices.isEmpty) continue;
         final text = choices.first['message']?['content'] as String?;
         if (text != null && text.trim().isNotEmpty) {
+          _lastModelUsed = model;
           return text.trim();
         }
       } catch (e) {
-        _lastProviderError = 'Falha de requisição: $e';
+        errors.add((
+          statusCode: 504,
+          message: '[$model] Falha de requisição: $e',
+        ));
         continue;
       }
+    }
+
+    if (errors.isNotEmpty) {
+      _lastProviderError = _pickBestProviderError(errors);
     }
     return null;
   }
@@ -1586,16 +1802,16 @@ INSTRUÇÕES:
     required String userPrompt,
     String? attachmentBase64,
     String? attachmentMimeType,
+    Duration timeout = const Duration(seconds: 25),
   }) async {
     final cleanKey = apiKey.trim();
     if (cleanKey.isEmpty) return null;
 
-    final models = <String>[
-      if (preferredModel.trim().isNotEmpty) preferredModel.trim(),
-      'claude-3-7-sonnet-latest',
-      'claude-3-5-sonnet-latest',
-      'claude-3-5-haiku-latest',
-    ];
+    final models = candidateModelsFor(
+      AIProviderType.claude,
+      preferredModel: preferredModel,
+    );
+    final errors = <({int statusCode, String message})>[];
 
     for (final model in models) {
       final contentBlocks = <Map<String, dynamic>>[];
@@ -1649,22 +1865,15 @@ INSTRUÇÕES:
             'anthropic-version': '2023-06-01',
           },
           body: jsonEncode(payload),
-          timeout: const Duration(seconds: 35),
+          timeout: timeout,
         );
         if (res.statusCode != 200) {
-          try {
-            final decoded = jsonDecode(res.body);
-            if (decoded is Map &&
-                decoded['error'] is Map &&
-                decoded['error']['message'] is String) {
-              _lastProviderError =
-                  '${decoded['error']['message']} (HTTP ${res.statusCode})';
-            } else {
-              _lastProviderError = 'HTTP ${res.statusCode}: ${res.body}';
-            }
-          } catch (_) {
-            _lastProviderError = 'HTTP ${res.statusCode}';
-          }
+          final errMsg = _extractApiErrorMessage(res.statusCode, res.body);
+          errors.add((
+            statusCode: res.statusCode,
+            message: '[$model] $errMsg (HTTP ${res.statusCode})',
+          ));
+          if (isFatalAuthError(res.statusCode, errMsg)) break;
           continue;
         }
         final decoded = jsonDecode(res.body);
@@ -1672,13 +1881,21 @@ INSTRUÇÕES:
         if (content == null || content.isEmpty) continue;
         for (final block in content) {
           if (block is Map && block['type'] == 'text' && block['text'] is String) {
+            _lastModelUsed = model;
             return (block['text'] as String).trim();
           }
         }
       } catch (e) {
-        _lastProviderError = 'Falha de requisição: $e';
+        errors.add((
+          statusCode: 504,
+          message: '[$model] Falha de requisição: $e',
+        ));
         continue;
       }
+    }
+
+    if (errors.isNotEmpty) {
+      _lastProviderError = _pickBestProviderError(errors);
     }
     return null;
   }
@@ -1690,37 +1907,40 @@ INSTRUÇÕES:
     required String userPrompt,
     String? attachmentBase64,
     String? attachmentMimeType,
+    Duration timeout = const Duration(seconds: 25),
   }) async {
     final cleanKey = apiKey.trim();
     if (cleanKey.isEmpty) return null;
 
-    final models = <String>[
-      if (preferredModel.trim().isNotEmpty) preferredModel.trim(),
-      'gpt-4o-mini',
-      'gpt-4o',
-    ];
+    final models = candidateModelsFor(
+      AIProviderType.openai,
+      preferredModel: preferredModel,
+    );
+    final errors = <({int statusCode, String message})>[];
+
+    final hasImage = attachmentBase64 != null &&
+        attachmentBase64.isNotEmpty &&
+        (attachmentMimeType ?? '').startsWith('image/');
+    final dynamic userContent = hasImage
+        ? <Map<String, dynamic>>[
+            {'type': 'text', 'text': userPrompt},
+            {
+              'type': 'image_url',
+              'image_url': {
+                'url': 'data:$attachmentMimeType;base64,$attachmentBase64',
+              },
+            },
+          ]
+        : userPrompt;
 
     for (final model in models) {
-      final userContent = <Map<String, dynamic>>[
-        {'type': 'text', 'text': userPrompt},
-      ];
-      if (attachmentBase64 != null &&
-          attachmentBase64.isNotEmpty &&
-          (attachmentMimeType ?? '').startsWith('image/')) {
-        userContent.add({
-          'type': 'image_url',
-          'image_url': {
-            'url': 'data:$attachmentMimeType;base64,$attachmentBase64',
-          },
-        });
-      }
-
       final payload = {
         'model': model,
         'temperature': 0.15,
         'response_format': {'type': 'json_object'},
         'messages': [
-          {'role': 'system', 'content': systemPrompt},
+          if (systemPrompt.trim().isNotEmpty)
+            {'role': 'system', 'content': systemPrompt},
           {'role': 'user', 'content': userContent},
         ],
       };
@@ -1734,22 +1954,15 @@ INSTRUÇÕES:
             'Authorization': 'Bearer $cleanKey',
           },
           body: jsonEncode(payload),
-          timeout: const Duration(seconds: 35),
+          timeout: timeout,
         );
         if (res.statusCode != 200) {
-          try {
-            final decoded = jsonDecode(res.body);
-            if (decoded is Map &&
-                decoded['error'] is Map &&
-                decoded['error']['message'] is String) {
-              _lastProviderError =
-                  '${decoded['error']['message']} (HTTP ${res.statusCode})';
-            } else {
-              _lastProviderError = 'HTTP ${res.statusCode}: ${res.body}';
-            }
-          } catch (_) {
-            _lastProviderError = 'HTTP ${res.statusCode}';
-          }
+          final errMsg = _extractApiErrorMessage(res.statusCode, res.body);
+          errors.add((
+            statusCode: res.statusCode,
+            message: '[$model] $errMsg (HTTP ${res.statusCode})',
+          ));
+          if (isFatalAuthError(res.statusCode, errMsg)) break;
           continue;
         }
         final decoded = jsonDecode(res.body);
@@ -1757,12 +1970,20 @@ INSTRUÇÕES:
         if (choices == null || choices.isEmpty) continue;
         final text = choices.first['message']?['content'] as String?;
         if (text != null && text.trim().isNotEmpty) {
+          _lastModelUsed = model;
           return text.trim();
         }
       } catch (e) {
-        _lastProviderError = 'Falha de requisição: $e';
+        errors.add((
+          statusCode: 504,
+          message: '[$model] Falha de requisição: $e',
+        ));
         continue;
       }
+    }
+
+    if (errors.isNotEmpty) {
+      _lastProviderError = _pickBestProviderError(errors);
     }
     return null;
   }

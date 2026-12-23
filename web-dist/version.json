@@ -1,29 +1,29 @@
 {
   "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.22",
+  "version": "2026.12.23",
   "web": {
-    "version": "2026.12.22",
-    "build": 228,
-    "releaseDate": "22/12/2026"
+    "version": "2026.12.23",
+    "build": 229,
+    "releaseDate": "23/12/2026"
   },
-  "build": 228,
-  "notes": "Modo Empresa (PJ — Simples Nacional, Faturamento Bruto por Competência, Anexo III/V, Fator R e DAS | Vínculo de Nota Fiscal com Lançamentos PJ (Observação e Divergência de Valores): | Ao vincular uma NF a um lançamento do caixa (na criação/edição da NF, no diálogo Vincular Recebimentos, na edição/criação do lançamento no extrato, na cópia de NF ou na importação em lote), o sistema inclui automaticamente \"NF: <número>\" na observação do lançamento (memo), sem duplicar caso a referência já exista. | Quando o valor da NF e o valor do lançamento vinculado forem diferentes, exibe diálogo perguntando se deseja Manter diferentes ou Atualizar lançamento com o valor da NF.",
-  "releaseDate": "22/12/2026",
+  "build": 229,
+  "notes": "Conexão e fallback dos provedores de IA (Gemini, OpenRouter, Claude, OpenAI e OpenMoney Cloud): | Atualizada a lista de modelos candidatos no cliente (AIAssistantService, GeminiReceiptService) e no proxy Cloudflare (/api/ai/chat), substituindo modelos descontinuados (gemini-2.0-flash, gemini-1.5-flash, mistralai/mistral-small-24b-instruct-2501:free, google/gemini-2.0-flash-exp:free) por gemini-2.5-flash-lite, gemini-2.5-flash, gemini-3.5-flash-lite, gemini-3.8-flash e o roteador oficial openrouter/free. | Corrigida a compatibilidade de payload no OpenRouter/OpenAI (enviando content como string simples quando não há imagem, omitindo responseformat em modelos gratuitos :free/openrouter/free, fazendo retry sem responseformat em HTTP 400 e pulando modelos pagos restantes após HTTP 402). | Adicionado systeminstruction nativo no Gemini, timeouts por modelo (AbortSignal.timeout no worker e timeout reduzido por tentativa), interrupção imediata em erros fatais de autenticação (401/403/APIKEYINVALID), remoção do fallback silencioso de Nuvem Cloud para BYOK, e incremento da cota useraiusage apenas após resposta bem-sucedida.",
+  "releaseDate": "23/12/2026",
   "windows": {
-    "build": 227,
+    "build": 228,
     "version": "2026.12.22",
     "sizeMb": 15,
     "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.22.zip",
-    "sha256": "ac377d6ead0f9bf862124500770a3c557c859b0425636eb34200e29c1046edf9",
+    "sha256": "dd8de398d7b99d9c12b682d0908c8431d62ffa21260c719922499c01a962f440",
     "releaseDate": "22/12/2026"
   },
   "macos": {
-    "version": "2026.12.22",
-    "build": 228,
-    "releaseDate": "22/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.22.zip",
-    "sha256": "67ea7310e2bb00d90d937f24407c0b792abb7ae5a1ed4ca5fa2e18a6fdb73ba6",
+    "version": "2026.12.23",
+    "build": 229,
+    "releaseDate": "23/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.23.zip",
+    "sha256": "71a7a2ee523987714c3fa9c3572b6ae0a915b43cc781d38486b067bbeb834542",
     "sizeMb": 13
   },
-  "title": "OpenMoney Flutter v2026.12.22"
+  "title": "OpenMoney Flutter v2026.12.23"
 }

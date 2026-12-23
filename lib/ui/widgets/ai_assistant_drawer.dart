@@ -637,6 +637,7 @@ class _AiAssistantSidePanelState extends State<AiAssistantSidePanel> {
                           provider: p,
                           apiKey: key,
                           useCloudManaged: selectedMode == 'cloudManaged',
+                          preferredModel: widget.store.aiPreferredModel,
                         );
                         setModalState(() {
                           isTesting = false;

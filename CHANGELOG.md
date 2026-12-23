@@ -19,6 +19,16 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.23] — 23/12/2026 (Build 229)
+
+### Corrigido
+- **Conexão e fallback dos provedores de IA (Gemini, OpenRouter, Claude, OpenAI e OpenMoney Cloud):**
+- Atualizada a lista de modelos candidatos no cliente (`AIAssistantService`, `GeminiReceiptService`) e no proxy Cloudflare (`/api/ai/chat`), substituindo modelos descontinuados (`gemini-2.0-flash`, `gemini-1.5-flash`, `mistralai/mistral-small-24b-instruct-2501:free`, `google/gemini-2.0-flash-exp:free`) por `gemini-2.5-flash-lite`, `gemini-2.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.8-flash` e o roteador oficial `openrouter/free`.
+- Corrigida a compatibilidade de payload no OpenRouter/OpenAI (enviando `content` como string simples quando não há imagem, omitindo `response_format` em modelos gratuitos `:free`/`openrouter/free`, fazendo retry sem `response_format` em `HTTP 400` e pulando modelos pagos restantes após `HTTP 402`).
+- Adicionado `system_instruction` nativo no Gemini, timeouts por modelo (`AbortSignal.timeout` no worker e timeout reduzido por tentativa), interrupção imediata em erros fatais de autenticação (`401`/`403`/`API_KEY_INVALID`), remoção do fallback silencioso de `Nuvem Cloud` para `BYOK`, e incremento da cota `user_ai_usage` apenas após resposta bem-sucedida.
+
+---
+
 ## [2026.12.22] — 22/12/2026 (Build 228)
 
 ### Adicionado

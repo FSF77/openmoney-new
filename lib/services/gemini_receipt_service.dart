@@ -73,11 +73,11 @@ Analise as informações do comprovante e extraia um JSON com as chaves:
     }
 
     final candidateModels = [
-      'gemini-3.8-flash',
-      'gemini-3.5-flash',
-      'gemini-3.5-flash-lite',
+      'gemini-2.5-flash-lite',
       'gemini-2.5-flash',
       'gemini-flash-latest',
+      'gemini-3.5-flash-lite',
+      'gemini-3.8-flash',
     ];
 
     for (final model in candidateModels) {
@@ -113,9 +113,15 @@ Analise as informações do comprovante e extraia um JSON com as chaves:
           url: uri.toString(),
           headers: {'Content-Type': 'application/json; charset=utf-8'},
           body: jsonEncode(payload),
-          timeout: const Duration(seconds: 30),
+          timeout: const Duration(seconds: 25),
         );
         if (res.statusCode != 200) {
+          if (res.statusCode == 401 ||
+              res.statusCode == 403 ||
+              (res.statusCode == 400 &&
+                  res.body.toLowerCase().contains('api_key_invalid'))) {
+            break;
+          }
           continue;
         }
 
