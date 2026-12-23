@@ -1,29 +1,29 @@
 {
-    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
-    "version":  "2026.12.23",
-    "web":  {
-                "version":  "2026.12.23",
-                "build":  229,
-                "releaseDate":  "23/12/2026"
-            },
-    "build":  229,
-    "notes":  "Conexão e fallback dos provedores de IA (Gemini, OpenRouter, Claude, OpenAI e OpenMoney Cloud): | Atualizada a lista de modelos candidatos no cliente (AIAssistantService, GeminiReceiptService) e no proxy Cloudflare (/api/ai/chat), substituindo modelos descontinuados (gemini-2.0-flash, gemini-1.5-flash, mistralai/mistral-small-24b-instruct-2501:free, google/gemini-2.0-flash-exp:free) por gemini-2.5-flash-lite, gemini-2.5-flash, gemini-3.5-flash-lite, gemini-3.8-flash e o roteador oficial openrouter/free. | Corrigida a compatibilidade de payload no OpenRouter/OpenAI (enviando content como string simples quando não há imagem, omitindo responseformat em modelos gratuitos :free/openrouter/free, fazendo retry sem responseformat em HTTP 400 e pulando modelos pagos restantes após HTTP 402). | Adicionado systeminstruction nativo no Gemini, timeouts por modelo (AbortSignal.timeout no worker e timeout reduzido por tentativa), interrupção imediata em erros fatais de autenticação (401/403/APIKEYINVALID), remoção do fallback silencioso de Nuvem Cloud para BYOK, e incremento da cota useraiusage apenas após resposta bem-sucedida.",
-    "releaseDate":  "23/12/2026",
-    "windows":  {
-                    "build":  229,
-                    "version":  "2026.12.23",
-                    "sizeMb":  15,
-                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.23.zip",
-                    "sha256":  "4689ab1f7fbeb3495976960937b97dadccd24108bdfc74c9391aee64abf66e01",
-                    "releaseDate":  "23/12/2026"
-                },
-    "macos":  {
-                  "version":  "2026.12.23",
-                  "build":  229,
-                  "releaseDate":  "23/12/2026",
-                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.23.zip",
-                  "sha256":  "71a7a2ee523987714c3fa9c3572b6ae0a915b43cc781d38486b067bbeb834542",
-                  "sizeMb":  13
-              },
-    "title":  "OpenMoney Flutter v2026.12.23"
+  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
+  "version": "2026.12.23",
+  "web": {
+    "version": "2026.12.23",
+    "build": 230,
+    "releaseDate": "23/12/2026"
+  },
+  "build": 230,
+  "notes": "OpenMoney Flutter v2026.12.23 (Build 230) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
+  "releaseDate": "23/12/2026",
+  "windows": {
+    "build": 229,
+    "version": "2026.12.23",
+    "sizeMb": 15,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.23.zip",
+    "sha256": "4689ab1f7fbeb3495976960937b97dadccd24108bdfc74c9391aee64abf66e01",
+    "releaseDate": "23/12/2026"
+  },
+  "macos": {
+    "version": "2026.12.23",
+    "build": 230,
+    "releaseDate": "23/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.23.zip",
+    "sha256": "22076f8806e007c12b7fd76d9a10bb540a5219f4a9eb060df8326357836260fa",
+    "sizeMb": 13
+  },
+  "title": "OpenMoney Flutter v2026.12.23"
 }

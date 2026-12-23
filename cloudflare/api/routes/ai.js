@@ -185,6 +185,11 @@ export async function handleAiRoutes(ctx) {
     let replyText = null;
     let modelUsed = null;
     const errors = [];
+    const totalDeadlineMs = Date.now() + 24000;
+    const nextAttemptTimeoutMs = () => {
+      const remaining = totalDeadlineMs - Date.now();
+      return remaining < 3500 ? 0 : Math.min(12000, remaining);
+    };
 
     if (provider === "claude") {
       const candidateModels = buildCandidateModels(preferredModel, [
@@ -208,6 +213,8 @@ export async function handleAiRoutes(ctx) {
       contentBlocks.push({ type: "text", text: userPrompt });
 
       for (const m of candidateModels) {
+        const attemptTimeout = nextAttemptTimeoutMs();
+        if (!attemptTimeout) break;
         try {
           const upstream = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
             method: "POST",
@@ -223,7 +230,7 @@ export async function handleAiRoutes(ctx) {
               system: systemPrompt,
               messages: [{ role: "user", content: contentBlocks }],
             }),
-          });
+          }, attemptTimeout);
           if (!upstream.ok) {
             const errText = await extractErrorMessage(upstream);
             errors.push({ status: upstream.status, message: `Erro no provedor Claude (${m}): ${errText}` });
@@ -278,10 +285,13 @@ export async function handleAiRoutes(ctx) {
         if (skipPaidModels && !isFree) {
           continue;
         }
+        const attemptTimeout = nextAttemptTimeoutMs();
+        if (!attemptTimeout) break;
 
         const sendOpenRouter = async (includeResponseFormat) => {
           const payload = {
             model: m,
+            max_tokens: 2048,
             temperature: 0.15,
             messages: [
               ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
@@ -300,7 +310,7 @@ export async function handleAiRoutes(ctx) {
               "X-Title": "OpenMoney",
             },
             body: JSON.stringify(payload),
-          });
+          }, attemptTimeout);
         };
 
         try {
@@ -373,6 +383,8 @@ export async function handleAiRoutes(ctx) {
         : userPrompt;
 
       for (const m of candidateModels) {
+        const attemptTimeout = nextAttemptTimeoutMs();
+        if (!attemptTimeout) break;
         try {
           const upstream = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
             method: "POST",
@@ -382,6 +394,7 @@ export async function handleAiRoutes(ctx) {
             },
             body: JSON.stringify({
               model: m,
+              max_tokens: 2048,
               temperature: 0.15,
               response_format: { type: "json_object" },
               messages: [
@@ -389,7 +402,7 @@ export async function handleAiRoutes(ctx) {
                 { role: "user", content: userContent },
               ],
             }),
-          });
+          }, attemptTimeout);
           if (!upstream.ok) {
             const errText = await extractErrorMessage(upstream);
             errors.push({ status: upstream.status, message: `Erro no provedor OpenAI (${m}): ${errText}` });
@@ -440,6 +453,7 @@ export async function handleAiRoutes(ctx) {
         contents: [{ role: "user", parts }],
         generationConfig: {
           temperature: 0.15,
+          maxOutputTokens: 2048,
           response_mime_type: "application/json",
         },
       };
@@ -450,6 +464,8 @@ export async function handleAiRoutes(ctx) {
       }
 
       for (const m of candidateModels) {
+        const attemptTimeout = nextAttemptTimeoutMs();
+        if (!attemptTimeout) break;
         try {
           const upstream = await fetchWithTimeout(
             `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -459,7 +475,8 @@ export async function handleAiRoutes(ctx) {
               method: "POST",
               headers: { "Content-Type": "application/json; charset=utf-8" },
               body: JSON.stringify(geminiBody),
-            }
+            },
+            attemptTimeout
           );
           if (!upstream.ok) {
             const errText = await extractErrorMessage(upstream);

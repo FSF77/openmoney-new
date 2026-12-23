@@ -645,6 +645,7 @@ class AIAssistantService {
 
     final payload = <String, dynamic>{
       'model': model,
+      'max_tokens': 2048,
       'temperature': 0.15,
       'messages': [
         if (systemPrompt.trim().isNotEmpty)
@@ -1517,6 +1518,38 @@ INSTRUÇÕES:
     }
   }
 
+  static String formatCloudError(int statusCode, String body) {
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(body);
+    } catch (_) {}
+
+    if (decoded is Map && decoded['error'] is String) {
+      final err = (decoded['error'] as String).trim();
+      if (err.isNotEmpty) return err;
+    }
+
+    if (statusCode == 504 ||
+        statusCode == 524 ||
+        (decoded is Map && decoded['cloudflare_error'] == true)) {
+      return 'Tempo limite excedido no servidor OpenMoney Cloud (HTTP $statusCode). O provedor de IA demorou muito para responder — tente novamente ou use sua própria chave (BYOK).';
+    }
+
+    if (decoded is Map && decoded['title'] is String) {
+      final title = (decoded['title'] as String).trim();
+      if (title.isNotEmpty) return '$title (HTTP $statusCode)';
+    }
+
+    final trimmed = body.trim();
+    if (trimmed.isNotEmpty && trimmed.length <= 180) {
+      return 'HTTP $statusCode: $trimmed';
+    }
+    if (trimmed.length > 180) {
+      return 'HTTP $statusCode: ${trimmed.substring(0, 180)}...';
+    }
+    return 'HTTP $statusCode';
+  }
+
   Future<String?> _callCloudflareAIEndpoint({
     required AIProviderType provider,
     required String apiKey,
@@ -1568,16 +1601,7 @@ INSTRUÇÕES:
           }
         }
       } else {
-        try {
-          final decoded = jsonDecode(res.body);
-          if (decoded is Map && decoded['error'] is String) {
-            _lastProviderError = decoded['error'] as String;
-          } else {
-            _lastProviderError = 'HTTP ${res.statusCode}: ${res.body}';
-          }
-        } catch (_) {
-          _lastProviderError = 'HTTP ${res.statusCode}';
-        }
+        _lastProviderError = formatCloudError(res.statusCode, res.body);
       }
     } catch (e) {
       _lastProviderError = 'Falha na conexão: $e';
@@ -1640,6 +1664,7 @@ INSTRUÇÕES:
       ],
       'generationConfig': {
         'temperature': 0.15,
+        'maxOutputTokens': 2048,
         'response_mime_type': 'application/json',
       },
       if (systemPrompt.trim().isNotEmpty)
@@ -1936,6 +1961,7 @@ INSTRUÇÕES:
     for (final model in models) {
       final payload = {
         'model': model,
+        'max_tokens': 2048,
         'temperature': 0.15,
         'response_format': {'type': 'json_object'},
         'messages': [

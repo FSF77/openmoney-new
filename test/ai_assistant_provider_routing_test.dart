@@ -57,6 +57,7 @@ void main() {
         systemPrompt: 'Sistema',
         userPrompt: 'Olá',
       );
+      expect(paidTextPayload['max_tokens'], 2048);
       expect(paidTextPayload['response_format'], {'type': 'json_object'});
       expect((paidTextPayload['messages'] as List<dynamic>)[1]['content'], 'Olá');
 
@@ -94,6 +95,15 @@ void main() {
       );
       expect(result.ok, isFalse);
       expect(result.message, contains('OpenMoney Cloud'));
+    });
+
+    test('formatCloudError formata HTTP 504 do Cloudflare sem expor JSON bruto', () {
+      const raw504 =
+          '{"title":"Error 504: Gateway time-out","status":504,"cloudflare_error":true}';
+      final formatted = AIAssistantService.formatCloudError(504, raw504);
+      expect(formatted, contains('Tempo limite excedido'));
+      expect(formatted, contains('HTTP 504'));
+      expect(formatted, isNot(contains('cloudflare_error')));
     });
   });
 }
