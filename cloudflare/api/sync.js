@@ -24,6 +24,7 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   if (!Array.isArray(payloadObj.pjInvoices)) payloadObj.pjInvoices = [];
   if (!Array.isArray(payloadObj.pjPayrolls)) payloadObj.pjPayrolls = [];
   if (!Array.isArray(payloadObj.pjDasRecords)) payloadObj.pjDasRecords = [];
+  if (!Array.isArray(payloadObj.pjProfitDistributions)) payloadObj.pjProfitDistributions = [];
   if (!Array.isArray(payloadObj.tags)) payloadObj.tags = [];
   if (!Array.isArray(payloadObj.payees)) payloadObj.payees = [];
   if (!payloadObj.budgets || typeof payloadObj.budgets !== "object") {
@@ -44,6 +45,7 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   let pjInvoiceMap = null;
   let pjPayrollMap = null;
   let pjDasMap = null;
+  let pjProfitMap = null;
   let pendingAccountOrder = null;
 
   for (const ch of changes) {
@@ -221,6 +223,18 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
       } else {
         pjDasMap.set(id, ch.data);
       }
+    } else if (coll === "pjProfitDistributions") {
+      if (!pjProfitMap) {
+        pjProfitMap = new Map();
+        for (const p of payloadObj.pjProfitDistributions) {
+          if (p && p.id !== undefined) pjProfitMap.set(String(p.id), p);
+        }
+      }
+      if (isDel) {
+        pjProfitMap.delete(id);
+      } else {
+        pjProfitMap.set(id, ch.data);
+      }
     } else if (coll === "meta") {
       if (id === "predMode" && !isDel) {
         payloadObj.predMode = ch.data === "invoice" ? "invoice" : "month";
@@ -259,6 +273,7 @@ export function applySyncChangesToSnapshot(payloadObj, prefsObj, changes) {
   if (pjInvoiceMap) payloadObj.pjInvoices = Array.from(pjInvoiceMap.values());
   if (pjPayrollMap) payloadObj.pjPayrolls = Array.from(pjPayrollMap.values());
   if (pjDasMap) payloadObj.pjDasRecords = Array.from(pjDasMap.values());
+  if (pjProfitMap) payloadObj.pjProfitDistributions = Array.from(pjProfitMap.values());
 
   if (pendingAccountOrder && Array.isArray(payloadObj.accounts)) {
     const byId = new Map();

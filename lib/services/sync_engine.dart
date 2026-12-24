@@ -324,6 +324,16 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
       );
     }
 
+    for (final profit in db.pjProfitDistributions) {
+      final d = profit.toJson();
+      map['pjProfitDistributions/${profit.id}'] = (
+        coll: 'pjProfitDistributions',
+        id: profit.id,
+        data: d,
+        jsonStr: jsonEncode(d),
+      );
+    }
+
     if (prefs.isNotEmpty) {
       map['prefs/userPrefs'] = (
         coll: 'prefs',
@@ -406,6 +416,7 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     Map<String, PjInvoiceRecord>? pjInvoiceMap;
     Map<String, PjPayrollRecord>? pjPayrollMap;
     Map<String, PjDasRecord>? pjDasMap;
+    Map<String, PjProfitDistributionRecord>? pjProfitMap;
     List<String>? pendingAccountOrder;
 
     for (final ch in changes) {
@@ -600,6 +611,20 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
           baseline[key] = jsonEncode(parsed.toJson());
           modified = true;
         }
+      } else if (coll == 'pjProfitDistributions') {
+        pjProfitMap ??= {
+          for (final p in db.pjProfitDistributions) p.id: p,
+        };
+        if (isDel) {
+          if (pjProfitMap.remove(id) != null) modified = true;
+          baseline.remove(key);
+        } else if (ch.data is Map) {
+          final parsed = PjProfitDistributionRecord.fromJson(
+              Map<String, dynamic>.from(ch.data as Map));
+          pjProfitMap[id] = parsed;
+          baseline[key] = jsonEncode(parsed.toJson());
+          modified = true;
+        }
       } else if (coll == 'meta') {
         if (id == 'predMode' && !isDel) {
           final mode = ch.data == 'invoice' ? 'invoice' : 'month';
@@ -667,6 +692,9 @@ class SyncEngine extends ChangeNotifier with WidgetsBindingObserver {
     if (pjInvoiceMap != null) db.pjInvoices = pjInvoiceMap.values.toList();
     if (pjPayrollMap != null) db.pjPayrolls = pjPayrollMap.values.toList();
     if (pjDasMap != null) db.pjDasRecords = pjDasMap.values.toList();
+    if (pjProfitMap != null) {
+      db.pjProfitDistributions = pjProfitMap.values.toList();
+    }
 
     if (pendingAccountOrder != null && db.accounts.length > 1) {
       final byId = {for (final a in db.accounts) a.id: a};

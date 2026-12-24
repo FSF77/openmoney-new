@@ -161,6 +161,7 @@ class PjSimplesProfile {
   String defaultDasCategory;
   String defaultProLaboreCategory;
   String defaultInssCategory;
+  String defaultProfitDistributionCategory;
   String? defaultProLaborePayee;
   String? defaultDasAccountId;
   int? defaultReceiptDay; // 1..31 (opcional)
@@ -179,6 +180,7 @@ class PjSimplesProfile {
     String? defaultDasCategory,
     String? defaultProLaboreCategory,
     String? defaultInssCategory,
+    String? defaultProfitDistributionCategory,
     String? defaultProLaborePayee,
     String? defaultDasAccountId,
     int? defaultReceiptDay,
@@ -209,6 +211,11 @@ class PjSimplesProfile {
                 defaultInssCategory.trim().isNotEmpty)
             ? defaultInssCategory.trim()
             : 'Impostos e Taxas',
+        defaultProfitDistributionCategory =
+            (defaultProfitDistributionCategory != null &&
+                    defaultProfitDistributionCategory.trim().isNotEmpty)
+                ? defaultProfitDistributionCategory.trim()
+                : 'Distribuição de Lucros',
         defaultProLaborePayee = (defaultProLaborePayee != null &&
                 defaultProLaborePayee.trim().isNotEmpty)
             ? defaultProLaborePayee.trim()
@@ -237,6 +244,7 @@ class PjSimplesProfile {
       defaultDasCategory != 'Impostos e Taxas' ||
       defaultProLaboreCategory != 'Pró-labore' ||
       defaultInssCategory != 'Impostos e Taxas' ||
+      defaultProfitDistributionCategory != 'Distribuição de Lucros' ||
       (defaultProLaborePayee != null && defaultProLaborePayee!.isNotEmpty) ||
       (defaultDasAccountId != null && defaultDasAccountId!.isNotEmpty) ||
       defaultReceiptDay != null ||
@@ -273,6 +281,8 @@ class PjSimplesProfile {
       defaultDasCategory: json['defaultDasCategory'] as String?,
       defaultProLaboreCategory: json['defaultProLaboreCategory'] as String?,
       defaultInssCategory: json['defaultInssCategory'] as String?,
+      defaultProfitDistributionCategory:
+          json['defaultProfitDistributionCategory'] as String?,
       defaultProLaborePayee: json['defaultProLaborePayee'] as String?,
       defaultDasAccountId: json['defaultDasAccountId'] as String?,
       defaultReceiptDay: (json['defaultReceiptDay'] as num?)?.toInt(),
@@ -313,6 +323,8 @@ class PjSimplesProfile {
         'defaultProLaboreCategory': defaultProLaboreCategory,
       if (defaultInssCategory != 'Impostos e Taxas')
         'defaultInssCategory': defaultInssCategory,
+      if (defaultProfitDistributionCategory != 'Distribuição de Lucros')
+        'defaultProfitDistributionCategory': defaultProfitDistributionCategory,
       if (defaultProLaborePayee != null && defaultProLaborePayee!.isNotEmpty)
         'defaultProLaborePayee': defaultProLaborePayee,
       if (defaultDasAccountId != null && defaultDasAccountId!.isNotEmpty)
@@ -339,6 +351,7 @@ class PjSimplesProfile {
     String? defaultDasCategory,
     String? defaultProLaboreCategory,
     String? defaultInssCategory,
+    String? defaultProfitDistributionCategory,
     String? defaultProLaborePayee,
     bool clearDefaultProLaborePayee = false,
     String? defaultDasAccountId,
@@ -365,6 +378,8 @@ class PjSimplesProfile {
       defaultProLaboreCategory:
           defaultProLaboreCategory ?? this.defaultProLaboreCategory,
       defaultInssCategory: defaultInssCategory ?? this.defaultInssCategory,
+      defaultProfitDistributionCategory: defaultProfitDistributionCategory ??
+          this.defaultProfitDistributionCategory,
       defaultProLaborePayee: clearDefaultProLaborePayee
           ? null
           : (defaultProLaborePayee ?? this.defaultProLaborePayee),
@@ -892,6 +907,128 @@ class PjSimplesMonthSummary {
       isDasPaid ? dasRecord!.paidAmountCents : totalDasCents;
 
   bool get usesLag2027Window => monthYM.compareTo('2027-01') >= 0;
+}
+
+class PjProfitDistributionRecord {
+  String id;
+  String paymentDate; // YYYY-MM-DD
+  String competenceYM; // YYYY-MM
+  String partnerName;
+  int amountCents;
+  bool isAnticipation;
+  String? linkedTxId;
+  String memo;
+  double createdAt;
+
+  PjProfitDistributionRecord({
+    String? id,
+    required this.paymentDate,
+    String? competenceYM,
+    required this.partnerName,
+    required int amountCents,
+    this.isAnticipation = true,
+    this.linkedTxId,
+    this.memo = '',
+    double? createdAt,
+  })  : id = (id != null && id.trim().isNotEmpty)
+            ? id.trim()
+            : 'luc_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
+        competenceYM = (competenceYM != null && competenceYM.trim().length >= 7)
+            ? competenceYM.trim().substring(0, 7)
+            : (paymentDate.trim().length >= 7
+                ? paymentDate.trim().substring(0, 7)
+                : ''),
+        amountCents = max(0, amountCents),
+        createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch / 1000.0;
+
+  factory PjProfitDistributionRecord.fromJson(Map<String, dynamic> json) {
+    final pDate = (json['paymentDate'] ?? '').toString().trim();
+    return PjProfitDistributionRecord(
+      id: json['id'] as String?,
+      paymentDate: pDate,
+      competenceYM: json['competenceYM'] as String?,
+      partnerName: (json['partnerName'] ?? '').toString(),
+      amountCents: (json['amountCents'] as num?)?.toInt() ?? 0,
+      isAnticipation: json['isAnticipation'] is bool
+          ? json['isAnticipation'] as bool
+          : true,
+      linkedTxId: json['linkedTxId'] as String?,
+      memo: (json['memo'] ?? '').toString(),
+      createdAt: (json['createdAt'] as num?)?.toDouble(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'paymentDate': paymentDate,
+        'competenceYM': competenceYM,
+        'partnerName': partnerName,
+        'amountCents': amountCents,
+        if (!isAnticipation) 'isAnticipation': false,
+        if (linkedTxId != null && linkedTxId!.isNotEmpty)
+          'linkedTxId': linkedTxId,
+        if (memo.isNotEmpty) 'memo': memo,
+        'createdAt': createdAt,
+      };
+
+  PjProfitDistributionRecord copyWith({
+    String? id,
+    String? paymentDate,
+    String? competenceYM,
+    String? partnerName,
+    int? amountCents,
+    bool? isAnticipation,
+    String? linkedTxId,
+    bool clearLinkedTxId = false,
+    String? memo,
+    double? createdAt,
+  }) {
+    return PjProfitDistributionRecord(
+      id: id ?? this.id,
+      paymentDate: paymentDate ?? this.paymentDate,
+      competenceYM: competenceYM ?? this.competenceYM,
+      partnerName: partnerName ?? this.partnerName,
+      amountCents: amountCents ?? this.amountCents,
+      isAnticipation: isAnticipation ?? this.isAnticipation,
+      linkedTxId: clearLinkedTxId ? null : (linkedTxId ?? this.linkedTxId),
+      memo: memo ?? this.memo,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+}
+
+class PjProfitDistributionSummary {
+  final int year;
+  final String selectedMonthYM;
+  final int monthTotalDistributedCents;
+  final int yearTotalDistributedCents;
+  final int yearAnticipationsCents;
+  final int yearClosedProfitsCents;
+  final Map<String, int> monthByPartnerCents;
+  final Map<String, int> yearByPartnerCents;
+  final List<String> exceededMonthly50kPartners;
+  final int estimatedOperatingExpensesCents;
+  final int estimatedNetProfitCents;
+  final int estimatedAvailableMarginCents;
+  final int presumed32ProfitLimitCents;
+  final Map<String, int> monthlyDistributedCents;
+
+  const PjProfitDistributionSummary({
+    required this.year,
+    required this.selectedMonthYM,
+    required this.monthTotalDistributedCents,
+    required this.yearTotalDistributedCents,
+    required this.yearAnticipationsCents,
+    required this.yearClosedProfitsCents,
+    required this.monthByPartnerCents,
+    required this.yearByPartnerCents,
+    required this.exceededMonthly50kPartners,
+    required this.estimatedOperatingExpensesCents,
+    required this.estimatedNetProfitCents,
+    required this.estimatedAvailableMarginCents,
+    required this.presumed32ProfitLimitCents,
+    required this.monthlyDistributedCents,
+  });
 }
 
 class PjSimplesYearSummary {

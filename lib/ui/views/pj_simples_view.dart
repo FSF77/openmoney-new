@@ -92,6 +92,87 @@ Future<bool?> showPjInvoiceAmountMismatchDialog(
   );
 }
 
+/// Pergunta ao usuário o que fazer quando o valor líquido do Pró-labore e o
+/// valor do lançamento correspondente no caixa são diferentes:
+/// - retorna `null` se cancelar;
+/// - retorna `false` para manter os valores diferentes;
+/// - retorna `true` para atualizar o lançamento com o valor líquido do Pró-labore.
+Future<bool?> showPjProLaboreAmountMismatchDialog(
+  BuildContext context, {
+  required String monthYM,
+  required int netProLaboreCents,
+  required int txAmountCents,
+  required String txDateIso,
+  required String txPayee,
+}) {
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Valores diferentes no Pró-labore'),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'O Pró-labore líquido de ${fmtMonth(monthYM)} (${brl(netProLaboreCents)}) é diferente do lançamento correspondente no caixa:',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.orange.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '• Pró-labore líquido (${fmtMonth(monthYM)}): ${brl(netProLaboreCents)}',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '• Lançamento (${fmtDate(txDateIso)} · $txPayee): ${brl(txAmountCents.abs())}',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Deseja manter os valores diferentes ou atualizar o lançamento do caixa com o valor líquido do Pró-labore?',
+              style: TextStyle(fontSize: 12.5),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(null),
+          child: const Text('Cancelar'),
+        ),
+        OutlinedButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Manter diferentes'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Atualizar lançamento'),
+        ),
+      ],
+    ),
+  );
+}
+
 class PjSimplesView extends StatefulWidget {
   final MoneyStore store;
   const PjSimplesView({super.key, required this.store});
@@ -106,6 +187,7 @@ class _PjSimplesViewState extends State<PjSimplesView>
   late int _selectedYear;
   late int _selectedMonth; // 1..12
   String _invoiceFilter = 'month'; // 'month' | 'year' | 'pending'
+  String _profitFilter = 'month'; // 'month' | 'year'
 
   @override
   void initState() {
@@ -113,7 +195,7 @@ class _PjSimplesViewState extends State<PjSimplesView>
     final now = DateTime.now();
     _selectedYear = now.year;
     _selectedMonth = now.month;
-    _tabCtrl = TabController(length: 4, vsync: this);
+    _tabCtrl = TabController(length: 5, vsync: this);
   }
 
   @override
@@ -156,6 +238,10 @@ class _PjSimplesViewState extends State<PjSimplesView>
     final profile = widget.store.pjProfile;
     final yearSummary = widget.store.computePjYearSummary(_selectedYear);
     final monthSummary = yearSummary.months[_selectedMonth - 1];
+    final profitSummary = widget.store.computePjProfitDistributionSummary(
+      _selectedYear,
+      selectedMonthYM: _selectedMonthYM,
+    );
 
     final availableYears = <int>{
       DateTime.now().year,
@@ -323,6 +409,7 @@ class _PjSimplesViewState extends State<PjSimplesView>
                     Tab(text: 'Apuração DAS & Fator R'),
                     Tab(text: 'Notas Fiscais'),
                     Tab(text: 'Pró-labore & Folha (12M)'),
+                    Tab(text: 'Lucros & Sócios'),
                     Tab(text: 'Configuração & Tabelas'),
                   ],
                 ),
@@ -337,6 +424,8 @@ class _PjSimplesViewState extends State<PjSimplesView>
               _buildDasSummaryTab(context, colors, monthSummary, yearSummary),
               _buildInvoicesTab(context, colors, monthSummary, yearSummary),
               _buildPayrollTab(context, colors, monthSummary, yearSummary),
+              _buildProfitDistributionsTab(
+                  context, colors, monthSummary, yearSummary, profitSummary),
               _buildPjConfigTab(context, colors, monthSummary),
             ],
           ),
@@ -1443,7 +1532,15 @@ class _PjSimplesViewState extends State<PjSimplesView>
       selectedAccId = activeAccs.first.id;
     }
     bool syncCash = activeAccs.isNotEmpty;
+    String? selectedProLaboreTxId = existing?.proLaboreTxId;
     final nextYM = SimplesNacionalEngine.addMonthsYM(monthYM, 1);
+    final alreadyLinkedPayrollTxs = <String>{
+      for (final other in widget.store.pjPayrolls)
+        if (other.id != existing?.id &&
+            other.proLaboreTxId != null &&
+            other.proLaboreTxId!.isNotEmpty)
+          other.proLaboreTxId!,
+    };
 
     await showDialog<void>(
       context: context,
@@ -1454,6 +1551,37 @@ class _PjSimplesViewState extends State<PjSimplesView>
           final irrfCents = _parseCentsNonNeg(irrfCtrl.text);
           final netCents =
               (grossCents - inssCents - irrfCents).clamp(0, grossCents);
+
+          final refDate = DateTime.tryParse('$nextYM-01');
+          String? minIso;
+          String? maxIso;
+          if (refDate != null) {
+            String fmtIso(DateTime d) =>
+                '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+            minIso = fmtIso(refDate.subtract(const Duration(days: 15)));
+            maxIso = fmtIso(refDate.add(const Duration(days: 45)));
+          }
+          final normCat = profile.defaultProLaboreCategory.trim().toLowerCase();
+          final candidateProLaboreTxs = widget.store.db.txs.where((t) {
+            if (t.auto == true || t.xfer != null || t.amt >= 0) return false;
+            if (t.id == selectedProLaboreTxId) return true;
+            if (alreadyLinkedPayrollTxs.contains(t.id)) return false;
+            if (normCat.isNotEmpty && t.cat.trim().toLowerCase() != normCat) {
+              return false;
+            }
+            if (minIso != null && maxIso != null) {
+              return t.date.compareTo(minIso) >= 0 &&
+                  t.date.compareTo(maxIso) <= 0;
+            }
+            return true;
+          }).toList()
+            ..sort((a, b) => a.date.compareTo(b.date));
+
+          final effectiveProLaboreTxId = (selectedProLaboreTxId != null &&
+                  candidateProLaboreTxs
+                      .any((t) => t.id == selectedProLaboreTxId))
+              ? selectedProLaboreTxId
+              : null;
 
           return AlertDialog(
             title: Text('Pró-labore & Folha — ${fmtMonth(monthYM)}'),
@@ -1573,6 +1701,45 @@ class _PjSimplesViewState extends State<PjSimplesView>
                         border: OutlineInputBorder(),
                       ),
                     ),
+                    if (candidateProLaboreTxs.isNotEmpty ||
+                        effectiveProLaboreTxId != null) ...[
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String?>(
+                        key: ValueKey(
+                            'pay_dlg_link_${effectiveProLaboreTxId ?? "none"}'),
+                        initialValue: effectiveProLaboreTxId,
+                        isExpanded: true,
+                        isDense: true,
+                        decoration: InputDecoration(
+                          labelText:
+                              'Vincular a lançamento de Pró-labore no caixa (opcional)',
+                          helperText:
+                              'Categoria: ${profile.defaultProLaboreCategory}',
+                          border: const OutlineInputBorder(),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Gerar / atualizar automático'),
+                          ),
+                          ...candidateProLaboreTxs.map((t) {
+                            final accName =
+                                widget.store.accById(t.acc)?.name ?? t.acc;
+                            return DropdownMenuItem<String?>(
+                              value: t.id,
+                              child: Text(
+                                '${fmtDate(t.date)} · $accName · ${t.payee} · ${brl(t.amt.abs())}',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            );
+                          }),
+                        ],
+                        onChanged: (v) {
+                          setLocal(() => selectedProLaboreTxId = v);
+                        },
+                      ),
+                    ],
                     if (activeAccs.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       CheckboxListTile(
@@ -1615,7 +1782,7 @@ class _PjSimplesViewState extends State<PjSimplesView>
                 child: const Text('Cancelar'),
               ),
               FilledButton(
-                onPressed: () {
+                onPressed: () async {
                   final rec = PjPayrollRecord(
                     id: existing?.id ?? 'pay_$monthYM',
                     monthYM: monthYM,
@@ -1625,19 +1792,65 @@ class _PjSimplesViewState extends State<PjSimplesView>
                     inssCents: _parseCentsNonNeg(inssCtrl.text),
                     irrfCents: _parseCentsNonNeg(irrfCtrl.text),
                     proLaborePayee: payeeCtrl.text.trim(),
-                    proLaboreTxId: existing?.proLaboreTxId,
+                    proLaboreTxId: effectiveProLaboreTxId,
                     inssTxId: existing?.inssTxId,
                     irrfTxId: existing?.irrfTxId,
                     linkedTxIds: existing?.linkedTxIds,
                     memo: memoCtrl.text.trim(),
                   );
+
+                  Transaction? matchedTx;
+                  if (effectiveProLaboreTxId != null) {
+                    matchedTx = widget.store.db.txs
+                        .where((t) => t.id == effectiveProLaboreTxId)
+                        .firstOrNull;
+                  } else if (syncCash) {
+                    final targetPayeeLower =
+                        payeeCtrl.text.trim().toLowerCase();
+                    matchedTx = candidateProLaboreTxs.where((t) {
+                      if (!t.date.startsWith('$nextYM-')) return false;
+                      if (targetPayeeLower.isNotEmpty) {
+                        return t.payee.trim().toLowerCase() == targetPayeeLower;
+                      }
+                      return true;
+                    }).firstOrNull;
+                  }
+
+                  bool updateProLaboreTxAmount = true;
+                  bool forceUpdateReconciledProLabore = false;
+                  if (matchedTx != null &&
+                      rec.netProLaboreCents > 0 &&
+                      matchedTx.amt.abs() != rec.netProLaboreCents) {
+                    final decision = await showPjProLaboreAmountMismatchDialog(
+                      ctx,
+                      monthYM: monthYM,
+                      netProLaboreCents: rec.netProLaboreCents,
+                      txAmountCents: matchedTx.amt.abs(),
+                      txDateIso: matchedTx.date,
+                      txPayee: matchedTx.payee,
+                    );
+                    if (decision == null) return;
+                    updateProLaboreTxAmount = decision;
+                    forceUpdateReconciledProLabore = decision;
+                  }
+
+                  final effectiveRec = (matchedTx != null &&
+                          effectiveProLaboreTxId == null)
+                      ? rec.copyWith(proLaboreTxId: matchedTx.id)
+                      : rec;
+
                   widget.store.upsertPjPayroll(
-                    rec,
+                    effectiveRec,
                     syncCashTransactions: syncCash,
                     accountId: selectedAccId,
                     payeeName: payeeCtrl.text.trim(),
+                    updateProLaboreTxAmount: updateProLaboreTxAmount,
+                    forceUpdateReconciledProLabore:
+                        forceUpdateReconciledProLabore,
                   );
-                  Navigator.of(ctx).pop();
+                  if (ctx.mounted) {
+                    Navigator.of(ctx).pop();
+                  }
                 },
                 child: const Text('Salvar Folha'),
               ),
@@ -1883,6 +2096,423 @@ class _PjSimplesViewState extends State<PjSimplesView>
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _showProfitDistributionDialog(
+    BuildContext context, {
+    PjProfitDistributionRecord? existing,
+  }) async {
+    final isEdit = existing != null;
+    final profile = widget.store.pjProfile;
+    final defaultDateIso = existing?.paymentDate ??
+        '$_selectedMonthYM-${DateTime.now().day.toString().padLeft(2, '0')}';
+    final partnerCtrl = TextEditingController(
+      text: existing?.partnerName ??
+          profile.defaultProLaborePayee ??
+          'Sócio',
+    );
+    final dateCtrl = TextEditingController(text: fmtDate(defaultDateIso));
+    final compCtrl = TextEditingController(
+      text: existing?.competenceYM ?? _selectedMonthYM,
+    );
+    final amtCtrl = TextEditingController(
+      text: existing != null && existing.amountCents > 0
+          ? formatInputCents(existing.amountCents)
+          : '',
+    );
+    final memoCtrl = TextEditingController(text: existing?.memo ?? '');
+
+    bool isAnticipation = existing?.isAnticipation ?? true;
+    bool createCashTx = false;
+    String? selectedLinkedTxId = existing?.linkedTxId;
+
+    final activeAccs = widget.store.activeAccounts
+        .where((a) => a.type != kCardType)
+        .toList();
+    String selectedAccId = profile.defaultDasAccountId ??
+        (activeAccs.isNotEmpty ? activeAccs.first.id : 'a1');
+    if (activeAccs.isNotEmpty && !activeAccs.any((a) => a.id == selectedAccId)) {
+      selectedAccId = activeAccs.first.id;
+    }
+
+    String currentPayIso = defaultDateIso;
+    String currentPartnerName = partnerCtrl.text.trim();
+    String? errorMsg;
+
+    final partnerSuggestions = <String>{
+      if (profile.defaultProLaborePayee != null &&
+          profile.defaultProLaborePayee!.trim().isNotEmpty)
+        profile.defaultProLaborePayee!.trim(),
+      ...widget.store.pjProfitDistributions
+          .map((e) => e.partnerName.trim())
+          .where((s) => s.isNotEmpty),
+      ...widget.store.pjPayrolls
+          .map((p) => (p.proLaborePayee ?? '').trim())
+          .where((s) => s.isNotEmpty),
+    }.toList()
+      ..sort();
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final candidateTxs =
+              PjInvoiceImportService.filterLinkableProfitCashTransactions(
+            transactions: widget.store.db.txs,
+            existingDistributions: widget.store.pjProfitDistributions,
+            paymentDateIso: currentPayIso,
+            partnerName: currentPartnerName,
+            profitCategory: profile.defaultProfitDistributionCategory,
+            editingRecordId: existing?.id,
+            keepTxId: selectedLinkedTxId,
+          );
+
+          final effectiveLinkedTxId = (selectedLinkedTxId != null &&
+                  candidateTxs.any((t) => t.id == selectedLinkedTxId))
+              ? selectedLinkedTxId
+              : null;
+
+          return AlertDialog(
+            title: Text(isEdit
+                ? 'Editar Distribuição de Lucros'
+                : 'Nova Distribuição / Antecipação de Lucros'),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Autocomplete<String>(
+                      initialValue: TextEditingValue(text: partnerCtrl.text),
+                      optionsBuilder: (val) {
+                        final q = val.text.trim().toLowerCase();
+                        if (q.isEmpty) return partnerSuggestions;
+                        return partnerSuggestions
+                            .where((s) => s.toLowerCase().contains(q));
+                      },
+                      onSelected: (v) {
+                        partnerCtrl.text = v;
+                        final trimmed = v.trim();
+                        if (trimmed != currentPartnerName) {
+                          setLocal(() => currentPartnerName = trimmed);
+                        }
+                      },
+                      fieldViewBuilder: (ctx, ctrl, focus, onSubmitted) {
+                        return TextField(
+                          controller: ctrl,
+                          focusNode: focus,
+                          onChanged: (v) {
+                            partnerCtrl.text = v;
+                            final trimmed = v.trim();
+                            if (trimmed != currentPartnerName) {
+                              setLocal(() => currentPartnerName = trimmed);
+                            }
+                          },
+                          decoration: const InputDecoration(
+                            labelText: 'Sócio Beneficiário *',
+                            border: OutlineInputBorder(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: dateCtrl,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [DateInputFormatter()],
+                            onChanged: (v) {
+                              final iso = _parseBrOrIsoDate(v.trim());
+                              if (iso != null && iso.length >= 10) {
+                                if (!isEdit) {
+                                  compCtrl.text = iso.substring(0, 7);
+                                }
+                                if (iso != currentPayIso) {
+                                  setLocal(() => currentPayIso = iso);
+                                }
+                              }
+                            },
+                            decoration: const InputDecoration(
+                              labelText: 'Data do Pagamento (DD/MM/AAAA) *',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: compCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Competência (YYYY-MM)',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: amtCtrl,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Valor Distribuído (R\$) *',
+                        hintText: '0,00',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: isAnticipation,
+                      title: const Text('Antecipação de Lucros'),
+                      subtitle: const Text(
+                        'Retirada antecipada antes do balanço anual (não entra no Fator R nem sofre INSS).',
+                        style: TextStyle(fontSize: 11.5),
+                      ),
+                      onChanged: (v) => setLocal(() => isAnticipation = v),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: memoCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Observação (opcional)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    if (candidateTxs.isNotEmpty ||
+                        effectiveLinkedTxId != null) ...[
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String?>(
+                        key: ValueKey(
+                            'luc_dlg_link_${currentPayIso}_${currentPartnerName}_${effectiveLinkedTxId ?? "none"}'),
+                        initialValue: effectiveLinkedTxId,
+                        isExpanded: true,
+                        isDense: true,
+                        decoration: InputDecoration(
+                          labelText:
+                              'Vincular a saída já existente no caixa (opcional)',
+                          helperText:
+                              'Filtrado por "${currentPartnerName.isEmpty ? "Sócio" : currentPartnerName}" e categoria "${profile.defaultProfitDistributionCategory}".',
+                          border: const OutlineInputBorder(),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Nenhum lançamento vinculado'),
+                          ),
+                          ...candidateTxs.map((t) {
+                            final accName =
+                                widget.store.accById(t.acc)?.name ?? t.acc;
+                            return DropdownMenuItem<String?>(
+                              value: t.id,
+                              child: Text(
+                                '${fmtDate(t.date)} · $accName · ${t.payee} · ${brl(t.amt.abs())}',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            );
+                          }),
+                        ],
+                        onChanged: (v) {
+                          setLocal(() {
+                            selectedLinkedTxId = v;
+                            if (v != null) createCashTx = false;
+                          });
+                        },
+                      ),
+                    ],
+                    if (!isEdit &&
+                        effectiveLinkedTxId == null &&
+                        activeAccs.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        value: createCashTx,
+                        title: const Text(
+                          'Criar lançamento de saída pendente no caixa',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                        onChanged: (v) =>
+                            setLocal(() => createCashTx = v ?? false),
+                      ),
+                      if (createCashTx) ...[
+                        const SizedBox(height: 6),
+                        DropdownButtonFormField<String>(
+                          initialValue: selectedAccId,
+                          decoration: const InputDecoration(
+                            labelText: 'Conta Bancária de Saída',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: activeAccs
+                              .map((a) => DropdownMenuItem(
+                                    value: a.id,
+                                    child: Text(a.name),
+                                  ))
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setLocal(() => selectedAccId = v);
+                          },
+                        ),
+                      ],
+                    ],
+                    if (errorMsg != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        errorMsg!,
+                        style:
+                            const TextStyle(color: Colors.red, fontSize: 12),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final partner = partnerCtrl.text.trim();
+                  final payIso = _parseBrOrIsoDate(dateCtrl.text.trim());
+                  final comp = compCtrl.text.trim();
+                  final amtCents = _parseCentsNonNeg(amtCtrl.text);
+
+                  if (partner.isEmpty) {
+                    setLocal(
+                        () => errorMsg = 'Informe o nome do sócio beneficiário.');
+                    return;
+                  }
+                  if (payIso == null) {
+                    setLocal(() => errorMsg = 'Data do pagamento inválida.');
+                    return;
+                  }
+                  if (!RegExp(r'^\d{4}-\d{2}$').hasMatch(comp)) {
+                    setLocal(() =>
+                        errorMsg = 'Competência inválida (use YYYY-MM).');
+                    return;
+                  }
+                  if (amtCents <= 0) {
+                    setLocal(
+                        () => errorMsg = 'Informe um valor maior que zero.');
+                    return;
+                  }
+
+                  final rec = (existing ??
+                          PjProfitDistributionRecord(
+                            paymentDate: payIso,
+                            competenceYM: comp,
+                            partnerName: partner,
+                            amountCents: amtCents,
+                          ))
+                      .copyWith(
+                    paymentDate: payIso,
+                    competenceYM: comp,
+                    partnerName: partner,
+                    amountCents: amtCents,
+                    isAnticipation: isAnticipation,
+                    linkedTxId: effectiveLinkedTxId,
+                    clearLinkedTxId: effectiveLinkedTxId == null,
+                    memo: memoCtrl.text.trim(),
+                  );
+
+                  widget.store.upsertPjProfitDistribution(
+                    rec,
+                    createCashTx:
+                        !isEdit && effectiveLinkedTxId == null && createCashTx,
+                    accountId: selectedAccId,
+                  );
+                  Navigator.of(ctx).pop();
+                },
+                child: const Text('Salvar Distribuição'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteProfitDistribution(
+    BuildContext context,
+    PjProfitDistributionRecord rec,
+  ) async {
+    final linkedTx = (rec.linkedTxId != null && rec.linkedTxId!.isNotEmpty)
+        ? widget.store.db.txs
+            .where((t) => t.id == rec.linkedTxId)
+            .firstOrNull
+        : null;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Excluir Distribuição de Lucros?'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${rec.partnerName} · ${brl(rec.amountCents)}',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Pagamento: ${fmtDate(rec.paymentDate)} · Competência: ${fmtMonth(rec.competenceYM)}',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+              if (linkedTx != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Há um lançamento vinculado no caixa (${fmtDate(linkedTx.date)} · ${brl(linkedTx.amt.abs())}). Deseja excluir apenas este registro ou também o lançamento no caixa?',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancelar'),
+          ),
+          if (linkedTx != null)
+            OutlinedButton(
+              onPressed: () {
+                widget.store.deletePjProfitDistribution(
+                  rec.id,
+                  deleteLinkedTransaction: false,
+                );
+                Navigator.of(ctx).pop();
+              },
+              child: const Text('Excluir só o registro'),
+            ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () {
+              widget.store.deletePjProfitDistribution(
+                rec.id,
+                deleteLinkedTransaction: linkedTx != null,
+              );
+              Navigator.of(ctx).pop();
+            },
+            child: Text(
+              linkedTx != null
+                  ? 'Excluir Registro e Lançamento'
+                  : 'Excluir Registro',
+            ),
+          ),
+        ],
       ),
     );
   }

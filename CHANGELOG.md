@@ -19,6 +19,25 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.24] — 24/12/2026 (Build 232)
+
+### Adicionado
+- **Aba Dedicada "Lucros & Sócios" (Distribuição e Antecipação de Lucros PJ):**
+- Novo modelo `PjProfitDistributionRecord` (isolado por base e sincronizado via Sync v2 na coleção `pjProfitDistributions`), categoria configurável `defaultProfitDistributionCategory` e paridade no Servidor MCP (`computePjProfitSummaryJs`).
+- Cadastro/edição de antecipações e lucros apurados por sócio com vínculo opcional a saídas do extrato (filtradas automaticamente pelo mesmo **Sócio/Favorecido** e pela **categoria de Distribuição de Lucros** configurada via `filterLinkableProfitCashTransactions`) ou criação no caixa (com card informativo ao editar o lançamento), radar do teto mensal de **R\$ 50.000,00/sócio** (Lei nº 15.270/2025), estimativa de lucro operacional disponível, referência de presunção de 32%, consolidado anual por sócio (IRPF Cód. 09) e inclusão no **PDF A4 / CSV**.
+- **Validação de Divergência de Valor no Pró-labore (PJ):**
+- Ao registrar ou editar o Pró-labore com vínculo no caixa, se o lançamento correspondente já existir com valor diferente do Pró-labore líquido calculado, o sistema exibe diálogo (`showPjProLaboreAmountMismatchDialog`) perguntando se deseja **Manter valor atual** ou **Atualizar lançamento** (suportando inclusive lançamentos já conciliados).
+
+### Alterado
+- **Lucro Operacional Estimado (PJ — Aba "Lucros & Sócios"):**
+- Fórmula refinada em `SimplesNacionalEngine.computeProfitDistributionSummary` e `cloudflare/api/simples.js` para somar receitas financeiras (rendimentos de aplicações) além do faturamento de NFs, evitar dupla contagem de pagamentos históricos de DAS/Pró-labore/INSS/IRRF do ano anterior pagos no caixa atual e padronizar a altura e o alinhamento dos KPIs com tooltip explicativo no card *Ref. Presunção 32% (Serviços)*.
+
+### Corrigido
+- **Transferências e Aplicações Financeiras (`Transferência (-)` / `Transferência (+)`):**
+- Aplicado `isTransferTransaction` de forma consistente no cálculo do **Lucro Operacional Estimado (PJ)** (`simples_nacional_engine.dart` / `cloudflare/api/simples.js`) e na tela de **Lançamentos Gerais** (`consolidatedTransactions` em `money_store_reports_io.dart` e subtotais mensais/diários em `all_transactions_view.dart`), evitando que compras/resgates de investimentos sem `xfer` inflem os totais de Despesas ou Receitas e garantindo paridade exata com os Relatórios.
+
+---
+
 ## [2026.12.24] — 24/12/2026 (Build 231)
 
 ### Alterado

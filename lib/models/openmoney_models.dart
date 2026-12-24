@@ -946,6 +946,7 @@ class Database {
   List<PjInvoiceRecord> pjInvoices;
   List<PjPayrollRecord> pjPayrolls;
   List<PjDasRecord> pjDasRecords;
+  List<PjProfitDistributionRecord> pjProfitDistributions;
 
   String get effectiveBaseCurrency =>
       baseCurrency.trim().isNotEmpty ? baseCurrency.trim().toUpperCase() : 'BRL';
@@ -974,6 +975,7 @@ class Database {
     List<PjInvoiceRecord>? pjInvoices,
     List<PjPayrollRecord>? pjPayrolls,
     List<PjDasRecord>? pjDasRecords,
+    List<PjProfitDistributionRecord>? pjProfitDistributions,
   })  : baseCurrency = (baseCurrency != null && baseCurrency.trim().isNotEmpty)
             ? baseCurrency.trim().toUpperCase()
             : 'BRL',
@@ -987,6 +989,7 @@ class Database {
         pjInvoices = pjInvoices ?? [],
         pjPayrolls = pjPayrolls ?? [],
         pjDasRecords = pjDasRecords ?? [],
+        pjProfitDistributions = pjProfitDistributions ?? [],
         accounts = accounts ??
             [
               Account(
@@ -1156,6 +1159,15 @@ class Database {
           .toList();
     }
 
+    List<PjProfitDistributionRecord> parsedPjProfitDistributions = [];
+    if (json['pjProfitDistributions'] is List) {
+      parsedPjProfitDistributions = (json['pjProfitDistributions'] as List)
+          .whereType<Map>()
+          .map((m) => PjProfitDistributionRecord.fromJson(
+              Map<String, dynamic>.from(m)))
+          .toList();
+    }
+
     return Database(
       accounts: (parsedAccounts != null && parsedAccounts.isNotEmpty)
           ? parsedAccounts
@@ -1191,6 +1203,7 @@ class Database {
       pjInvoices: parsedPjInvoices,
       pjPayrolls: parsedPjPayrolls,
       pjDasRecords: parsedPjDasRecords,
+      pjProfitDistributions: parsedPjProfitDistributions,
     );
   }
 
@@ -1228,6 +1241,9 @@ class Database {
           'pjPayrolls': pjPayrolls.map((e) => e.toJson()).toList(),
         if (pjDasRecords.isNotEmpty)
           'pjDasRecords': pjDasRecords.map((e) => e.toJson()).toList(),
+        if (pjProfitDistributions.isNotEmpty)
+          'pjProfitDistributions':
+              pjProfitDistributions.map((e) => e.toJson()).toList(),
       };
 }
 

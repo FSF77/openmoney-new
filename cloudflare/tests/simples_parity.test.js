@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   addMonthsYMJs,
+  computePjProfitSummaryJs,
   computePjSimplesMonthJs,
   computePjSimplesYearJs,
   dasDueDateForMonthJs,
@@ -158,4 +159,45 @@ test("Regra 2027 (LC 214/2025 · CGSN 190/2026): janela [PA-13..PA-2], simulador
   assert.equal(m2.fatorR, 0.28);
   assert.equal(m2.qualifiesFatorR, true);
   assert.equal(m2.effectiveRbt12Cents, 12000000);
+});
+
+test("Paridade JS Lucros & Sócios: alerta > 50k/mês, margem líquida estimada e Sync v2", () => {
+  const payload = { accounts: [], cats: [], txs: [], recs: [] };
+  applySyncChangesToSnapshot(payload, {}, [
+    {
+      coll: "pjProfitDistributions",
+      id: "luc_1",
+      data: {
+        id: "luc_1",
+        paymentDate: "2026-03-25",
+        competenceYM: "2026-03",
+        partnerName: "Fabiano",
+        amountCents: 5500000,
+        isAnticipation: true,
+        linkedTxId: "tx_luc_1",
+      },
+    },
+  ]);
+  assert.equal(payload.pjProfitDistributions.length, 1);
+
+  payload.pjProfile = { enabled: true };
+  payload.pjInvoices = [
+    { id: "nf1", number: "1", issueDate: "2026-03-05", competenceYM: "2026-03", clientName: "C", amountCents: 10000000, annexMode: "anexo3" },
+  ];
+  payload.txs = [
+    { id: "tx_op", acc: "a1", date: "2026-03-10", payee: "Aluguel", cat: "Despesas Gerais", amt: -1000000, rec: true },
+    { id: "tx_rend", acc: "a1", date: "2026-03-15", payee: "CDB", cat: "Rendimentos Financeiros", amt: 29831, rec: true },
+    { id: "tx_hist_das", acc: "a1", date: "2026-01-20", payee: "Receita Federal — DAS", cat: "Impostos e Taxas", amt: -500000, rec: true },
+    { id: "tx_inv_buy", acc: "a1", date: "2026-10-09", payee: "Aplicação CDB", cat: "Transferência (-)", amt: -100000, rec: true },
+    { id: "tx_inv_sell", acc: "a1", date: "2026-10-20", payee: "Resgate CDB", cat: "Transferência (+)", amt: 50000, rec: true },
+    { id: "tx_luc_1", acc: "a1", date: "2026-03-25", payee: "Fabiano", cat: "Distribuição de Lucros", amt: -5500000, rec: true },
+  ];
+
+  const profit = computePjProfitSummaryJs(payload, 2026, "2026-03");
+  assert.equal(profit.monthTotalDistributedCents, 5500000);
+  assert.deepEqual(profit.exceededMonthly50kPartners, ["Fabiano"]);
+  assert.equal(profit.estimatedOperatingExpensesCents, 1000000);
+  assert.equal(profit.estimatedNetProfitCents, 8429831);
+  assert.equal(profit.estimatedAvailableMarginCents, 2929831);
+  assert.equal(profit.presumed32ProfitLimitCents, 2600000);
 });

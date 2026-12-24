@@ -757,5 +757,106 @@ void main() {
         expect(result, isTrue);
       },
     );
+
+    test(
+      'filterLinkableProfitCashTransactions filtra apenas mesmo favorecido e categoria configurada',
+      () {
+        final txs = [
+          Transaction(
+            id: 'tx_match',
+            acc: 'a1',
+            date: '2026-03-20',
+            payee: 'Fabiano',
+            cat: 'Distribuição de Lucros',
+            amt: -2000000,
+          ),
+          Transaction(
+            id: 'tx_other_payee',
+            acc: 'a1',
+            date: '2026-03-20',
+            payee: 'Outro Sócio',
+            cat: 'Distribuição de Lucros',
+            amt: -1000000,
+          ),
+          Transaction(
+            id: 'tx_other_cat',
+            acc: 'a1',
+            date: '2026-03-20',
+            payee: 'Fabiano',
+            cat: 'Pró-labore',
+            amt: -500000,
+          ),
+          Transaction(
+            id: 'tx_already_linked',
+            acc: 'a1',
+            date: '2026-03-21',
+            payee: 'Fabiano',
+            cat: 'Distribuição de Lucros',
+            amt: -1500000,
+          ),
+        ];
+
+        final existing = [
+          PjProfitDistributionRecord(
+            id: 'luc_old',
+            paymentDate: '2026-03-21',
+            partnerName: 'Fabiano',
+            amountCents: 1500000,
+            linkedTxId: 'tx_already_linked',
+          ),
+        ];
+
+        final filtered =
+            PjInvoiceImportService.filterLinkableProfitCashTransactions(
+          transactions: txs,
+          existingDistributions: existing,
+          paymentDateIso: '2026-03-25',
+          partnerName: 'Fabiano',
+          profitCategory: 'Distribuição de Lucros',
+        );
+        expect(filtered.map((t) => t.id).toList(), ['tx_match']);
+      },
+    );
+
+    testWidgets(
+      'showPjProLaboreAmountMismatchDialog retorna false ao manter diferentes e true ao atualizar lançamento',
+      (tester) async {
+        bool? result;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () async {
+                    result = await showPjProLaboreAmountMismatchDialog(
+                      ctx,
+                      monthYM: '2026-12',
+                      netProLaboreCents: 151300,
+                      txAmountCents: 140000,
+                      txDateIso: '2027-01-01',
+                      txPayee: 'Fabiano',
+                    );
+                  },
+                  child: const Text('Abrir'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+        expect(find.text('Valores diferentes no Pró-labore'), findsOneWidget);
+        await tester.tap(find.text('Manter diferentes'));
+        await tester.pumpAndSettle();
+        expect(result, isFalse);
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Atualizar lançamento'));
+        await tester.pumpAndSettle();
+        expect(result, isTrue);
+      },
+    );
   });
 }

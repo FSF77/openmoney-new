@@ -11,6 +11,20 @@ extension MoneyStorePjExt on MoneyStore {
 
   List<PjDasRecord> get pjDasRecords => db.pjDasRecords;
 
+  List<PjProfitDistributionRecord> get pjProfitDistributions =>
+      db.pjProfitDistributions;
+
+  PjProfitDistributionSummary computePjProfitDistributionSummary(
+    int year, {
+    required String selectedMonthYM,
+  }) {
+    return SimplesNacionalEngine.computeProfitDistributionSummary(
+      db,
+      year,
+      selectedMonthYM: selectedMonthYM,
+    );
+  }
+
   String _resolvePjAccountId(String? preferred) {
     if (preferred != null &&
         preferred.trim().isNotEmpty &&
@@ -607,7 +621,129 @@ extension MoneyStorePjExt on MoneyStore {
         );
       }
     }
+    for (final l in db.pjProfitDistributions) {
+      if (l.linkedTxId == txId) {
+        return (
+          type: 'profit',
+          monthYM: l.competenceYM,
+          title:
+              '${l.isAnticipation ? "Antecipação de Lucros" : "Distribuição de Lucros"} · ${l.partnerName}',
+          subtitle:
+              'Competência ${fmtMonth(l.competenceYM)} · ${brl(l.amountCents)} · Não compõe Fator R',
+          isPaid: false,
+        );
+      }
+    }
     return null;
+  }
+
+  void upsertPjProfitDistribution(
+    PjProfitDistributionRecord record, {
+    bool createCashTx = false,
+    String? accountId,
+  }) {
+    var effective = record;
+    bool txModified = false;
+
+    if (createCashTx &&
+        (effective.linkedTxId == null || effective.linkedTxId!.isEmpty) &&
+        effective.amountCents > 0) {
+      final accId = _resolvePjAccountId(accountId);
+      final catName =
+          _resolveExpenseCategory(pjProfile.defaultProfitDistributionCategory);
+      final kindLabel = effective.isAnticipation
+          ? 'Antecipação de Lucros'
+          : 'Distribuição de Lucros';
+      final memoText = effective.memo.trim().isNotEmpty
+          ? '$kindLabel (${effective.competenceYM}) — ${effective.memo.trim()}'
+          : '$kindLabel (${effective.competenceYM})';
+      final newTxId = uid();
+      db.txs.add(
+        Transaction(
+          id: newTxId,
+          acc: accId,
+          date: effective.paymentDate,
+          payee: effective.partnerName.trim().isNotEmpty
+              ? effective.partnerName.trim()
+              : 'Sócio',
+          cat: catName,
+          memo: memoText,
+          amt: -effective.amountCents.abs(),
+          rec: false,
+        ),
+      );
+      effective = effective.copyWith(linkedTxId: newTxId);
+      txModified = true;
+    }
+
+    final idx =
+        db.pjProfitDistributions.indexWhere((r) => r.id == effective.id);
+    final isNew = idx < 0;
+    if (isNew) {
+      db.pjProfitDistributions.add(effective);
+    } else {
+      db.pjProfitDistributions[idx] = effective;
+    }
+
+    final cleanPartner = effective.partnerName.trim();
+    if (cleanPartner.isNotEmpty &&
+        !db.payees
+            .any((p) => p.toLowerCase() == cleanPartner.toLowerCase())) {
+      db.payees.add(cleanPartner);
+      db.payees.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    }
+
+    AuditLogManager.instance.logAsync(
+      dbPath: dbPath,
+      action: isNew ? AuditAction.create : AuditAction.update,
+      entity: AuditEntity.transaction,
+      id: effective.id,
+      summary:
+          '${isNew ? "Registrou" : "Atualizou"} ${effective.isAnticipation ? "antecipação" : "distribuição"} de lucros (${effective.partnerName} · ${effective.competenceYM}) — ${brl(effective.amountCents)}',
+    );
+
+    if (txModified) {
+      rebuildIndexes();
+    }
+    save();
+    _notify();
+  }
+
+  void deletePjProfitDistribution(
+    String id, {
+    bool deleteLinkedTransaction = false,
+  }) {
+    final idx = db.pjProfitDistributions.indexWhere((r) => r.id == id);
+    if (idx < 0) return;
+    final removed = db.pjProfitDistributions.removeAt(idx);
+    bool txModified = false;
+
+    if (deleteLinkedTransaction &&
+        removed.linkedTxId != null &&
+        removed.linkedTxId!.isNotEmpty) {
+      final prevLen = db.txs.length;
+      db.txs.removeWhere(
+        (t) => t.auto != true && t.id == removed.linkedTxId,
+      );
+      if (db.txs.length != prevLen) {
+        txModified = true;
+      }
+    }
+
+    AuditLogManager.instance.logAsync(
+      dbPath: dbPath,
+      action: AuditAction.delete,
+      entity: AuditEntity.transaction,
+      id: removed.id,
+      summary:
+          'Excluiu distribuição de lucros (${removed.partnerName} · ${removed.competenceYM}) — ${brl(removed.amountCents)}',
+    );
+
+    if (txModified) {
+      rebuildIndexes();
+    }
+    save();
+    _notify();
   }
 
   void attachTxToPjInvoice(String txId, String? invoiceId) {
@@ -649,6 +785,8 @@ extension MoneyStorePjExt on MoneyStore {
     required String cat,
     required String memo,
     required int absAmountCents,
+    bool updateAmount = true,
+    bool forceUpdateReconciledAmount = false,
   }) {
     if (absAmountCents <= 0) {
       if (existingTxId != null) {
@@ -667,6 +805,10 @@ extension MoneyStorePjExt on MoneyStore {
             payee: payee,
             cat: cat,
             memo: memo,
+            amt: updateAmount ? -absAmountCents.abs() : db.txs[idx].amt,
+          );
+        } else if (updateAmount && forceUpdateReconciledAmount) {
+          db.txs[idx] = db.txs[idx].copyWith(
             amt: -absAmountCents.abs(),
           );
         }
@@ -694,6 +836,8 @@ extension MoneyStorePjExt on MoneyStore {
     bool syncCashTransactions = false,
     String? accountId,
     String? payeeName,
+    bool updateProLaboreTxAmount = true,
+    bool forceUpdateReconciledProLabore = false,
   }) {
     var effective = payroll;
     bool txModified = false;
@@ -722,6 +866,8 @@ extension MoneyStorePjExt on MoneyStore {
         cat: proLaboreCat,
         memo: 'Pró-labore líquido competência ${effective.monthYM}',
         absAmountCents: effective.netProLaboreCents,
+        updateAmount: updateProLaboreTxAmount,
+        forceUpdateReconciledAmount: forceUpdateReconciledProLabore,
       );
       final inssTxId = _upsertScheduledPayrollTx(
         existingTxId: effective.inssTxId ?? prev?.inssTxId,
@@ -760,6 +906,21 @@ extension MoneyStorePjExt on MoneyStore {
         linkedTxIds: linked,
       );
       txModified = true;
+    } else if (effective.proLaboreTxId != null &&
+        effective.proLaboreTxId!.isNotEmpty &&
+        effective.netProLaboreCents > 0 &&
+        updateProLaboreTxAmount &&
+        forceUpdateReconciledProLabore) {
+      final txIdx =
+          db.txs.indexWhere((t) => t.id == effective.proLaboreTxId);
+      if (txIdx >= 0 &&
+          db.txs[txIdx].auto != true &&
+          db.txs[txIdx].amt != -effective.netProLaboreCents.abs()) {
+        db.txs[txIdx] = db.txs[txIdx].copyWith(
+          amt: -effective.netProLaboreCents.abs(),
+        );
+        txModified = true;
+      }
     }
 
     if (existingIdx < 0) {

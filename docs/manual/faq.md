@@ -532,6 +532,11 @@ O OpenMoney aplica automaticamente a transição legal:
 - **Até `dez/2026`:** usa os 12 meses imediatamente anteriores ao período de apuração (`[PA − 12 .. PA − 1]`).
 - **A partir de `jan/2027` (LC nº 214/2025 e Resolução CGSN nº 190/2026):** usa os **12 meses antecedentes ao mês anterior ao PA (`[PA − 13 .. PA − 2]`)**, deixando o mês imediatamente anterior de fora (ex.: `jan/2027` usa `dez/2025 a nov/2026`, e `dez/2026` só entra em `fev/2027`). O simulador preventivo também passa a projetar **2 meses à frente (`PA + 2`)**, e empresas em início de atividade em 2027+ têm o Fator R fixado em **`28,00%`** nos 2 primeiros meses.
 
+### Posso controlar a distribuição ou antecipação de lucros do sócio?
+Sim. Na aba **Lucros & Sócios** do módulo **Empresa & Simples (DAS)**, você registra as retiradas de lucros antecipadas ou apuradas por sócio (gerando a saída no extrato ou vinculando apenas a lançamentos do mesmo **Sócio/Favorecido** e da **categoria de Distribuição de Lucros** configurada), sem misturar com o Pró-labore nem alterar o Fator R.
+- **Radar & Margem:** A tela traz o **radar do teto mensal de R\$ 50.000,00/sócio** (Lei nº 15.270/2025), o **Lucro Operacional Estimado** (`Faturamento + Rendimentos Financeiros − DAS − Folha − Despesas Operacionais`), a referência de **presunção de 32%** e o consolidado anual por sócio para o IRPF (Cód. 09), incluindo os totais no PDF e CSV anuais.
+- **Por que o Lucro Operacional Estimado pode diferir levemente do saldo de caixa do ano?** O cálculo inclui rendimentos financeiros, **exclui** transferências e compras/resgates de aplicações (`Transferência (-)/(+)`) e não duplica pagamentos históricos de DAS/Pró-labore de dezembro do ano anterior pagos em janeiro; eventuais diferenças residuais frente ao saldo do caixa refletem o descasamento natural **Competência vs. Caixa** na virada de ano (ex.: DAS e Pró-labore de dez/26 pagos em jan/27).
+
 ### Como compilar, testar e publicar releases oficiais?
 ```bash
 # 1. Dependências, análise estática e testes

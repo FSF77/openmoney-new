@@ -29,6 +29,7 @@ import {
   computeTaxOptimizationJs,
 } from "./tax.js";
 import {
+  computePjProfitSummaryJs,
   computePjSimplesMonthJs,
   computePjSimplesYearJs,
 } from "./simples.js";
@@ -1202,6 +1203,7 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
     const enabled = Boolean(db?.pjProfile?.enabled);
     const monthSummary = computePjSimplesMonthJs(db, targetYM);
     const yearSummary = computePjSimplesYearJs(db, targetYear);
+    const profitSummary = computePjProfitSummaryJs(db, targetYear, targetYM);
     const windowStart = monthSummary.window12Months[0]?.monthYM || "";
     const windowEnd = monthSummary.window12Months[monthSummary.window12Months.length - 1]?.monthYM || "";
     const windowRuleNote = monthSummary.usesLag2027Window
@@ -1217,10 +1219,11 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
       `- Alíquota Efetiva Anexo III: ${(monthSummary.anexo3EffectiveRate * 100).toFixed(2)}% (Faixa ${monthSummary.anexo3Bracket.bracket}) | Anexo V: ${(monthSummary.anexo5EffectiveRate * 100).toFixed(2)}% (Faixa ${monthSummary.anexo5Bracket.bracket})`,
       `- DAS Calculado: ${formatCurrencyCents(monthSummary.totalDasCents, "BRL")} (Vencimento: ${monthSummary.dueDate} · Status: ${monthSummary.dasStatus})`,
       `- Pró-labore recomendado neste mês para garantir 28% em ${monthSummary.nextMonthSimulation.nextMonthYM}: ${formatCurrencyCents(monthSummary.nextMonthSimulation.recommendedPayrollInCurrentMonthCents, "BRL")}`,
+      `- Lucros Distribuídos (${targetYM} / ${targetYear}): ${formatCurrencyCents(profitSummary.monthTotalDistributedCents, "BRL")} / ${formatCurrencyCents(profitSummary.yearTotalDistributedCents, "BRL")} (Margem est. disponível: ${formatCurrencyCents(profitSummary.estimatedAvailableMarginCents, "BRL")})`,
       `- Totais ${targetYear}: Faturamento ${formatCurrencyCents(yearSummary.annualGrossRevenueCents, "BRL")} · DAS Calculado ${formatCurrencyCents(yearSummary.annualDasCalculatedCents, "BRL")} · DAS Pago ${formatCurrencyCents(yearSummary.annualDasPaidCents, "BRL")}`,
       "",
       "```json",
-      JSON.stringify({ enabled, monthSummary, yearTotals: { year: targetYear, annualGrossRevenueCents: yearSummary.annualGrossRevenueCents, annualPayrollCents: yearSummary.annualPayrollCents, annualDasCalculatedCents: yearSummary.annualDasCalculatedCents, annualDasPaidCents: yearSummary.annualDasPaidCents } }, null, 2),
+      JSON.stringify({ enabled, monthSummary, profitSummary, yearTotals: { year: targetYear, annualGrossRevenueCents: yearSummary.annualGrossRevenueCents, annualPayrollCents: yearSummary.annualPayrollCents, annualDasCalculatedCents: yearSummary.annualDasCalculatedCents, annualDasPaidCents: yearSummary.annualDasPaidCents } }, null, 2),
       "```",
     ].join("\n");
   }

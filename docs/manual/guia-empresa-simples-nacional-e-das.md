@@ -61,6 +61,7 @@ Este guia explica como ativar e utilizar o **Modo Empresa — Simples Nacional (
    - **Dia 20 (`20/01/2027`):** **IRRF** sob o favorecido `Receita Federal — IRRF Pró-labore` quando o pró-labore bruto ultrapassar a faixa de isenção (`R$ 5.000,00`).
 3. A competência (`YYYY-MM`) fica registrada na **Observação** do lançamento (sem poluir o nome do favorecido).
 4. Ao abrir para editar qualquer lançamento de **DAS**, **Pró-labore**, **INSS** ou **IRRF** no extrato, um card informativo **Vinculado ao módulo Empresa & Simples Nacional** mostra exatamente a competência e o status vinculados.
+5. Caso já exista um lançamento de Pró-labore vinculado no caixa com valor diferente do líquido calculado, o sistema pergunta se você prefere **Manter valor atual** ou **Atualizar lançamento** (inclusive se o lançamento já estiver conciliado).
 
 ### 1.7. Apuração do DAS, Quitação e Exportação PDF A4 / CSV
 1. Na aba **Apuração DAS & Fator R**, acompanhe:
@@ -69,6 +70,14 @@ Este guia explica como ativar e utilizar o **Modo Empresa — Simples Nacional (
    - O **Simulador Preventivo do Fator R**, indicando quanto de Pró-labore lançar no mês atual para atingir `Fator R >= 28%` no próximo ciclo.
 2. Clique em **Marcar DAS como Pago** para registrar a quitação real (que atualiza e concilia o lançamento agendado no caixa sem duplicar).
 3. Use os botões **CSV** e **PDF** no cabeçalho para exportar o demonstrativo anual completo — nos meses já quitados, a coluna de **Valor DAS** exibe o **valor efetivamente pago**.
+
+### 1.8. Controlando Distribuição e Antecipação de Lucros (`Lucros & Sócios`)
+1. Abra a aba **Lucros & Sócios** para registrar retiradas de **Antecipação de Lucros** ou **Lucro Apurado** por sócio.
+2. Ao clicar em **+ Nova Distribuição / Antecipação**, informe o **Sócio Beneficiário**, **Data do Pagamento**, **Competência** e **Valor**, podendo **vincular a uma saída já existente** no extrato (filtrada automaticamente para exibir apenas lançamentos do mesmo **Sócio/Favorecido** e da **categoria de Distribuição de Lucros** configurada) ou **criar o lançamento pendente** na conta PJ (com card de vínculo visível ao editar o lançamento).
+3. Acompanhe nos cartões do topo:
+   - O **radar do teto de R\$ 50.000,00/mês por sócio** (Lei nº 15.270/2025), com alerta automático se o valor pago no mês ultrapassar esse patamar;
+   - O **Lucro Operacional Estimado** no ano (`Faturamento + Rendimentos Financeiros − DAS − Folha − Despesas Operacionais`, excluindo transferências e aplicações financeiras) e a margem disponível após as retiradas;
+   - A **Referência de Presunção de 32%** (com tooltip explicativo no próprio card, útil para empresas de serviços sem balancete mensal) e o **Consolidado Anual por Sócio** pronto para conferência no IRPF (Rendimentos Isentos — Cód. 09).
 
 ---
 
@@ -106,5 +115,5 @@ Este guia explica como ativar e utilizar o **Modo Empresa — Simples Nacional (
 - **Tributos sobre Pró-labore:**
   - **INSS (11%):** calculado como `11%` do pró-labore bruto, limitado ao teto previdenciário (`R$ 8.475,55`, teto de contribuição `R$ 932,31`);
   - **IRRF:** isento até `R$ 5.000,00` brutos; acima desse valor, aplica tabela progressiva após dedução do INSS (ou desconto simplificado) e redutor gradual da Lei nº 15.270/2025 até `R$ 7.350,00`.
-- **Schema `v: 7` e Sync v2:** Estruturas `pjProfile` (`meta/pjProfile`), `pjInvoices`, `pjPayrolls` e `pjDasRecords` descritas no [Dicionário de Dados](../architecture/dicionario-de-dados.md) e no [ADR 046](../adr/046-pj-simples-nacional-gross-billing-and-fator-r.md).
+- **Schema `v: 7` e Sync v2:** Estruturas `pjProfile` (`meta/pjProfile`), `pjInvoices`, `pjPayrolls`, `pjDasRecords` e `pjProfitDistributions` descritas no [Dicionário de Dados](../architecture/dicionario-de-dados.md) e no [ADR 046](../adr/046-pj-simples-nacional-gross-billing-and-fator-r.md).
 - **Paridade MCP:** Implementada em `cloudflare/api/simples.js` com ferramentas `openmoney_get_pj_simples_summary`, `openmoney_upsert_pj_invoice` e `openmoney_upsert_pj_payroll`.

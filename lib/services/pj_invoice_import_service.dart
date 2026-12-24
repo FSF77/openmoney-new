@@ -694,4 +694,76 @@ class PjInvoiceImportService {
     });
     return result;
   }
+
+  /// Filtra lançamentos de saída do caixa elegíveis para vínculo com uma
+  /// distribuição/antecipação de lucros:
+  /// - apenas saídas reais (`auto != true`, `xfer == null`, `amt < 0`);
+  /// - exclui lançamentos já vinculados a outra distribuição (`r.id != editingRecordId`);
+  /// - exige mesma categoria configurada em `profitCategory`;
+  /// - exige mesmo favorecido (`partnerName`, normalizado sem acento/caixa);
+  /// - limita à janela `[paymentDate - 15 dias .. paymentDate + 60 dias]`;
+  /// - preserva `keepTxId` e ordena cronologicamente crescente.
+  static List<Transaction> filterLinkableProfitCashTransactions({
+    required List<Transaction> transactions,
+    required List<PjProfitDistributionRecord> existingDistributions,
+    required String paymentDateIso,
+    required String partnerName,
+    required String profitCategory,
+    String? editingRecordId,
+    String? keepTxId,
+  }) {
+    final alreadyLinkedElsewhere = <String>{
+      for (final other in existingDistributions)
+        if (other.id != editingRecordId &&
+            other.linkedTxId != null &&
+            other.linkedTxId!.isNotEmpty)
+          other.linkedTxId!,
+    };
+
+    String? minIso;
+    String? maxIso;
+    final parsedPay = DateTime.tryParse(paymentDateIso.trim());
+    if (parsedPay != null) {
+      final base = DateTime(parsedPay.year, parsedPay.month, parsedPay.day);
+      String fmtIso(DateTime d) =>
+          '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      minIso = fmtIso(base.subtract(const Duration(days: 15)));
+      maxIso = fmtIso(base.add(const Duration(days: 60)));
+    }
+
+    final normPartner = _normTokenText(partnerName);
+    final normCat = profitCategory.trim().toLowerCase();
+
+    final seenIds = <String>{};
+    final result = <Transaction>[];
+    for (final t in transactions) {
+      if (t.auto == true || t.xfer != null || t.amt >= 0) continue;
+      if (!seenIds.add(t.id)) continue;
+
+      if (keepTxId != null && keepTxId.isNotEmpty && t.id == keepTxId) {
+        result.add(t);
+        continue;
+      }
+
+      if (alreadyLinkedElsewhere.contains(t.id)) continue;
+      if (normCat.isNotEmpty && t.cat.trim().toLowerCase() != normCat) {
+        continue;
+      }
+      if (normPartner.isNotEmpty && _normTokenText(t.payee) != normPartner) {
+        continue;
+      }
+      if (minIso != null && maxIso != null) {
+        if (t.date.compareTo(minIso) < 0 || t.date.compareTo(maxIso) > 0) {
+          continue;
+        }
+      }
+      result.add(t);
+    }
+
+    result.sort((a, b) {
+      final cmp = a.date.compareTo(b.date);
+      return cmp != 0 ? cmp : a.id.compareTo(b.id);
+    });
+    return result;
+  }
 }

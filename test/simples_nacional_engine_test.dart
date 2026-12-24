@@ -1085,5 +1085,270 @@ void main() {
         expect(m2.effectiveRbt12Cents, 12000000);
       },
     );
+
+    test(
+      'Lucros & Sócios: antecipação de lucros, alerta > R\$ 50k/mês, margem estimada, Sync v2 e isolamento PF',
+      () {
+        final pfJson = Database().toJson();
+        expect(pfJson.containsKey('pjProfitDistributions'), isFalse);
+
+        final store = MoneyStore();
+        store.setPjSimplesEnabled(true);
+        // Faturamento em 2026-03: R$ 100.000,00 (DAS 6% = R$ 6.000,00)
+        store.upsertPjInvoice(
+          PjInvoiceRecord(
+            number: '10',
+            issueDate: '2026-03-05',
+            competenceYM: '2026-03',
+            clientName: 'Cliente Grande',
+            amountCents: 10000000,
+          ),
+        );
+        // Despesa operacional de R$ 10.000,00 + rendimento financeiro de R$ 298,31
+        // + lançamentos históricos de DAS/Pró-labore/INSS no caixa (não devem contar em dobro!)
+        store.db.txs.addAll([
+          Transaction(
+            id: 'tx_op_1',
+            acc: 'a1',
+            date: '2026-03-10',
+            payee: 'Aluguel',
+            cat: 'Despesas Gerais',
+            amt: -1000000,
+            rec: true,
+          ),
+          Transaction(
+            id: 'tx_rend_1',
+            acc: 'a1',
+            date: '2026-03-15',
+            payee: 'Rendimento CDB',
+            cat: 'Rendimentos Financeiros',
+            amt: 29831,
+            rec: true,
+          ),
+          Transaction(
+            id: 'tx_hist_das',
+            acc: 'a1',
+            date: '2026-01-20',
+            payee: 'Receita Federal — DAS Simples Nacional',
+            cat: 'Impostos e Taxas',
+            amt: -500000,
+            rec: true,
+          ),
+          Transaction(
+            id: 'tx_hist_pro',
+            acc: 'a1',
+            date: '2026-01-02',
+            payee: 'Fabiano',
+            cat: 'Pró-labore',
+            amt: -200000,
+            rec: true,
+          ),
+          Transaction(
+            id: 'tx_inv_buy',
+            acc: 'a1',
+            date: '2026-10-09',
+            payee: 'Aplicação CDB',
+            cat: 'Transferência (-)',
+            memo: 'Carteira: Compra de RDB CAIXINHA PJ',
+            amt: -100000,
+            rec: true,
+          ),
+          Transaction(
+            id: 'tx_inv_sell',
+            acc: 'a1',
+            date: '2026-10-20',
+            payee: 'Resgate CDB',
+            cat: 'Transferência (+)',
+            memo: 'Carteira: Resgate de RDB CAIXINHA PJ',
+            amt: 50000,
+            rec: true,
+          ),
+        ]);
+
+        // Antecipação de lucros de R$ 55.000,00 (> teto de R$ 50k/mês) criando saída no caixa
+        store.upsertPjProfitDistribution(
+          PjProfitDistributionRecord(
+            id: 'luc_1',
+            paymentDate: '2026-03-25',
+            competenceYM: '2026-03',
+            partnerName: 'Fabiano',
+            amountCents: 5500000,
+            isAnticipation: true,
+            memo: 'Retirada mensal',
+          ),
+          createCashTx: true,
+          accountId: 'a1',
+        );
+
+        expect(store.pjProfitDistributions.length, 1);
+        final linkedTxId = store.pjProfitDistributions.single.linkedTxId!;
+        final cashTx = store.db.txs.firstWhere((t) => t.id == linkedTxId);
+        expect(cashTx.amt, -5500000);
+        expect(cashTx.payee, 'Fabiano');
+        expect(store.linkedPjObligationForTx(linkedTxId)?.type, 'profit');
+
+        final profitSummary = store.computePjProfitDistributionSummary(
+          2026,
+          selectedMonthYM: '2026-03',
+        );
+        expect(profitSummary.monthTotalDistributedCents, 5500000);
+        expect(profitSummary.yearTotalDistributedCents, 5500000);
+        expect(profitSummary.exceededMonthly50kPartners, ['Fabiano']);
+        // Lucro líquido estimado: 100k + 298,31 (rend.) - 6k (DAS) - 10k (desp. operacionais; históricos DAS/Pró-labore, transferências/aplicações e distribuição não duplicam) = 84.298,31
+        expect(profitSummary.estimatedOperatingExpensesCents, 1000000);
+        expect(profitSummary.estimatedNetProfitCents, 8429831);
+        expect(profitSummary.estimatedAvailableMarginCents, 2929831);
+        expect(profitSummary.presumed32ProfitLimitCents, 2600000);
+
+        // Sync v2 round-trip
+        final changes = SyncEngine.computeDiff(
+          baseline: <String, String>{},
+          db: store.db,
+          prefs: const {},
+        );
+        final dbRemote = Database();
+        SyncEngine.applyChangesToDatabase(
+          db: dbRemote,
+          prefs: <String, dynamic>{},
+          changes: changes,
+          baseline: <String, String>{},
+        );
+        expect(dbRemote.pjProfitDistributions.length, 1);
+        expect(dbRemote.pjProfitDistributions.first.partnerName, 'Fabiano');
+
+        // Exclusão com remoção do lançamento vinculado
+        store.deletePjProfitDistribution('luc_1', deleteLinkedTransaction: true);
+        expect(store.pjProfitDistributions, isEmpty);
+        expect(store.db.txs.any((t) => t.id == linkedTxId), isFalse);
+      },
+    );
+
+    test(
+      'upsertPjPayroll respeita updateProLaboreTxAmount e forceUpdateReconciledProLabore quando há divergência',
+      () {
+        final store = MoneyStore();
+        store.updatePjProfile(
+          PjSimplesProfile(
+            enabled: true,
+            defaultDasAccountId: 'a1',
+            defaultProLaborePayee: 'Fabiano',
+          ),
+        );
+        store.db.txs.add(
+          Transaction(
+            id: 'tx_pro_rec',
+            acc: 'a1',
+            date: '2027-01-01',
+            payee: 'Fabiano',
+            cat: 'Pró-labore',
+            amt: -140000, // R$ 1.400,00 já conciliado no caixa
+            rec: true,
+          ),
+        );
+
+        // 1. Mantém valor diferente quando updateProLaboreTxAmount = false
+        store.upsertPjPayroll(
+          PjPayrollRecord(
+            monthYM: '2026-12',
+            proLaboreGrossCents: 170000,
+            inssCents: 18700,
+            irrfCents: 0,
+            proLaborePayee: 'Fabiano',
+            proLaboreTxId: 'tx_pro_rec',
+          ),
+          syncCashTransactions: true,
+          accountId: 'a1',
+          payeeName: 'Fabiano',
+          updateProLaboreTxAmount: false,
+        );
+        expect(
+          store.db.txs.firstWhere((t) => t.id == 'tx_pro_rec').amt,
+          -140000,
+        );
+
+        // 2. Atualiza lançamento conciliado para o líquido (R$ 1.513,00) quando autorizado
+        store.upsertPjPayroll(
+          PjPayrollRecord(
+            monthYM: '2026-12',
+            proLaboreGrossCents: 170000,
+            inssCents: 18700,
+            irrfCents: 0,
+            proLaborePayee: 'Fabiano',
+            proLaboreTxId: 'tx_pro_rec',
+          ),
+          syncCashTransactions: true,
+          accountId: 'a1',
+          payeeName: 'Fabiano',
+          updateProLaboreTxAmount: true,
+          forceUpdateReconciledProLabore: true,
+        );
+        expect(
+          store.db.txs.firstWhere((t) => t.id == 'tx_pro_rec').amt,
+          -151300,
+        );
+      },
+    );
+
+    test(
+      'consolidatedTransactions exibe Transferência (-)/(+) na lista mas exclui dos totais de Receitas/Despesas e classifica como transfer',
+      () {
+        final store = MoneyStore();
+        store.db.txs.addAll([
+          Transaction(
+            id: 'tx_rec',
+            acc: 'a1',
+            date: '2026-05-10',
+            payee: 'Cliente X',
+            cat: 'Serviços',
+            amt: 1500000,
+            rec: true,
+          ),
+          Transaction(
+            id: 'tx_desp',
+            acc: 'a1',
+            date: '2026-05-12',
+            payee: 'Aluguel',
+            cat: 'Despesas Gerais',
+            amt: -200000,
+            rec: true,
+          ),
+          Transaction(
+            id: 'tx_inv_out',
+            acc: 'a1',
+            date: '2026-10-09',
+            payee: 'Aplicação CDB',
+            cat: 'Transferência (-)',
+            memo: 'Carteira: Compra de RDB CAIXINHA PJ',
+            amt: -100000,
+            rec: true,
+          ),
+          Transaction(
+            id: 'tx_inv_in',
+            acc: 'a1',
+            date: '2026-10-20',
+            payee: 'Resgate CDB',
+            cat: 'Transferência (+)',
+            memo: 'Carteira: Resgate de RDB CAIXINHA PJ',
+            amt: 50000,
+            rec: true,
+          ),
+        ]);
+
+        final allRes = store.consolidatedTransactions(year: 2026);
+        expect(allRes.transactions.length, 4);
+        expect(allRes.incomeCents, 1500000);
+        expect(allRes.expenseCents, 200000);
+        expect(allRes.netCents, 1300000);
+
+        final xferRes = store.consolidatedTransactions(
+          year: 2026,
+          typeFilter: 'transfer',
+        );
+        expect(
+          xferRes.transactions.map((t) => t.id).toSet(),
+          {'tx_inv_out', 'tx_inv_in'},
+        );
+      },
+    );
   });
 }

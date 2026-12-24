@@ -1,11 +1,14 @@
 import 'dart:math';
 import '../models/openmoney_models.dart';
+import 'cash_flow_engine.dart';
 import 'investment_engine.dart';
 
 class SimplesNacionalEngine {
   static const int sublimitCents = 360000000; // R$ 3.600.000,00
   static const int simplesLimitCents = 480000000; // R$ 4.800.000,00
   static const int inssCeilingCents = 847555; // Teto INSS 2026: R$ 8.475,55
+  static const int profitMonthlyExemptLimitCents =
+      5000000; // Lei 15.270/2025: R$ 50.000,00/mês por sócio
 
   /// Calcula INSS (11% até o teto) e IRRF (isento <= R$ 5.000,00, tabela progressiva + redução Lei 15.270/2025)
   /// sobre o Pró-labore bruto em centavos.
@@ -672,5 +675,149 @@ class SimplesNacionalEngine {
     return '${y.toString().padLeft(4, '0')}-'
         '${m.toString().padLeft(2, '0')}-'
         '${day.toString().padLeft(2, '0')}';
+  }
+
+  /// Consolida distribuições/antecipações de lucros no ano, radar mensal de R$ 50.000/sócio
+  /// (Lei 15.270/2025) e lucro operacional estimado disponível.
+  static PjProfitDistributionSummary computeProfitDistributionSummary(
+    Database db,
+    int year, {
+    required String selectedMonthYM,
+  }) {
+    final yearPrefix = '$year-';
+    final yearSummary = computeYear(db, year);
+    final profile = db.pjProfile ?? PjSimplesProfile();
+    final profitCat = profile.defaultProfitDistributionCategory.trim();
+    final billingCat = profile.defaultBillingCategory.trim();
+    final proLaboreCat = profile.defaultProLaboreCategory.trim();
+    final dasCat = profile.defaultDasCategory.trim();
+    final inssCat = profile.defaultInssCategory.trim();
+
+    int monthTotal = 0;
+    int yearTotal = 0;
+    int yearAnticipations = 0;
+    int yearClosed = 0;
+    final monthByPartner = <String, int>{};
+    final yearByPartner = <String, int>{};
+    final monthlyDistributed = <String, int>{};
+
+    final invoiceLinkedTxIds = <String>{
+      for (final inv in db.pjInvoices) ...inv.linkedTxIds,
+    };
+
+    final excludedTxIds = <String>{
+      for (final d in db.pjDasRecords)
+        if (d.linkedTxId != null && d.linkedTxId!.isNotEmpty) d.linkedTxId!,
+      for (final p in db.pjPayrolls) ...[
+        if (p.proLaboreTxId != null && p.proLaboreTxId!.isNotEmpty)
+          p.proLaboreTxId!,
+        if (p.inssTxId != null && p.inssTxId!.isNotEmpty) p.inssTxId!,
+        if (p.irrfTxId != null && p.irrfTxId!.isNotEmpty) p.irrfTxId!,
+        ...p.linkedTxIds,
+      ],
+      for (final l in db.pjProfitDistributions)
+        if (l.linkedTxId != null && l.linkedTxId!.isNotEmpty) l.linkedTxId!,
+    };
+
+    for (final rec in db.pjProfitDistributions) {
+      final pDate = rec.paymentDate.trim();
+      final pYM = pDate.length >= 7 ? pDate.substring(0, 7) : rec.competenceYM;
+      final partner = rec.partnerName.trim().isNotEmpty
+          ? rec.partnerName.trim()
+          : 'Sócio';
+      if (pYM.startsWith(yearPrefix)) {
+        yearTotal += rec.amountCents;
+        if (rec.isAnticipation) {
+          yearAnticipations += rec.amountCents;
+        } else {
+          yearClosed += rec.amountCents;
+        }
+        yearByPartner[partner] =
+            (yearByPartner[partner] ?? 0) + rec.amountCents;
+        monthlyDistributed[pYM] =
+            (monthlyDistributed[pYM] ?? 0) + rec.amountCents;
+      }
+      if (pYM == selectedMonthYM) {
+        monthTotal += rec.amountCents;
+        monthByPartner[partner] =
+            (monthByPartner[partner] ?? 0) + rec.amountCents;
+      }
+    }
+
+    final exceeded50k = monthByPartner.entries
+        .where((e) => e.value > profitMonthlyExemptLimitCents)
+        .map((e) => e.key)
+        .toList()
+      ..sort();
+
+    int operatingExpenses = 0;
+    int otherFinancialIncome = 0;
+    for (final t in db.txs) {
+      if (isTransferTransaction(t)) continue;
+      if (!t.date.startsWith(yearPrefix)) continue;
+
+      if (t.amt > 0) {
+        if (!invoiceLinkedTxIds.contains(t.id) &&
+            (billingCat.isEmpty || t.cat != billingCat)) {
+          otherFinancialIncome += t.amt;
+        }
+        continue;
+      }
+
+      if (t.amt >= 0) continue;
+      if (excludedTxIds.contains(t.id)) continue;
+      if (profitCat.isNotEmpty && t.cat == profitCat) continue;
+      if (proLaboreCat.isNotEmpty && t.cat == proLaboreCat) continue;
+      final lowerText = '${t.payee} ${t.memo}'.toLowerCase();
+      if (dasCat.isNotEmpty && t.cat == dasCat) {
+        if (dasCat != 'Impostos e Taxas' ||
+            lowerText.contains('das') ||
+            lowerText.contains('simples') ||
+            lowerText.contains('pgdas')) {
+          continue;
+        }
+      }
+      if (inssCat.isNotEmpty && t.cat == inssCat) {
+        if (inssCat != 'Impostos e Taxas' ||
+            lowerText.contains('inss') ||
+            lowerText.contains('gps') ||
+            lowerText.contains('irrf') ||
+            lowerText.contains('pro-labore') ||
+            lowerText.contains('pró-labore') ||
+            lowerText.contains('darf')) {
+          continue;
+        }
+      }
+      operatingExpenses += t.amt.abs();
+    }
+
+    final annualDasEffective = yearSummary.annualDasEffectiveCents;
+    final estimatedNetProfit = yearSummary.annualGrossRevenueCents +
+        otherFinancialIncome -
+        annualDasEffective -
+        yearSummary.annualPayrollCents -
+        operatingExpenses;
+    final estimatedAvailableMargin = estimatedNetProfit - yearTotal;
+    final presumed32 = max(
+      0,
+      (yearSummary.annualGrossRevenueCents * 0.32).round() - annualDasEffective,
+    );
+
+    return PjProfitDistributionSummary(
+      year: year,
+      selectedMonthYM: selectedMonthYM,
+      monthTotalDistributedCents: monthTotal,
+      yearTotalDistributedCents: yearTotal,
+      yearAnticipationsCents: yearAnticipations,
+      yearClosedProfitsCents: yearClosed,
+      monthByPartnerCents: monthByPartner,
+      yearByPartnerCents: yearByPartner,
+      exceededMonthly50kPartners: exceeded50k,
+      estimatedOperatingExpensesCents: operatingExpenses,
+      estimatedNetProfitCents: estimatedNetProfit,
+      estimatedAvailableMarginCents: estimatedAvailableMargin,
+      presumed32ProfitLimitCents: presumed32,
+      monthlyDistributedCents: monthlyDistributed,
+    );
   }
 }

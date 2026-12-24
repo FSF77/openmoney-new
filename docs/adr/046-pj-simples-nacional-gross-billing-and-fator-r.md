@@ -52,18 +52,21 @@ Implementar o módulo **Empresa & Simples Nacional (PJ)** com isolamento total p
 - Na tela de conferência, exibe **conta bancária**, **observação (`Obs:`)** e permite escolher individualmente ou em lote: *Vincular ao Caixa*, *Não gerar financeiro* ou *Gerar no Caixa*.
 
 ### 4. Automação de DAS, Pró-labore / INSS / IRRF e Rastreabilidade no Caixa
-- **Categorias Configuráveis:** seletores dedicados na configuração PJ para **Faturamento (Receita NF)**, **DAS Simples Nacional**, **Pró-labore** e **INSS / IRRF**.
+- **Categorias Configuráveis:** seletores dedicados na configuração PJ para **Faturamento (Receita NF)**, **DAS Simples Nacional**, **Pró-labore**, **INSS / IRRF** e **Distribuição de Lucros**.
+- **Aba Dedicada "Lucros & Sócios" (`PjProfitDistributionRecord`):**
+  - Permite registrar antecipações de lucros e lucros apurados por sócio, vinculando a uma saída existente no extrato (filtrada por `filterLinkableProfitCashTransactions` apenas para o mesmo **Sócio/Favorecido** e a **categoria de Distribuição de Lucros** configurada) ou gerando o lançamento pendente no caixa, **sem compor a folha (`FS12` / Fator R)** e sem incidir INSS.
+  - Exibe **radar mensal do teto de R\$ 50.000,00 por sócio** (Lei nº 15.270/2025), **Lucro Operacional Estimado** no ano (`Faturamento + Rendimentos Financeiros − DAS Efetivo − Folha − Despesas Operacionais`, usando `isTransferTransaction` para excluir transferências/aplicações financeiras e evitando dupla contagem de DAS/Pró-labore/INSS/IRRF históricos), margem disponível após retiradas, referência de presunção de **32% (serviços − DAS)** com tooltip explicativo e consolidado anual por sócio pronto para conferência com o IRPF (Cód. 09).
 - **Agendamento Automático e Valor Efetivo do DAS:**
   - Com `autoScheduleDasInCash = true`, emitir, editar, importar, copiar ou excluir NFs cria/atualiza in-place (sem duplicar) o lançamento previsto do DAS no **dia 20 do mês seguinte** na conta padrão PJ.
   - Ao marcar a guia como paga (`markPjDasAsPaid`), o lançamento agendado é atualizado in-place com o valor efetivamente pago e marcado como conciliado (`rec: true`).
   - Quando a guia está paga, os cards do painel/aba DAS e as exportações **PDF A4 / CSV** exibem o **valor efetivamente pago** (`PjSimplesMonthSummary.effectiveDasCents`), evitando divergência entre o valor estimado e o desembolsado.
 - **Desdobramento Automático do Pró-labore (`upsertPjPayroll`):**
   - Ao registrar Pró-labore bruto na competência `YYYY-MM`, gera/atualiza automaticamente no caixa do mês seguinte (`addMonthsYM(monthYM, 1)`):
-    1. **Dia 01:** **Pró-labore Líquido** (`Bruto − INSS − IRRF`) para o favorecido configurado;
+    1. **Dia 01:** **Pró-labore Líquido** (`Bruto − INSS − IRRF`) para o favorecido configurado (validando divergência de valor via `showPjProLaboreAmountMismatchDialog` quando o lançamento já existir com outro valor, inclusive conciliado);
     2. **Dia 20:** **INSS sobre Pró-labore (11%)** limitado ao teto previdenciário vigente (`R$ 8.475,55`, teto INSS `R$ 932,31`);
     3. **Dia 20:** **IRRF sobre Pró-labore** quando aplicável (isento até `R$ 5.000,00`; tabela progressiva + redutor Lei nº 15.270/2025 acima de `R$ 5.000,00`).
 - **Favorecidos Padronizados Sem Competência no Nome:** os lançamentos automáticos usam favorecidos limpos (`Receita Federal — DAS Simples Nacional`, `Receita Federal — INSS Pró-labore`, `Receita Federal — IRRF Pró-labore`), mantendo a competência `YYYY-MM` exclusivamente na observação (`memo`) para não poluir o catálogo de favorecidos.
-- **Rastreabilidade na Edição de Lançamentos:** ao editar um lançamento de receita, o usuário pode vinculá-lo a uma NF; ao editar um lançamento de **DAS**, **Pró-labore**, **INSS** ou **IRRF**, o modal exibe um card informativo indicando a obrigação, competência e status vinculados no módulo **Empresa & Simples Nacional** (`linkedPjObligationForTx`).
+- **Rastreabilidade na Edição de Lançamentos:** ao editar um lançamento de receita, o usuário pode vinculá-lo a uma NF; ao editar um lançamento de **DAS**, **Pró-labore**, **INSS**, **IRRF** ou **Distribuição de Lucros**, o modal exibe um card informativo indicando a obrigação, competência e status vinculados no módulo **Empresa & Simples Nacional** (`linkedPjObligationForTx`).
 
 ### 5. Motor Determinístico (`SimplesNacionalEngine`), Regra 2027 (LC 214/2025 · CGSN 190/2026), Sync v2 e MCP
 - Implementa todas as **6 faixas oficiais** dos Anexos III e V (LC 123/2006) até R$ 4.800.000,00, grade rápida de histórico inicial (`monthlyHistory`), verificação exata sem erro de ponto flutuante (`fs12 * 100 >= rbt12 * 28`) e vencimento oficial do DAS no **dia 20 do mês seguinte postergado para o próximo dia útil ANBIMA**.
@@ -72,7 +75,7 @@ Implementar o módulo **Empresa & Simples Nacional (PJ)** com isolamento total p
   - **A partir de `2027-01` (LC nº 214/2025 + Resolução CGSN nº 190/2026):** recua a janela em 1 mês para os **12 meses antecedentes ao mês anterior ao período de apuração (`[PA − 13 .. PA − 2]`)**, deixando o mês imediatamente anterior de fora da apuração corrente (ex.: `jan/2027` usa `dez/2025 a nov/2026`; `dez/2026` só entra em `fev/2027`).
 - **Início de atividade em 2027+:** empresas com `openingDate` cujo período de apuração esteja nos **2 primeiros meses de atividade** (`activeMonthsPrior == 0 || 1`) têm o **Fator R fixado em `28,00%`** (`qualifiesFatorR = true`) e proporcionalização ajustada para `activeMonthsPrior - 1` entre o 3º e o 13º mês.
 - **Simulador preventivo do Fator R:** aponta automaticamente para a primeira competência futura impactada pelo mês atual (`PA + 1` até `2026-11`; `PA + 2` em `2026-12` e a partir de `2027-01`), somando sempre `[PA − 11 .. PA − 1] + PA`.
-- Coleções sincronizadas ponta a ponta (`AES-256-GCM`) em `lib/services/sync_engine.dart` e `cloudflare/api/sync.js`: `meta/pjProfile`, `pjInvoices`, `pjPayrolls` e `pjDasRecords`.
+- Coleções sincronizadas ponta a ponta (`AES-256-GCM`) em `lib/services/sync_engine.dart` e `cloudflare/api/sync.js`: `meta/pjProfile`, `pjInvoices`, `pjPayrolls`, `pjDasRecords` e `pjProfitDistributions`.
 - Paridade no Servidor MCP (`cloudflare/api/simples.js` e `cloudflare/api/mcp.js`): `openmoney_get_pj_simples_summary` (incluindo `usesLag2027Window` e o intervalo exato da janela), `openmoney_upsert_pj_invoice` e `openmoney_upsert_pj_payroll`.
 
 ---

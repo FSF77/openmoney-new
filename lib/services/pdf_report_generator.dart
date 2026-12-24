@@ -1958,6 +1958,10 @@ class PdfReportGenerator {
     const contentWidth = 523.28;
     final profile = store.pjProfile;
     final summary = store.computePjYearSummary(year);
+    final profitSummary = store.computePjProfitDistributionSummary(
+      year,
+      selectedMonthYM: '$year-12',
+    );
     final company = (profile.companyName ?? 'Empresa (Simples Nacional)').trim();
     final cnpj = (profile.cnpj ?? '').trim();
 
@@ -1991,7 +1995,7 @@ class PdfReportGenerator {
       'Resumo Anual $year: Faturamento Bruto ${brl(summary.annualGrossRevenueCents)} | '
       'Folha/Pro-labore ${brl(summary.annualPayrollCents)} | '
       'DAS Total ${brl(summary.annualDasEffectiveCents)} | '
-      'DAS Pago ${brl(summary.annualDasPaidCents)}',
+      'Lucros Distribuidos ${brl(profitSummary.yearTotalDistributedCents)}',
       marginLeft,
       y,
       fontSize: 8.5,
@@ -2001,7 +2005,7 @@ class PdfReportGenerator {
       b: 0.28,
       maxChars: 105,
     );
-    y += 18;
+    y += 22;
 
     doc.fillRect(marginLeft, y, contentWidth, 18, r: 0.92, g: 0.94, b: 0.97);
     doc.drawText('Comp.', marginLeft + 4, y + 12, fontSize: 7.5, bold: true);
@@ -2031,6 +2035,37 @@ class PdfReportGenerator {
       y += 16;
     }
 
+    if (profitSummary.yearByPartnerCents.isNotEmpty) {
+      y += 12;
+      if (y + 34 > doc.effectiveHeight - 40) {
+        doc.newPage();
+        drawHeader();
+        y = 76;
+      }
+      doc.fillRect(marginLeft, y, contentWidth, 18, r: 0.92, g: 0.94, b: 0.97);
+      doc.drawText(
+        'Distribuicao de Lucros por Socio (IRPF Cod. 09 — $year)',
+        marginLeft + 4,
+        y + 12,
+        fontSize: 8.0,
+        bold: true,
+      );
+      y += 22;
+      for (final e in profitSummary.yearByPartnerCents.entries) {
+        if (y > doc.effectiveHeight - 40) {
+          doc.newPage();
+          drawHeader();
+          y = 76;
+        }
+        doc.drawText(e.key, marginLeft + 4, y + 10, fontSize: 8.0);
+        doc.drawText(brl(e.value), marginLeft + 360, y + 10,
+            fontSize: 8.0, bold: true);
+        doc.drawLine(marginLeft, y + 14, marginLeft + contentWidth, y + 14,
+            r: 0.90, g: 0.92, b: 0.95, lineWidth: 0.4);
+        y += 16;
+      }
+    }
+
     final bytes = doc.buildBytes();
     await saveAndOpenPdfBytes(
       context,
@@ -2040,11 +2075,15 @@ class PdfReportGenerator {
   }
 
   /// Gera o conteúdo CSV do demonstrativo anual do Simples Nacional (PJ).
-  static String buildPjSimplesAnnualCsv(PjSimplesYearSummary summary) {
+  static String buildPjSimplesAnnualCsv(
+    PjSimplesYearSummary summary, {
+    PjProfitDistributionSummary? profitSummary,
+  }) {
     final sb = StringBuffer('\uFEFF');
     sb.writeln(
-        'Competencia;Faturamento_Bruto;RBT12_A;Folha_Mes;FS12;Fator_R_Pct;Qualifica_Anexo_III;Valor_DAS;Vencimento;Status;DAS_Pago');
+        'Competencia;Faturamento_Bruto;RBT12_A;Folha_Mes;FS12;Fator_R_Pct;Qualifica_Anexo_III;Valor_DAS;Vencimento;Status;DAS_Pago;Lucros_Distribuidos');
     for (final m in summary.months) {
+      final distCents = profitSummary?.monthlyDistributedCents[m.monthYM] ?? 0;
       sb.writeln(
         '${m.monthYM};'
         '${brl(m.totalMonthRevenueCents, showSymbol: false)};'
@@ -2056,7 +2095,8 @@ class PdfReportGenerator {
         '${brl(m.effectiveDasCents, showSymbol: false)};'
         '${m.dueDate};'
         '${m.dasStatus.label};'
-        '${brl(m.dasRecord?.paidAmountCents ?? 0, showSymbol: false)}',
+        '${brl(m.dasRecord?.paidAmountCents ?? 0, showSymbol: false)};'
+        '${brl(distCents, showSymbol: false)}',
       );
     }
     return sb.toString();
@@ -2069,7 +2109,15 @@ class PdfReportGenerator {
     int year,
   ) async {
     final summary = store.computePjYearSummary(year);
-    final csvBytes = Uint8List.fromList(utf8.encode(buildPjSimplesAnnualCsv(summary)));
+    final profitSummary = store.computePjProfitDistributionSummary(
+      year,
+      selectedMonthYM: '$year-12',
+    );
+    final csvBytes = Uint8List.fromList(
+      utf8.encode(
+        buildPjSimplesAnnualCsv(summary, profitSummary: profitSummary),
+      ),
+    );
     if (kIsWeb) {
       triggerBrowserDownloadBytes(
         bytes: csvBytes,

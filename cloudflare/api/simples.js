@@ -331,3 +331,181 @@ export function computePjSimplesYearJs(db, year, todayIso = null) {
     annualDasPaidCents,
   };
 }
+
+export const PROFIT_MONTHLY_EXEMPT_LIMIT_CENTS_JS = 5000000;
+
+function stripDiacriticsJs(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function isTransferTransactionJs(t) {
+  if (!t) return true;
+  if (t.auto === true || t.xfer != null) return true;
+  const trimmed = String(t.cat || "").trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("xfer:")) return true;
+  const norm = stripDiacriticsJs(trimmed).toLowerCase();
+  if (
+    norm.startsWith("transferencia") ||
+    norm.startsWith("transf:") ||
+    norm.startsWith("transf.") ||
+    norm === "transf"
+  ) {
+    return true;
+  }
+  const parts = trimmed.split(/[›:/]/);
+  if (parts.length > 0) {
+    const firstNorm = stripDiacriticsJs(parts[0].trim()).toLowerCase();
+    if (
+      firstNorm === "transferencia" ||
+      firstNorm === "transf" ||
+      firstNorm === "transfer"
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function computePjProfitSummaryJs(db, year, selectedMonthYM) {
+  const yearPrefix = `${year}-`;
+  const yearSummary = computePjSimplesYearJs(db, year);
+  const profile = db?.pjProfile || {};
+  const profitCat = String(profile.defaultProfitDistributionCategory || "Distribuição de Lucros").trim();
+  const billingCat = String(profile.defaultBillingCategory || "Outras Rendas › Prestação de Serviços").trim();
+  const proLaboreCat = String(profile.defaultProLaboreCategory || "Pró-labore").trim();
+  const dasCat = String(profile.defaultDasCategory || "Impostos e Taxas").trim();
+  const inssCat = String(profile.defaultInssCategory || "Impostos e Taxas").trim();
+
+  const invoiceLinkedTxIds = new Set();
+  for (const inv of Array.isArray(db?.pjInvoices) ? db.pjInvoices : []) {
+    for (const tid of Array.isArray(inv?.linkedTxIds) ? inv.linkedTxIds : []) {
+      if (tid) invoiceLinkedTxIds.add(tid);
+    }
+  }
+
+  const excludedTxIds = new Set();
+  for (const d of Array.isArray(db?.pjDasRecords) ? db.pjDasRecords : []) {
+    if (d?.linkedTxId) excludedTxIds.add(d.linkedTxId);
+  }
+  for (const p of Array.isArray(db?.pjPayrolls) ? db.pjPayrolls : []) {
+    if (p?.proLaboreTxId) excludedTxIds.add(p.proLaboreTxId);
+    if (p?.inssTxId) excludedTxIds.add(p.inssTxId);
+    if (p?.irrfTxId) excludedTxIds.add(p.irrfTxId);
+    for (const tid of Array.isArray(p?.linkedTxIds) ? p.linkedTxIds : []) {
+      if (tid) excludedTxIds.add(tid);
+    }
+  }
+  for (const l of Array.isArray(db?.pjProfitDistributions) ? db.pjProfitDistributions : []) {
+    if (l?.linkedTxId) excludedTxIds.add(l.linkedTxId);
+  }
+
+  let monthTotalDistributedCents = 0;
+  let yearTotalDistributedCents = 0;
+  let yearAnticipationsCents = 0;
+  let yearClosedProfitsCents = 0;
+  const monthByPartnerCents = {};
+  const yearByPartnerCents = {};
+  const monthlyDistributedCents = {};
+
+  for (const rec of Array.isArray(db?.pjProfitDistributions) ? db.pjProfitDistributions : []) {
+    if (!rec) continue;
+    const pDate = String(rec.paymentDate || "").trim();
+    const pYM = pDate.length >= 7 ? pDate.slice(0, 7) : String(rec.competenceYM || "");
+    const partner = String(rec.partnerName || "").trim() || "Sócio";
+    const amt = Math.max(0, Number(rec.amountCents || 0));
+    if (pYM.startsWith(yearPrefix)) {
+      yearTotalDistributedCents += amt;
+      if (rec.isAnticipation !== false) yearAnticipationsCents += amt;
+      else yearClosedProfitsCents += amt;
+      yearByPartnerCents[partner] = (yearByPartnerCents[partner] || 0) + amt;
+      monthlyDistributedCents[pYM] = (monthlyDistributedCents[pYM] || 0) + amt;
+    }
+    if (pYM === selectedMonthYM) {
+      monthTotalDistributedCents += amt;
+      monthByPartnerCents[partner] = (monthByPartnerCents[partner] || 0) + amt;
+    }
+  }
+
+  const exceededMonthly50kPartners = Object.entries(monthByPartnerCents)
+    .filter(([, val]) => val > PROFIT_MONTHLY_EXEMPT_LIMIT_CENTS_JS)
+    .map(([name]) => name)
+    .sort();
+
+  let estimatedOperatingExpensesCents = 0;
+  let otherFinancialIncomeCents = 0;
+  for (const t of Array.isArray(db?.txs) ? db.txs : []) {
+    if (!t || isTransferTransactionJs(t)) continue;
+    if (!String(t.date || "").startsWith(yearPrefix)) continue;
+    const amt = Number(t.amt || 0);
+    if (amt > 0) {
+      if (!invoiceLinkedTxIds.has(t.id) && (!billingCat || t.cat !== billingCat)) {
+        otherFinancialIncomeCents += amt;
+      }
+      continue;
+    }
+    if (amt >= 0) continue;
+    if (excludedTxIds.has(t.id)) continue;
+    if (profitCat && t.cat === profitCat) continue;
+    if (proLaboreCat && t.cat === proLaboreCat) continue;
+    const lowerText = `${t.payee || ""} ${t.memo || ""}`.toLowerCase();
+    if (dasCat && t.cat === dasCat) {
+      if (dasCat !== "Impostos e Taxas" ||
+          lowerText.includes("das") ||
+          lowerText.includes("simples") ||
+          lowerText.includes("pgdas")) {
+        continue;
+      }
+    }
+    if (inssCat && t.cat === inssCat) {
+      if (inssCat !== "Impostos e Taxas" ||
+          lowerText.includes("inss") ||
+          lowerText.includes("gps") ||
+          lowerText.includes("irrf") ||
+          lowerText.includes("pro-labore") ||
+          lowerText.includes("pró-labore") ||
+          lowerText.includes("darf")) {
+        continue;
+      }
+    }
+    estimatedOperatingExpensesCents += Math.abs(amt);
+  }
+
+  let annualDasEffectiveCents = 0;
+  for (const m of yearSummary.months) {
+    annualDasEffectiveCents += m.dasRecord?.paidDate
+      ? Math.max(0, Number(m.dasRecord.paidAmountCents || 0))
+      : m.totalDasCents;
+  }
+
+  const estimatedNetProfitCents =
+    yearSummary.annualGrossRevenueCents +
+    otherFinancialIncomeCents -
+    annualDasEffectiveCents -
+    yearSummary.annualPayrollCents -
+    estimatedOperatingExpensesCents;
+  const estimatedAvailableMarginCents = estimatedNetProfitCents - yearTotalDistributedCents;
+  const presumed32ProfitLimitCents = Math.max(
+    0,
+    Math.round(yearSummary.annualGrossRevenueCents * 0.32) - annualDasEffectiveCents
+  );
+
+  return {
+    year,
+    selectedMonthYM,
+    monthTotalDistributedCents,
+    yearTotalDistributedCents,
+    yearAnticipationsCents,
+    yearClosedProfitsCents,
+    monthByPartnerCents,
+    yearByPartnerCents,
+    exceededMonthly50kPartners,
+    estimatedOperatingExpensesCents,
+    estimatedNetProfitCents,
+    estimatedAvailableMarginCents,
+    presumed32ProfitLimitCents,
+    monthlyDistributedCents,
+  };
+}

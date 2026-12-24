@@ -1,29 +1,29 @@
 {
-    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
-    "version":  "2026.12.24",
-    "web":  {
-                "version":  "2026.12.24",
-                "build":  231,
-                "releaseDate":  "24/12/2026"
-            },
-    "build":  231,
-    "notes":  "Simples Nacional (PJ) — Regra 2027 para RBT12 e Fator R (LC nº 214/2025 · Resolução CGSN nº 190/2026): | A partir da competência 2027-01, tanto o RBT12 quanto a FS12 (Fator R) passam a utilizar os 12 meses antecedentes ao mês anterior ao período de apuração ([PA − 13 .. PA − 2]), mantendo [PA − 12 .. PA − 1] para competências até 2026-12 (com paridade integral no Servidor MCP cloudflare/api/simples.js e mcp.js). | Atualizados o Simulador Preventivo do Fator R (projeta a competência efetivamente impactada: PA + 1 até 2026-11, PA + 2 a partir de 2026-12), a Grade Rápida de Histórico 12M, a regra de Fator R fixo em 28,00% nos 2 primeiros meses de empresas em início de atividade em 2027+ e a exibição informativa da janela na tela PJ.",
-    "releaseDate":  "24/12/2026",
-    "windows":  {
-                    "build":  231,
-                    "version":  "2026.12.24",
-                    "sizeMb":  15,
-                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.24.zip",
-                    "sha256":  "d9b0c933e51fc3832e399fdc26b9c88c2a0f7eb4fe21ccfaf289f3c907b87c25",
-                    "releaseDate":  "24/12/2026"
-                },
-    "macos":  {
-                  "version":  "2026.12.24",
-                  "build":  231,
-                  "releaseDate":  "24/12/2026",
-                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.24.zip",
-                  "sha256":  "55d90dcc24d8f0d6c082d4a37bb7fc768e8a907e2aa2b08ad366a5544316cd06",
-                  "sizeMb":  13
-              },
-    "title":  "OpenMoney Flutter v2026.12.24"
+  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
+  "version": "2026.12.24",
+  "web": {
+    "version": "2026.12.24",
+    "build": 232,
+    "releaseDate": "24/12/2026"
+  },
+  "build": 232,
+  "notes": "Aba Dedicada \"Lucros & Sócios\" (Distribuição e Antecipação de Lucros PJ): | Novo modelo PjProfitDistributionRecord (isolado por base e sincronizado via Sync v2 na coleção pjProfitDistributions), categoria configurável defaultProfitDistributionCategory e paridade no Servidor MCP (computePjProfitSummaryJs). | Cadastro/edição de antecipações e lucros apurados por sócio com vínculo opcional a saídas do extrato (filtradas automaticamente pelo mesmo Sócio/Favorecido e pela categoria de Distribuição de Lucros configurada via filterLinkableProfitCashTransactions) ou criação no caixa (com card informativo ao editar o lançamento), radar do teto mensal de R\\$ 50.000,00/sócio (Lei nº 15.270/2025), estimativa de lucro operacional disponível, referência de presunção de 32%, consolidado anual por sócio (IRPF Cód. 09) e inclusão no PDF A4 / CSV. | Validação de Divergência de Valor no Pró-labore (PJ): | Ao registrar ou editar o Pró-labore com vínculo no caixa, se o lançamento correspondente já existir com valor diferente do Pró-labore líquido calculado, o sistema exibe diálogo (showPjProLaboreAmountMismatchDialog) perguntando se deseja Manter valor atual ou Atualizar lançamento (suportando inclusive lançamentos já conciliados). (+4)",
+  "releaseDate": "24/12/2026",
+  "windows": {
+    "build": 231,
+    "version": "2026.12.24",
+    "sizeMb": 15,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.24.zip",
+    "sha256": "d9b0c933e51fc3832e399fdc26b9c88c2a0f7eb4fe21ccfaf289f3c907b87c25",
+    "releaseDate": "24/12/2026"
+  },
+  "macos": {
+    "version": "2026.12.24",
+    "build": 232,
+    "releaseDate": "24/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.24.zip",
+    "sha256": "c3d894fc8d50f77e8c97abecc10c639e22f4e4374e0d196162a1264350d6fcd3",
+    "sizeMb": 13
+  },
+  "title": "OpenMoney Flutter v2026.12.24"
 }

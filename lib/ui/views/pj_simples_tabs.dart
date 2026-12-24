@@ -840,6 +840,317 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
     );
   }
 
+  Widget _buildProfitDistributionsTab(
+    BuildContext context,
+    OpenMoneyColors colors,
+    PjSimplesMonthSummary monthSummary,
+    PjSimplesYearSummary yearSummary,
+    PjProfitDistributionSummary profitSummary,
+  ) {
+    final isMobile = MediaQuery.of(context).size.width < 760;
+    final txById = {for (final t in widget.store.db.txs) t.id: t};
+    final isFutureYear = _selectedYear > DateTime.now().year;
+    final effectiveFilter =
+        (isFutureYear && _profitFilter == 'month') ? 'year' : _profitFilter;
+
+    final list = widget.store.pjProfitDistributions.where((rec) {
+      final pYM = rec.paymentDate.length >= 7
+          ? rec.paymentDate.substring(0, 7)
+          : rec.competenceYM;
+      if (effectiveFilter == 'month') {
+        return pYM == monthSummary.monthYM;
+      }
+      return pYM.startsWith('$_selectedYear-');
+    }).toList()
+      ..sort((a, b) => b.paymentDate.compareTo(a.paymentDate));
+
+    final has50kAlert = profitSummary.exceededMonthly50kPartners.isNotEmpty;
+    final monthPercentOf50k = profitSummary.monthTotalDistributedCents /
+        SimplesNacionalEngine.profitMonthlyExemptLimitCents;
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        isMobile ? 12 : 20,
+        4,
+        isMobile ? 12 : 20,
+        24,
+      ),
+      children: [
+        LayoutBuilder(
+          builder: (ctx, c) {
+            final cols = c.maxWidth >= 980 ? 4 : (c.maxWidth >= 560 ? 2 : 1);
+            const spacing = 10.0;
+            final w = (c.maxWidth - (cols - 1) * spacing) / cols;
+            return Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: [
+                SizedBox(
+                  width: w,
+                  child: _kpiCard(
+                    colors,
+                    title:
+                        'Distribuído em ${fmtMonth(monthSummary.monthYM)}',
+                    value: brl(profitSummary.monthTotalDistributedCents),
+                    subtitle: has50kAlert
+                        ? '⚠ Acima de R\$ 50 mil/mês (${profitSummary.exceededMonthly50kPartners.join(", ")})'
+                        : 'Teto mensal Lei 15.270: R\$ 50.000/sócio (${(monthPercentOf50k * 100).toStringAsFixed(0)}%)',
+                    accent: has50kAlert
+                        ? colors.expense
+                        : (monthPercentOf50k >= 0.85
+                            ? colors.warning
+                            : colors.income),
+                    icon: Icons.payments_outlined,
+                  ),
+                ),
+                SizedBox(
+                  width: w,
+                  child: _kpiCard(
+                    colors,
+                    title: 'Total Distribuído ($_selectedYear)',
+                    value: brl(profitSummary.yearTotalDistributedCents),
+                    subtitle:
+                        'Antecipações: ${brl(profitSummary.yearAnticipationsCents)} · Fechados: ${brl(profitSummary.yearClosedProfitsCents)}',
+                    accent: colors.accent,
+                    icon: Icons.savings_outlined,
+                  ),
+                ),
+                SizedBox(
+                  width: w,
+                  child: _kpiCard(
+                    colors,
+                    title: 'Lucro Operacional Estimado ($_selectedYear)',
+                    value: brl(profitSummary.estimatedNetProfitCents),
+                    subtitle:
+                        'Margem após retiradas: ${brl(profitSummary.estimatedAvailableMarginCents)}',
+                    accent: profitSummary.estimatedAvailableMarginCents >= 0
+                        ? colors.income
+                        : colors.expense,
+                    icon: Icons.analytics_outlined,
+                  ),
+                ),
+                SizedBox(
+                  width: w,
+                  child: Tooltip(
+                    message:
+                        'Art. 14 da LC 123/2006: sem balanço/DRE contábil assinado, a isenção de lucros para serviços limita-se a 32% do faturamento bruto menos o DAS. Com contabilidade regular, distribua até 100% do lucro líquido apurado.',
+                    child: _kpiCard(
+                      colors,
+                      title: 'Ref. Presunção 32% (Serviços)',
+                      value: brl(profitSummary.presumed32ProfitLimitCents),
+                      subtitle: 'Teto isento sem balanço contábil',
+                      accent: colors.textSecondary,
+                      icon: Icons.balance_outlined,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        if (has50kAlert) ...[
+          const SizedBox(height: 10),
+          GlassCard(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.warning_amber_rounded,
+                    color: colors.expense, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Atenção (Lei nº 15.270/2025): o(s) sócio(s) ${profitSummary.exceededMonthly50kPartners.join(", ")} ultrapassaram R\$ 50.000,00 de lucros pagos em ${fmtMonth(monthSummary.monthYM)}. Pela regra da Receita Federal, há incidência de 10% de IRRF sobre o total do mês (verifique com seu contador eventual proteção judicial da LC 123/2006).',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.expense,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (profitSummary.yearByPartnerCents.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          GlassCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Consolidado Anual por Sócio — $_selectedYear (IRPF · Rendimentos Isentos Cód. 09)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: profitSummary.yearByPartnerCents.entries
+                      .map(
+                        (e) => Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceGlass,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: colors.borderGlass),
+                          ),
+                          child: Text(
+                            '${e.key}: ${brl(e.value)}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        GlassCard(
+          padding: const EdgeInsets.all(14),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SegmentedButton<String>(
+                segments: [
+                  if (!isFutureYear)
+                    ButtonSegment(
+                      value: 'month',
+                      label: Text('Mês (${fmtMonth(monthSummary.monthYM)})'),
+                    ),
+                  ButtonSegment(
+                    value: 'year',
+                    label: Text('Ano $_selectedYear'),
+                  ),
+                ],
+                selected: {effectiveFilter},
+                onSelectionChanged: (s) =>
+                    _updateState(() => _profitFilter = s.first),
+              ),
+              FilledButton.icon(
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Nova Distribuição / Antecipação'),
+                onPressed: () => _showProfitDistributionDialog(context),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (list.isEmpty)
+          GlassCard(
+            padding: const EdgeInsets.all(24),
+            child: Center(
+              child: Text(
+                'Nenhuma distribuição ou antecipação de lucros registrada para este filtro.',
+                style: TextStyle(color: colors.textSecondary),
+              ),
+            ),
+          )
+        else
+          ...list.map((rec) {
+            final linkedTx =
+                rec.linkedTxId != null ? txById[rec.linkedTxId!] : null;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: GlassCard(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                rec.partnerName,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                              _badge(
+                                colors,
+                                rec.isAnticipation
+                                    ? 'Antecipação'
+                                    : 'Lucro Apurado',
+                                rec.isAnticipation
+                                    ? colors.accent
+                                    : colors.income,
+                              ),
+                              if (linkedTx != null)
+                                _badge(
+                                  colors,
+                                  linkedTx.rec
+                                      ? 'Caixa Conciliado'
+                                      : 'Caixa Pendente',
+                                  linkedTx.rec ? colors.income : colors.warning,
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Pagamento: ${fmtDate(rec.paymentDate)} · Competência: ${fmtMonth(rec.competenceYM)}'
+                            '${rec.memo.isNotEmpty ? " · ${rec.memo}" : ""}',
+                            style: TextStyle(
+                                fontSize: 11.5, color: colors.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      brl(rec.amountCents),
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Editar Distribuição',
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      onPressed: () => _showProfitDistributionDialog(
+                        context,
+                        existing: rec,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Excluir Distribuição',
+                      icon: Icon(Icons.delete_outline,
+                          size: 18, color: colors.expense),
+                      onPressed: () =>
+                          _confirmDeleteProfitDistribution(context, rec),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
   Widget _buildPjConfigTab(
     BuildContext context,
     OpenMoneyColors colors,
@@ -908,6 +1219,8 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
                       profile.defaultProLaborePayee ?? 'Sócio (Pró-labore)'),
                   _infoField(colors, 'Categoria INSS / IRRF',
                       profile.defaultInssCategory),
+                  _infoField(colors, 'Categoria Dist. Lucros',
+                      profile.defaultProfitDistributionCategory),
                   _infoField(
                       colors,
                       'Agendar DAS Dia 20',
@@ -1058,6 +1371,12 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
         : (expenseCats.isNotEmpty
             ? expenseCats.first
             : current.defaultInssCategory);
+    String profitCat =
+        expenseCats.contains(current.defaultProfitDistributionCategory)
+            ? current.defaultProfitDistributionCategory
+            : (expenseCats.isNotEmpty
+                ? expenseCats.first
+                : current.defaultProfitDistributionCategory);
 
     await showDialog<void>(
       context: context,
@@ -1215,6 +1534,24 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
                       },
                     ),
                     const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: profitCat,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Categoria de Distribuição de Lucros',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: expenseCats
+                          .map((c) => DropdownMenuItem(
+                                value: c,
+                                child: Text(c, overflow: TextOverflow.ellipsis),
+                              ))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setLocal(() => profitCat = v);
+                      },
+                    ),
+                    const SizedBox(height: 10),
                   ],
                   TextField(
                     controller: proLaborePayeeCtrl,
@@ -1333,6 +1670,7 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
                     defaultDasCategory: dasCat,
                     defaultProLaboreCategory: proLaboreCat,
                     defaultInssCategory: inssCat,
+                    defaultProfitDistributionCategory: profitCat,
                     defaultProLaborePayee: proLaborePayeeCtrl.text.trim(),
                     clearDefaultProLaborePayee:
                         proLaborePayeeCtrl.text.trim().isEmpty,
@@ -1422,9 +1760,12 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
   }) {
     return GlassCard(
       padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 88),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
           Row(
             children: [
               Icon(icon, size: 17, color: accent),
@@ -1460,6 +1801,7 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
           ),
         ],
       ),
+    ),
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/openmoney_models.dart';
 import '../../services/bank_logo_registry.dart';
+import '../../services/cash_flow_engine.dart';
 import '../../services/category_icon_registry.dart';
 import '../../services/importers_exporters.dart';
 import '../../services/pdf_report_generator.dart';
@@ -1034,7 +1035,7 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
           int mInc = 0;
           int mExp = 0;
           for (final t in monthTxs) {
-            if (t.xfer == null && t.peer == null && t.auto != true) {
+            if (t.peer == null && !isTransferTransaction(t)) {
               final conv = widget.store.convertTxToCurrency(t, summaryCurrency);
               if (conv > 0) mInc += conv;
               if (conv < 0) mExp += conv.abs();
@@ -1162,7 +1163,7 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
     int dayInc = 0;
     int dayExp = 0;
     for (final t in dg.items) {
-      if (t.xfer == null && t.peer == null && t.auto != true) {
+      if (t.peer == null && !isTransferTransaction(t)) {
         final conv = widget.store.convertTxToCurrency(t, summaryCurrency);
         if (conv > 0) dayInc += conv;
         if (conv < 0) dayExp += conv.abs();
