@@ -527,6 +527,11 @@ Sim. Ative **Modo Empresa — Simples Nacional (Desta Base)** em **Ajustes & Per
 - **DAS Simples Nacional:** Ao emitir, editar ou importar NFs com o agendamento ativado, o sistema cria/atualiza um único lançamento previsto no **dia 20 do mês seguinte** (`Receita Federal — DAS Simples Nacional`, com a competência na observação). Quando você marca o DAS como pago, o valor efetivamente pago passa a ser exibido nos cards, no extrato conciliado e nas exportações **PDF A4 / CSV**.
 - **Pró-labore, INSS (11%) e IRRF (> R$ 5.000):** Ao registrar o Pró-labore bruto do mês, o sistema pode agendar no mês seguinte o **Pró-labore Líquido no dia 01**, o **INSS 11%** (até o teto) no **dia 20** e o **IRRF** (acima da faixa de isenção de R\$ 5.000,00) no **dia 20**, todos com link informativo visível ao editar o lançamento no extrato.
 
+### Qual janela de 12 meses é usada no RBT12 e no Fator R em 2026 e a partir de 2027?
+O OpenMoney aplica automaticamente a transição legal:
+- **Até `dez/2026`:** usa os 12 meses imediatamente anteriores ao período de apuração (`[PA − 12 .. PA − 1]`).
+- **A partir de `jan/2027` (LC nº 214/2025 e Resolução CGSN nº 190/2026):** usa os **12 meses antecedentes ao mês anterior ao PA (`[PA − 13 .. PA − 2]`)**, deixando o mês imediatamente anterior de fora (ex.: `jan/2027` usa `dez/2025 a nov/2026`, e `dez/2026` só entra em `fev/2027`). O simulador preventivo também passa a projetar **2 meses à frente (`PA + 2`)**, e empresas em início de atividade em 2027+ têm o Fator R fixado em **`28,00%`** nos 2 primeiros meses.
+
 ### Como compilar, testar e publicar releases oficiais?
 ```bash
 # 1. Dependências, análise estática e testes

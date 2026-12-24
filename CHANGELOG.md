@@ -19,6 +19,15 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.24] — 24/12/2026 (Build 231)
+
+### Alterado
+- **Simples Nacional (PJ) — Regra 2027 para `RBT12` e Fator R (LC nº 214/2025 · Resolução CGSN nº 190/2026):**
+- A partir da competência **`2027-01`**, tanto o `RBT12` quanto a `FS12` (Fator R) passam a utilizar os **12 meses antecedentes ao mês anterior ao período de apuração (`[PA − 13 .. PA − 2]`)**, mantendo `[PA − 12 .. PA − 1]` para competências até `2026-12` (com paridade integral no Servidor MCP `cloudflare/api/simples.js` e `mcp.js`).
+- Atualizados o **Simulador Preventivo do Fator R** (projeta a competência efetivamente impactada: `PA + 1` até `2026-11`, `PA + 2` a partir de `2026-12`), a **Grade Rápida de Histórico 12M**, a regra de **Fator R fixo em `28,00%` nos 2 primeiros meses** de empresas em início de atividade em 2027+ e a exibição informativa da janela na tela PJ.
+
+---
+
 ## [2026.12.23] — 23/12/2026 (Build 229)
 
 ### Corrigido

@@ -1653,8 +1653,9 @@ class _PjSimplesViewState extends State<PjSimplesView>
     String referenceMonthYM,
   ) async {
     final profile = widget.store.pjProfile;
+    final offsets = SimplesNacionalEngine.windowOffsetsForMonth(referenceMonthYM);
     final months = <String>[
-      for (int offset = -12; offset <= -1; offset++)
+      for (int offset = offsets.startOffset; offset <= offsets.endOffset; offset++)
         SimplesNacionalEngine.addMonthsYM(referenceMonthYM, offset),
     ];
     final revCtrls = <String, TextEditingController>{};

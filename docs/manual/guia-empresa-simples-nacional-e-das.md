@@ -98,6 +98,11 @@ Este guia explica como ativar e utilizar o **Modo Empresa — Simples Nacional (
   $$\text{Alíquota Efetiva} = \frac{(\text{RBT12} \times B) - C}{\text{RBT12}}$$
   com as 6 faixas vigentes do **Anexo III** (6,00% a 33,00%; incluindo Faixa 2 `11,20% / R$ 9.360,00` e Faixa 3 `13,50% / R$ 17.640,00`) e **Anexo V** (15,50% a 30,50%).
 - **Limiar do Fator R:** Verificado em aritmética inteira de centavos (`FS12 * 100 >= RBT12 * 28`), eliminando imprecisões de ponto flutuante.
+- **Janela de 12 Meses (`RBT12` e `FS12`) — Regra 2027 (LC nº 214/2025 · Resolução CGSN nº 190/2026):**
+  - **Até `dez/2026`:** considera os 12 meses imediatamente anteriores (`[PA − 12 .. PA − 1]`).
+  - **A partir de `jan/2027`:** considera os **12 meses antecedentes ao mês anterior ao PA (`[PA − 13 .. PA − 2]`)**, deixando o mês imediatamente anterior fora da apuração corrente (ex.: `jan/2027` usa `dez/2025 a nov/2026`, e `dez/2026` só entra em `fev/2027`).
+  - **Simulador preventivo:** a partir de `dez/2026`, o Pró-labore lançado no mês atual impacta o Fator R **2 meses à frente** (`PA + 2`).
+  - **Início de atividade em 2027+:** nos 2 primeiros meses de atividade da empresa, o Fator R é fixado automaticamente em **`28,00%`**.
 - **Tributos sobre Pró-labore:**
   - **INSS (11%):** calculado como `11%` do pró-labore bruto, limitado ao teto previdenciário (`R$ 8.475,55`, teto de contribuição `R$ 932,31`);
   - **IRRF:** isento até `R$ 5.000,00` brutos; acima desse valor, aplica tabela progressiva após dedução do INSS (ou desconto simplificado) e redutor gradual da Lei nº 15.270/2025 até `R$ 7.350,00`.

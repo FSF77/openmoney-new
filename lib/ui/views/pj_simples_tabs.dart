@@ -331,7 +331,7 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
                 children: [
                   Expanded(
                     child: Text(
-                      'Simulador Preventivo do Fator R (Próxima Competência: ${fmtMonth(sim.nextMonthYM)})',
+                      'Simulador Preventivo do Fator R (Competência Impactada: ${fmtMonth(sim.nextMonthYM)})',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -365,6 +365,14 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
                 '• Pró-labore/Folha já acumulado nos 11 meses anteriores: ${brl(sim.prior11PayrollCents)} · Lançado neste mês: ${brl(sim.currentMonthPayrollCents)}',
                 style: TextStyle(fontSize: 12, color: colors.textSecondary),
               ),
+              if (sim.nextMonthYM !=
+                  SimplesNacionalEngine.addMonthsYM(summary.monthYM, 1)) ...[
+                const SizedBox(height: 4),
+                Text(
+                  '• Pela regra 2027 (LC 214/2025 · CGSN 190/2026), o Pró-labore lançado em ${fmtMonth(summary.monthYM)} passa a compor a janela de ${fmtMonth(sim.nextMonthYM)}.',
+                  style: TextStyle(fontSize: 11.5, color: colors.accent),
+                ),
+              ],
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(10),
@@ -402,12 +410,14 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Composição da Janela de 12 Meses (${fmtMonth(summary.window12Months.first.monthYM)} a ${fmtMonth(summary.window12Months.last.monthYM)})',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: colors.textPrimary,
+                  Expanded(
+                    child: Text(
+                      'Composição da Janela de 12 Meses (${fmtMonth(summary.window12Months.first.monthYM)} a ${fmtMonth(summary.window12Months.last.monthYM)})',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: colors.textPrimary,
+                      ),
                     ),
                   ),
                   TextButton.icon(
@@ -418,6 +428,17 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
                   ),
                 ],
               ),
+              if (summary.usesLag2027Window) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Regra 2027 (LC 214/2025 · CGSN 190/2026): 12 meses antecedentes ao mês anterior — ${fmtMonth(SimplesNacionalEngine.addMonthsYM(summary.monthYM, -1))} entra na próxima apuração.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: colors.accent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,

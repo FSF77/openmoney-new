@@ -268,6 +268,23 @@ class SimplesNacionalEngine {
     return (payrollCents: hist, fromRecord: false);
   }
 
+  /// Retorna `true` a partir da competência `2027-01`, quando entram em vigor
+  /// a LC nº 214/2025 e a Resolução CGSN nº 190/2026 (janela `[PA - 13 .. PA - 2]`).
+  static bool isLag2027Window(String monthYM) =>
+      monthYM.trim().compareTo('2027-01') >= 0;
+
+  /// Retorna os offsets da janela móvel de 12 meses (`RBT12` e `FS12`):
+  /// - Até `2026-12`: `[PA - 12 .. PA - 1]` (12 meses imediatamente anteriores);
+  /// - A partir de `2027-01`: `[PA - 13 .. PA - 2]` (12 meses antecedentes ao mês anterior).
+  static ({int startOffset, int endOffset}) windowOffsetsForMonth(
+    String monthYM,
+  ) {
+    if (isLag2027Window(monthYM)) {
+      return (startOffset: -13, endOffset: -2);
+    }
+    return (startOffset: -12, endOffset: -1);
+  }
+
   static PjSimplesMonthSummary computeMonth(
     Database db,
     String monthYM, {
@@ -279,11 +296,15 @@ class SimplesNacionalEngine {
     final profile = db.pjProfile ?? PjSimplesProfile();
     final txById = {for (final t in db.txs) t.id: t};
 
-    // 1. Janela oficial dos 12 meses imediatamente anteriores: [PA - 12 .. PA - 1]
+    // 1. Janela oficial de 12 meses (RBT12 e FS12):
+    //    - até 2026-12: [PA - 12 .. PA - 1]
+    //    - a partir de 2027-01 (LC 214/2025 + CGSN 190/2026): [PA - 13 .. PA - 2]
+    final use2027 = isLag2027Window(monthYM);
+    final offsets = windowOffsetsForMonth(monthYM);
     final window = <PjMonthWindowEntry>[];
     int rawRbt12 = 0;
     int fs12 = 0;
-    for (int offset = -12; offset <= -1; offset++) {
+    for (int offset = offsets.startOffset; offset <= offsets.endOffset; offset++) {
       final ym = addMonthsYM(monthYM, offset);
       final rev = _monthRevenueFor(db, ym);
       final pay = _monthPayrollFor(db, ym);
@@ -361,30 +382,59 @@ class SimplesNacionalEngine {
     final currentMonthPay = _monthPayrollFor(db, monthYM).payrollCents;
 
     // 3. Proporcionalização opcional de RBT12 para empresas com < 12 meses de abertura
+    //    e regra 2027 (CGSN 190/2026) de Fator R fixo em 28% nos 2 primeiros meses.
     int effectiveRbt12 = rawRbt12;
     bool isProportionalized = false;
+    bool isStartupFixedFatorR = false;
     final opening = profile.openingDate;
     if (opening != null && opening.length >= 7) {
       final openingYM = opening.substring(0, 7);
       final activeMonthsPrior = _monthsBetweenYM(openingYM, monthYM);
-      if (activeMonthsPrior == 0) {
-        effectiveRbt12 = totalMonthRev * 12;
-        isProportionalized = true;
-      } else if (activeMonthsPrior > 0 && activeMonthsPrior < 12) {
-        final openingEntrySum = window
-            .where((w) => w.monthYM.compareTo(openingYM) >= 0)
-            .fold<int>(0, (s, w) => s + w.revenueCents);
-        effectiveRbt12 = ((openingEntrySum / activeMonthsPrior) * 12).round();
-        isProportionalized = true;
+      if (use2027) {
+        if (activeMonthsPrior == 0 || activeMonthsPrior == 1) {
+          isStartupFixedFatorR = true;
+          if (activeMonthsPrior == 0) {
+            effectiveRbt12 = totalMonthRev * 12;
+          } else {
+            final openingMonthRev = _monthRevenueFor(db, openingYM).revenueCents;
+            effectiveRbt12 =
+                (openingMonthRev > 0 ? openingMonthRev : totalMonthRev) * 12;
+          }
+          isProportionalized = true;
+        } else if (activeMonthsPrior >= 2 && activeMonthsPrior <= 12) {
+          final activeMonthsInWindow = activeMonthsPrior - 1;
+          final openingEntrySum = window
+              .where((w) => w.monthYM.compareTo(openingYM) >= 0)
+              .fold<int>(0, (s, w) => s + w.revenueCents);
+          effectiveRbt12 =
+              ((openingEntrySum / activeMonthsInWindow) * 12).round();
+          isProportionalized = true;
+        }
+      } else {
+        if (activeMonthsPrior == 0) {
+          effectiveRbt12 = totalMonthRev * 12;
+          isProportionalized = true;
+        } else if (activeMonthsPrior > 0 && activeMonthsPrior < 12) {
+          final openingEntrySum = window
+              .where((w) => w.monthYM.compareTo(openingYM) >= 0)
+              .fold<int>(0, (s, w) => s + w.revenueCents);
+          effectiveRbt12 = ((openingEntrySum / activeMonthsPrior) * 12).round();
+          isProportionalized = true;
+        }
       }
     }
 
     // 4. Fator R = FS12 / RBT12 (>= 28,00% migra Anexo V Fator R -> Anexo III)
-    final double fatorR =
-        effectiveRbt12 > 0 ? fs12 / effectiveRbt12 : (fs12 > 0 ? 1.0 : 0.0);
-    final bool qualifiesFatorR = effectiveRbt12 > 0
-        ? (fs12 * 100 >= effectiveRbt12 * 28)
-        : (fs12 > 0);
+    final double fatorR = isStartupFixedFatorR
+        ? 0.28
+        : (effectiveRbt12 > 0
+            ? fs12 / effectiveRbt12
+            : (fs12 > 0 ? 1.0 : 0.0));
+    final bool qualifiesFatorR = isStartupFixedFatorR
+        ? true
+        : (effectiveRbt12 > 0
+            ? (fs12 * 100 >= effectiveRbt12 * 28)
+            : (fs12 > 0));
 
     // 5. Faixas, alíquotas efetivas e apuração do DAS
     final b3 = findBracket(anexo3Brackets, effectiveRbt12);
@@ -428,10 +478,19 @@ class SimplesNacionalEngine {
       dasStatus = PjDasStatus.pending;
     }
 
-    // 7. Simulador preventivo do Fator R para o próximo mês (PA + 1)
+    // 7. Simulador preventivo do Fator R para a primeira competência futura
+    //    cuja janela inclui `monthYM`:
+    //    - até 2026-11: PA + 1
+    //    - em 2026-12 (pois 2027-01 exclui 2026-12) e a partir de 2027-01: PA + 2
     final nextYM = addMonthsYM(monthYM, 1);
-    final prior11Rev = window.skip(1).fold<int>(0, (s, w) => s + w.revenueCents);
-    final prior11Pay = window.skip(1).fold<int>(0, (s, w) => s + w.payrollCents);
+    final simTargetYM = isLag2027Window(nextYM) ? addMonthsYM(monthYM, 2) : nextYM;
+    int prior11Rev = 0;
+    int prior11Pay = 0;
+    for (int offset = -11; offset <= -1; offset++) {
+      final ym = addMonthsYM(monthYM, offset);
+      prior11Rev += _monthRevenueFor(db, ym).revenueCents;
+      prior11Pay += _monthPayrollFor(db, ym).payrollCents;
+    }
     final nextRbt12 = prior11Rev + totalMonthRev;
     final requiredTotalFs12 =
         nextRbt12 > 0 ? ((nextRbt12 * 28) + 99) ~/ 100 : 0;
@@ -478,7 +537,7 @@ class SimplesNacionalEngine {
       exceededSublimit: effectiveRbt12 > sublimitCents,
       exceededSimplesLimit: effectiveRbt12 > simplesLimitCents,
       nextMonthSimulation: PjFatorRSimulation(
-        nextMonthYM: nextYM,
+        nextMonthYM: simTargetYM,
         nextRbt12Cents: nextRbt12,
         prior11PayrollCents: prior11Pay,
         currentMonthPayrollCents: currentMonthPay,

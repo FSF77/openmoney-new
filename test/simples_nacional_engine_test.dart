@@ -989,5 +989,101 @@ void main() {
         );
       },
     );
+
+    test(
+      'Regra 2027 (LC 214/2025 · CGSN 190/2026): janela [PA-13..PA-2], simulador PA+2 e abertura com Fator R 28%',
+      () {
+        final hist = <String, PjMonthlyHistoryEntry>{};
+        // 2025-12 a 2026-11: R$ 20k faturamento / R$ 6k folha (30% -> Anexo III)
+        for (int i = 0; i < 12; i++) {
+          final ym = SimplesNacionalEngine.addMonthsYM('2025-12', i);
+          hist[ym] = PjMonthlyHistoryEntry(
+            monthYM: ym,
+            grossRevenueCents: 2000000,
+            payrollGrossCents: 600000,
+          );
+        }
+        // 2026-12: queda forte na folha e aumento no faturamento (R$ 60k / R$ 0)
+        hist['2026-12'] = PjMonthlyHistoryEntry(
+          monthYM: '2026-12',
+          grossRevenueCents: 6000000,
+          payrollGrossCents: 0,
+        );
+
+        final db = Database(
+          pjProfile: PjSimplesProfile(enabled: true, monthlyHistory: hist),
+          pjInvoices: [
+            PjInvoiceRecord(
+              id: 'nf_27_01',
+              number: '1',
+              issueDate: '2027-01-10',
+              competenceYM: '2027-01',
+              clientName: 'Cliente 2027',
+              amountCents: 2000000,
+              annexMode: SimplesAnnexMode.anexo5FatorR,
+            ),
+          ],
+        );
+
+        // Dez/2026: regra até 2026 -> janela [2025-12..2026-11], simulador aponta para 2027-02
+        final dec26 = SimplesNacionalEngine.computeMonth(db, '2026-12');
+        expect(dec26.usesLag2027Window, isFalse);
+        expect(dec26.window12Months.first.monthYM, '2025-12');
+        expect(dec26.window12Months.last.monthYM, '2026-11');
+        expect(dec26.nextMonthSimulation.nextMonthYM, '2027-02');
+        expect(dec26.qualifiesFatorR, isTrue);
+
+        // Jan/2027: regra 2027 -> janela CONTINUA [2025-12..2026-11] (exclui 2026-12!)
+        final jan27 = SimplesNacionalEngine.computeMonth(db, '2027-01');
+        expect(jan27.usesLag2027Window, isTrue);
+        expect(jan27.window12Months.first.monthYM, '2025-12');
+        expect(jan27.window12Months.last.monthYM, '2026-11');
+        expect(jan27.effectiveRbt12Cents, 24000000);
+        expect(jan27.fs12Cents, 7200000);
+        expect(jan27.qualifiesFatorR, isTrue);
+        expect(jan27.nextMonthSimulation.nextMonthYM, '2027-03');
+        // Simulador de Jan/2027 projeta Mar/2027 = [2026-02..2026-12] + 2027-01
+        // 10*20k + 60k + 20k = 280k (28000000)
+        expect(jan27.nextMonthSimulation.nextRbt12Cents, 28000000);
+        // Folha dos 11 meses anteriores a Jan/2027 (2026-02..2026-12) = 10*6k + 0 = 60k
+        expect(jan27.nextMonthSimulation.prior11PayrollCents, 6000000);
+
+        // Fev/2027: agora a janela é [2026-01..2026-12], incluindo 2026-12!
+        final fev27 = SimplesNacionalEngine.computeMonth(db, '2027-02');
+        expect(fev27.usesLag2027Window, isTrue);
+        expect(fev27.window12Months.first.monthYM, '2026-01');
+        expect(fev27.window12Months.last.monthYM, '2026-12');
+        // 11*20k + 60k = 280k RBT12; 11*6k + 0 = 66k FS12 -> 23,57% < 28%
+        expect(fev27.effectiveRbt12Cents, 28000000);
+        expect(fev27.fs12Cents, 6600000);
+        expect(fev27.qualifiesFatorR, isFalse);
+
+        // Empresa aberta em 2027-01: Fator R fixo em 28% nos 2 primeiros meses
+        final startupDb = Database(
+          pjProfile: PjSimplesProfile(
+            enabled: true,
+            openingDate: '2027-01-05',
+          ),
+          pjInvoices: [
+            PjInvoiceRecord(
+              id: 'nf_start_1',
+              number: '1',
+              issueDate: '2027-01-15',
+              competenceYM: '2027-01',
+              clientName: 'Cliente Inicial',
+              amountCents: 1000000,
+              annexMode: SimplesAnnexMode.anexo5FatorR,
+            ),
+          ],
+        );
+        final m1 = SimplesNacionalEngine.computeMonth(startupDb, '2027-01');
+        final m2 = SimplesNacionalEngine.computeMonth(startupDb, '2027-02');
+        expect(m1.fatorR, closeTo(0.28, 1e-6));
+        expect(m1.qualifiesFatorR, isTrue);
+        expect(m2.fatorR, closeTo(0.28, 1e-6));
+        expect(m2.qualifiesFatorR, isTrue);
+        expect(m2.effectiveRbt12Cents, 12000000);
+      },
+    );
   });
 }

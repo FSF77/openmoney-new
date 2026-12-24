@@ -1,29 +1,29 @@
 {
-    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
-    "version":  "2026.12.23",
-    "web":  {
-                "version":  "2026.12.23",
-                "build":  230,
-                "releaseDate":  "23/12/2026"
-            },
-    "build":  230,
-    "notes":  "OpenMoney Flutter v2026.12.23 (Build 230) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
-    "releaseDate":  "23/12/2026",
-    "windows":  {
-                    "build":  230,
-                    "version":  "2026.12.23",
-                    "sizeMb":  15,
-                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.23.zip",
-                    "sha256":  "5c60e731c6db9f160d277eda9130e7d58299684e77920543638c3d67921581cd",
-                    "releaseDate":  "23/12/2026"
-                },
-    "macos":  {
-                  "version":  "2026.12.23",
-                  "build":  230,
-                  "releaseDate":  "23/12/2026",
-                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.23.zip",
-                  "sha256":  "22076f8806e007c12b7fd76d9a10bb540a5219f4a9eb060df8326357836260fa",
-                  "sizeMb":  13
-              },
-    "title":  "OpenMoney Flutter v2026.12.23"
+  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
+  "version": "2026.12.24",
+  "web": {
+    "version": "2026.12.24",
+    "build": 231,
+    "releaseDate": "24/12/2026"
+  },
+  "build": 231,
+  "notes": "Simples Nacional (PJ) — Regra 2027 para RBT12 e Fator R (LC nº 214/2025 · Resolução CGSN nº 190/2026): | A partir da competência 2027-01, tanto o RBT12 quanto a FS12 (Fator R) passam a utilizar os 12 meses antecedentes ao mês anterior ao período de apuração ([PA − 13 .. PA − 2]), mantendo [PA − 12 .. PA − 1] para competências até 2026-12 (com paridade integral no Servidor MCP cloudflare/api/simples.js e mcp.js). | Atualizados o Simulador Preventivo do Fator R (projeta a competência efetivamente impactada: PA + 1 até 2026-11, PA + 2 a partir de 2026-12), a Grade Rápida de Histórico 12M, a regra de Fator R fixo em 28,00% nos 2 primeiros meses de empresas em início de atividade em 2027+ e a exibição informativa da janela na tela PJ.",
+  "releaseDate": "24/12/2026",
+  "windows": {
+    "build": 230,
+    "version": "2026.12.23",
+    "sizeMb": 15,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.23.zip",
+    "sha256": "5c60e731c6db9f160d277eda9130e7d58299684e77920543638c3d67921581cd",
+    "releaseDate": "23/12/2026"
+  },
+  "macos": {
+    "version": "2026.12.24",
+    "build": 231,
+    "releaseDate": "24/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.24.zip",
+    "sha256": "55d90dcc24d8f0d6c082d4a37bb7fc768e8a907e2aa2b08ad366a5544316cd06",
+    "sizeMb": 13
+  },
+  "title": "OpenMoney Flutter v2026.12.24"
 }

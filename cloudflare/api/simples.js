@@ -93,16 +93,28 @@ function monthPayrollForJs(db, ym) {
   return { payrollCents: Math.max(0, Number(hist)), fromRecord: false };
 }
 
+export function isLag2027WindowJs(monthYM) {
+  return String(monthYM || "").trim() >= "2027-01";
+}
+
+export function windowOffsetsForMonthJs(monthYM) {
+  return isLag2027WindowJs(monthYM)
+    ? { startOffset: -13, endOffset: -2 }
+    : { startOffset: -12, endOffset: -1 };
+}
+
 export function computePjSimplesMonthJs(db, monthYM, todayIso = null) {
   const today = todayIso || new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
   const profile = db?.pjProfile || {};
   const txs = Array.isArray(db?.txs) ? db.txs : [];
   const txById = new Map(txs.map((t) => [t.id, t]));
 
+  const usesLag2027Window = isLag2027WindowJs(monthYM);
+  const { startOffset, endOffset } = windowOffsetsForMonthJs(monthYM);
   const window12Months = [];
   let rawRbt12Cents = 0;
   let fs12Cents = 0;
-  for (let offset = -12; offset <= -1; offset++) {
+  for (let offset = startOffset; offset <= endOffset; offset++) {
     const ym = addMonthsYMJs(monthYM, offset);
     const rev = monthRevenueForJs(db, ym);
     const pay = monthPayrollForJs(db, ym);
@@ -161,10 +173,29 @@ export function computePjSimplesMonthJs(db, monthYM, todayIso = null) {
 
   let effectiveRbt12Cents = rawRbt12Cents;
   let isProportionalized = false;
+  let isStartupFixedFatorR = false;
   if (profile.openingDate && String(profile.openingDate).length >= 7) {
     const openingYM = String(profile.openingDate).slice(0, 7);
     const activeMonthsPrior = monthsBetweenYMJs(openingYM, monthYM);
-    if (activeMonthsPrior === 0) {
+    if (usesLag2027Window) {
+      if (activeMonthsPrior === 0 || activeMonthsPrior === 1) {
+        isStartupFixedFatorR = true;
+        if (activeMonthsPrior === 0) {
+          effectiveRbt12Cents = totalMonthRevFallback(totalMonthRevenueCents) * 12;
+        } else {
+          const openingMonthRev = monthRevenueForJs(db, openingYM).revenueCents;
+          effectiveRbt12Cents = (openingMonthRev > 0 ? openingMonthRev : totalMonthRevFallback(totalMonthRevenueCents)) * 12;
+        }
+        isProportionalized = true;
+      } else if (activeMonthsPrior >= 2 && activeMonthsPrior <= 12) {
+        const activeMonthsInWindow = activeMonthsPrior - 1;
+        const sumOpening = window12Months
+          .filter((w) => w.monthYM >= openingYM)
+          .reduce((s, w) => s + w.revenueCents, 0);
+        effectiveRbt12Cents = Math.round((sumOpening / activeMonthsInWindow) * 12);
+        isProportionalized = true;
+      }
+    } else if (activeMonthsPrior === 0) {
       effectiveRbt12Cents = totalMonthRevFallback(totalMonthRevenueCents) * 12;
       isProportionalized = true;
     } else if (activeMonthsPrior > 0 && activeMonthsPrior < 12) {
@@ -176,9 +207,16 @@ export function computePjSimplesMonthJs(db, monthYM, todayIso = null) {
     }
   }
 
-  const fatorR = effectiveRbt12Cents > 0 ? fs12Cents / effectiveRbt12Cents : (fs12Cents > 0 ? 1.0 : 0.0);
-  const qualifiesFatorR =
-    effectiveRbt12Cents > 0 ? fs12Cents * 100 >= effectiveRbt12Cents * 28 : fs12Cents > 0;
+  const fatorR = isStartupFixedFatorR
+    ? 0.28
+    : effectiveRbt12Cents > 0
+      ? fs12Cents / effectiveRbt12Cents
+      : (fs12Cents > 0 ? 1.0 : 0.0);
+  const qualifiesFatorR = isStartupFixedFatorR
+    ? true
+    : effectiveRbt12Cents > 0
+      ? fs12Cents * 100 >= effectiveRbt12Cents * 28
+      : fs12Cents > 0;
 
   const anexo3Bracket = findSimplesBracketJs(ANEXO_3_BRACKETS_JS, effectiveRbt12Cents);
   const anexo5Bracket = findSimplesBracketJs(ANEXO_5_BRACKETS_JS, effectiveRbt12Cents);
@@ -201,9 +239,15 @@ export function computePjSimplesMonthJs(db, monthYM, todayIso = null) {
   else if (totalMonthRevenueCents <= 0 && totalDasCents <= 0) dasStatus = "noRevenue";
   else if (dueDate < today) dasStatus = "overdue";
 
-  const nextMonthYM = addMonthsYMJs(monthYM, 1);
-  const prior11Rev = window12Months.slice(1).reduce((s, w) => s + w.revenueCents, 0);
-  const prior11Pay = window12Months.slice(1).reduce((s, w) => s + w.payrollCents, 0);
+  const nextYM = addMonthsYMJs(monthYM, 1);
+  const nextMonthYM = isLag2027WindowJs(nextYM) ? addMonthsYMJs(monthYM, 2) : nextYM;
+  let prior11Rev = 0;
+  let prior11Pay = 0;
+  for (let offset = -11; offset <= -1; offset++) {
+    const ym = addMonthsYMJs(monthYM, offset);
+    prior11Rev += monthRevenueForJs(db, ym).revenueCents;
+    prior11Pay += monthPayrollForJs(db, ym).payrollCents;
+  }
   const nextRbt12Cents = prior11Rev + totalMonthRevenueCents;
   const requiredTotalFs12Cents = nextRbt12Cents > 0 ? Math.floor((nextRbt12Cents * 28 + 99) / 100) : 0;
   const recommendedPayrollInCurrentMonthCents = Math.max(0, requiredTotalFs12Cents - prior11Pay);
@@ -211,6 +255,7 @@ export function computePjSimplesMonthJs(db, monthYM, todayIso = null) {
 
   return {
     monthYM,
+    usesLag2027Window,
     window12Months,
     rawRbt12Cents,
     effectiveRbt12Cents,

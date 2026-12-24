@@ -1202,10 +1202,16 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
     const enabled = Boolean(db?.pjProfile?.enabled);
     const monthSummary = computePjSimplesMonthJs(db, targetYM);
     const yearSummary = computePjSimplesYearJs(db, targetYear);
+    const windowStart = monthSummary.window12Months[0]?.monthYM || "";
+    const windowEnd = monthSummary.window12Months[monthSummary.window12Months.length - 1]?.monthYM || "";
+    const windowRuleNote = monthSummary.usesLag2027Window
+      ? " (Regra 2027 — CGSN 190/2026: 12M anteriores ao mês anterior)"
+      : "";
     return [
       `**Simples Nacional (PJ) — Competência ${targetYM}**${enabled ? "" : " *(Modo Empresa desativado nesta base)*"}`,
       `- Faturamento Bruto do Mês (NFs): ${formatCurrencyCents(monthSummary.totalMonthRevenueCents, "BRL")} (${monthSummary.invoiceCount} NF(s))`,
-      `- RBT12 (A — 12 meses anteriores): ${formatCurrencyCents(monthSummary.effectiveRbt12Cents, "BRL")}`,
+      `- Janela 12M (${windowStart} a ${windowEnd})${windowRuleNote}`,
+      `- RBT12 (A — janela 12M): ${formatCurrencyCents(monthSummary.effectiveRbt12Cents, "BRL")}`,
       `- Folha/Pró-labore 12M (FS12): ${formatCurrencyCents(monthSummary.fs12Cents, "BRL")}`,
       `- Fator R: ${(monthSummary.fatorR * 100).toFixed(2)}% (${monthSummary.qualifiesFatorR ? ">= 28% -> Anexo III" : "< 28% -> Anexo V"})`,
       `- Alíquota Efetiva Anexo III: ${(monthSummary.anexo3EffectiveRate * 100).toFixed(2)}% (Faixa ${monthSummary.anexo3Bracket.bracket}) | Anexo V: ${(monthSummary.anexo5EffectiveRate * 100).toFixed(2)}% (Faixa ${monthSummary.anexo5Bracket.bracket})`,

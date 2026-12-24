@@ -65,10 +65,15 @@ Implementar o módulo **Empresa & Simples Nacional (PJ)** com isolamento total p
 - **Favorecidos Padronizados Sem Competência no Nome:** os lançamentos automáticos usam favorecidos limpos (`Receita Federal — DAS Simples Nacional`, `Receita Federal — INSS Pró-labore`, `Receita Federal — IRRF Pró-labore`), mantendo a competência `YYYY-MM` exclusivamente na observação (`memo`) para não poluir o catálogo de favorecidos.
 - **Rastreabilidade na Edição de Lançamentos:** ao editar um lançamento de receita, o usuário pode vinculá-lo a uma NF; ao editar um lançamento de **DAS**, **Pró-labore**, **INSS** ou **IRRF**, o modal exibe um card informativo indicando a obrigação, competência e status vinculados no módulo **Empresa & Simples Nacional** (`linkedPjObligationForTx`).
 
-### 5. Motor Determinístico (`SimplesNacionalEngine`), Sync v2 e MCP
-- Implementa todas as **6 faixas oficiais** dos Anexos III e V (LC 123/2006) até R$ 4.800.000,00, proporcionalização opcional para empresas com menos de 12 meses (`openingDate`), grade rápida de histórico inicial (`monthlyHistory` para os 12 meses anteriores), verificação exata sem erro de ponto flutuante (`fs12 * 100 >= rbt12 * 28`), simulador preventivo do Pró-labore mínimo para o ciclo seguinte e vencimento oficial do DAS no **dia 20 do mês seguinte postergado para o próximo dia útil ANBIMA**.
+### 5. Motor Determinístico (`SimplesNacionalEngine`), Regra 2027 (LC 214/2025 · CGSN 190/2026), Sync v2 e MCP
+- Implementa todas as **6 faixas oficiais** dos Anexos III e V (LC 123/2006) até R$ 4.800.000,00, grade rápida de histórico inicial (`monthlyHistory`), verificação exata sem erro de ponto flutuante (`fs12 * 100 >= rbt12 * 28`) e vencimento oficial do DAS no **dia 20 do mês seguinte postergado para o próximo dia útil ANBIMA**.
+- **Transição automática da janela de 12 meses (`RBT12` e `FS12`):**
+  - **Até `2026-12`:** usa os 12 meses imediatamente anteriores (`[PA − 12 .. PA − 1]`).
+  - **A partir de `2027-01` (LC nº 214/2025 + Resolução CGSN nº 190/2026):** recua a janela em 1 mês para os **12 meses antecedentes ao mês anterior ao período de apuração (`[PA − 13 .. PA − 2]`)**, deixando o mês imediatamente anterior de fora da apuração corrente (ex.: `jan/2027` usa `dez/2025 a nov/2026`; `dez/2026` só entra em `fev/2027`).
+- **Início de atividade em 2027+:** empresas com `openingDate` cujo período de apuração esteja nos **2 primeiros meses de atividade** (`activeMonthsPrior == 0 || 1`) têm o **Fator R fixado em `28,00%`** (`qualifiesFatorR = true`) e proporcionalização ajustada para `activeMonthsPrior - 1` entre o 3º e o 13º mês.
+- **Simulador preventivo do Fator R:** aponta automaticamente para a primeira competência futura impactada pelo mês atual (`PA + 1` até `2026-11`; `PA + 2` em `2026-12` e a partir de `2027-01`), somando sempre `[PA − 11 .. PA − 1] + PA`.
 - Coleções sincronizadas ponta a ponta (`AES-256-GCM`) em `lib/services/sync_engine.dart` e `cloudflare/api/sync.js`: `meta/pjProfile`, `pjInvoices`, `pjPayrolls` e `pjDasRecords`.
-- Paridade no Servidor MCP (`cloudflare/api/simples.js` e `cloudflare/api/mcp.js`): `openmoney_get_pj_simples_summary`, `openmoney_upsert_pj_invoice` e `openmoney_upsert_pj_payroll`.
+- Paridade no Servidor MCP (`cloudflare/api/simples.js` e `cloudflare/api/mcp.js`): `openmoney_get_pj_simples_summary` (incluindo `usesLag2027Window` e o intervalo exato da janela), `openmoney_upsert_pj_invoice` e `openmoney_upsert_pj_payroll`.
 
 ---
 

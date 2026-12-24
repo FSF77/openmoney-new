@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  addMonthsYMJs,
   computePjSimplesMonthJs,
   computePjSimplesYearJs,
   dasDueDateForMonthJs,
@@ -103,4 +104,58 @@ test("Paridade JS Simples Nacional: Anexo III Faixas 2 e 3, Fator R 28% e vencim
   assert.equal(yr.annualGrossRevenueCents, 2000000);
   assert.equal(dasDueDateForMonthJs("2026-11"), "2026-12-21");
   assert.equal(dasDueDateForMonthJs("2026-10"), "2026-11-23");
+});
+
+test("Regra 2027 (LC 214/2025 · CGSN 190/2026): janela [PA-13..PA-2], simulador PA+2 e abertura 28%", () => {
+  const hist = {};
+  for (let i = 0; i < 12; i++) {
+    const ym = addMonthsYMJs("2025-12", i);
+    hist[ym] = { monthYM: ym, grossRevenueCents: 2000000, payrollGrossCents: 600000 };
+  }
+  hist["2026-12"] = { monthYM: "2026-12", grossRevenueCents: 6000000, payrollGrossCents: 0 };
+
+  const db = {
+    pjProfile: { enabled: true, monthlyHistory: hist },
+    pjInvoices: [
+      { id: "nf_27", number: "1", issueDate: "2027-01-10", competenceYM: "2027-01", clientName: "A", amountCents: 2000000, annexMode: "anexo5FatorR" },
+    ],
+  };
+
+  const dec26 = computePjSimplesMonthJs(db, "2026-12", "2026-12-15");
+  assert.equal(dec26.usesLag2027Window, false);
+  assert.equal(dec26.window12Months[0].monthYM, "2025-12");
+  assert.equal(dec26.window12Months[11].monthYM, "2026-11");
+  assert.equal(dec26.nextMonthSimulation.nextMonthYM, "2027-02");
+
+  const jan27 = computePjSimplesMonthJs(db, "2027-01", "2027-01-15");
+  assert.equal(jan27.usesLag2027Window, true);
+  assert.equal(jan27.window12Months[0].monthYM, "2025-12");
+  assert.equal(jan27.window12Months[11].monthYM, "2026-11");
+  assert.equal(jan27.effectiveRbt12Cents, 24000000);
+  assert.equal(jan27.fs12Cents, 7200000);
+  assert.equal(jan27.qualifiesFatorR, true);
+  assert.equal(jan27.nextMonthSimulation.nextMonthYM, "2027-03");
+  assert.equal(jan27.nextMonthSimulation.nextRbt12Cents, 28000000);
+  assert.equal(jan27.nextMonthSimulation.prior11PayrollCents, 6000000);
+
+  const fev27 = computePjSimplesMonthJs(db, "2027-02", "2027-02-15");
+  assert.equal(fev27.window12Months[0].monthYM, "2026-01");
+  assert.equal(fev27.window12Months[11].monthYM, "2026-12");
+  assert.equal(fev27.effectiveRbt12Cents, 28000000);
+  assert.equal(fev27.fs12Cents, 6600000);
+  assert.equal(fev27.qualifiesFatorR, false);
+
+  const startupDb = {
+    pjProfile: { enabled: true, openingDate: "2027-01-05" },
+    pjInvoices: [
+      { id: "nf_s1", number: "1", issueDate: "2027-01-15", competenceYM: "2027-01", clientName: "S", amountCents: 1000000, annexMode: "anexo5FatorR" },
+    ],
+  };
+  const m1 = computePjSimplesMonthJs(startupDb, "2027-01", "2027-01-20");
+  const m2 = computePjSimplesMonthJs(startupDb, "2027-02", "2027-02-20");
+  assert.equal(m1.fatorR, 0.28);
+  assert.equal(m1.qualifiesFatorR, true);
+  assert.equal(m2.fatorR, 0.28);
+  assert.equal(m2.qualifiesFatorR, true);
+  assert.equal(m2.effectiveRbt12Cents, 12000000);
 });

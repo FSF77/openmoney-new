@@ -890,6 +890,8 @@ class PjSimplesMonthSummary {
 
   int get effectiveDasCents =>
       isDasPaid ? dasRecord!.paidAmountCents : totalDasCents;
+
+  bool get usesLag2027Window => monthYM.compareTo('2027-01') >= 0;
 }
 
 class PjSimplesYearSummary {
