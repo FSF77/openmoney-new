@@ -1,29 +1,29 @@
 {
-    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
-    "version":  "2026.12.24",
-    "web":  {
-                "version":  "2026.12.24",
-                "build":  232,
-                "releaseDate":  "24/12/2026"
-            },
-    "build":  232,
-    "notes":  "Aba Dedicada \"Lucros \u0026 Sócios\" (Distribuição e Antecipação de Lucros PJ): | Novo modelo PjProfitDistributionRecord (isolado por base e sincronizado via Sync v2 na coleção pjProfitDistributions), categoria configurável defaultProfitDistributionCategory e paridade no Servidor MCP (computePjProfitSummaryJs). | Cadastro/edição de antecipações e lucros apurados por sócio com vínculo opcional a saídas do extrato (filtradas automaticamente pelo mesmo Sócio/Favorecido e pela categoria de Distribuição de Lucros configurada via filterLinkableProfitCashTransactions) ou criação no caixa (com card informativo ao editar o lançamento), radar do teto mensal de R\\$ 50.000,00/sócio (Lei nº 15.270/2025), estimativa de lucro operacional disponível, referência de presunção de 32%, consolidado anual por sócio (IRPF Cód. 09) e inclusão no PDF A4 / CSV. | Validação de Divergência de Valor no Pró-labore (PJ): | Ao registrar ou editar o Pró-labore com vínculo no caixa, se o lançamento correspondente já existir com valor diferente do Pró-labore líquido calculado, o sistema exibe diálogo (showPjProLaboreAmountMismatchDialog) perguntando se deseja Manter valor atual ou Atualizar lançamento (suportando inclusive lançamentos já conciliados). (+4)",
-    "releaseDate":  "24/12/2026",
-    "windows":  {
-                    "build":  232,
-                    "version":  "2026.12.24",
-                    "sizeMb":  15,
-                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.24.zip",
-                    "sha256":  "b42013ebcda60fd389fb7b26bdc5298ac0c209e423a9b78cf1f3692218c4cce1",
-                    "releaseDate":  "24/12/2026"
-                },
-    "macos":  {
-                  "version":  "2026.12.24",
-                  "build":  232,
-                  "releaseDate":  "24/12/2026",
-                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.24.zip",
-                  "sha256":  "c3d894fc8d50f77e8c97abecc10c639e22f4e4374e0d196162a1264350d6fcd3",
-                  "sizeMb":  13
-              },
-    "title":  "OpenMoney Flutter v2026.12.24"
+  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
+  "version": "2026.12.24",
+  "web": {
+    "version": "2026.12.24",
+    "build": 233,
+    "releaseDate": "24/12/2026"
+  },
+  "build": 233,
+  "notes": "OpenMoney Flutter v2026.12.24 (Build 233) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
+  "releaseDate": "24/12/2026",
+  "windows": {
+    "build": 232,
+    "version": "2026.12.24",
+    "sizeMb": 15,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.24.zip",
+    "sha256": "b42013ebcda60fd389fb7b26bdc5298ac0c209e423a9b78cf1f3692218c4cce1",
+    "releaseDate": "24/12/2026"
+  },
+  "macos": {
+    "version": "2026.12.24",
+    "build": 233,
+    "releaseDate": "24/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.24.zip",
+    "sha256": "e0443aa6f29381662632284d11609809a18f02ffb09e2d714046fa24a6a45d77",
+    "sizeMb": 13
+  },
+  "title": "OpenMoney Flutter v2026.12.24"
 }

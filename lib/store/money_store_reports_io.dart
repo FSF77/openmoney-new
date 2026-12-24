@@ -1072,8 +1072,10 @@ extension MoneyStoreReportsIo on MoneyStore {
 
       filtered.add(txToDisplay);
 
-      // Soma de Receitas e Despesas (ignora transferências, aplicações e auto faturas)
-      if (tx.peer == null && !isTransferTransaction(tx)) {
+      // Soma de Receitas e Despesas (ignora transferências, aplicações, auto faturas e categorias fora do Fluxo de Caixa)
+      if (tx.peer == null &&
+          !isTransferTransaction(tx) &&
+          isCategoryIncludedInCashFlow(tx.cat)) {
         final conv = convertTxToCurrency(tx, targetCurrency);
         if (conv > 0) {
           income += conv;

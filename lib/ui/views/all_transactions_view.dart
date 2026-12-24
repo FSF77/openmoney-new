@@ -1035,7 +1035,9 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
           int mInc = 0;
           int mExp = 0;
           for (final t in monthTxs) {
-            if (t.peer == null && !isTransferTransaction(t)) {
+            if (t.peer == null &&
+                !isTransferTransaction(t) &&
+                widget.store.isCategoryIncludedInCashFlow(t.cat)) {
               final conv = widget.store.convertTxToCurrency(t, summaryCurrency);
               if (conv > 0) mInc += conv;
               if (conv < 0) mExp += conv.abs();
@@ -1163,7 +1165,9 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
     int dayInc = 0;
     int dayExp = 0;
     for (final t in dg.items) {
-      if (t.peer == null && !isTransferTransaction(t)) {
+      if (t.peer == null &&
+          !isTransferTransaction(t) &&
+          widget.store.isCategoryIncludedInCashFlow(t.cat)) {
         final conv = widget.store.convertTxToCurrency(t, summaryCurrency);
         if (conv > 0) dayInc += conv;
         if (conv < 0) dayExp += conv.abs();

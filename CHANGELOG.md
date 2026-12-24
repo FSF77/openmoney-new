@@ -29,6 +29,8 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - Ao registrar ou editar o Pró-labore com vínculo no caixa, se o lançamento correspondente já existir com valor diferente do Pró-labore líquido calculado, o sistema exibe diálogo (`showPjProLaboreAmountMismatchDialog`) perguntando se deseja **Manter valor atual** ou **Atualizar lançamento** (suportando inclusive lançamentos já conciliados).
 
 ### Alterado
+- **Lançamentos Gerais (Cards de Receitas, Despesas e Subtotais):**
+  - Os cards de Receitas, Despesas e Resultado (assim como os subtotais mensais/diários de `AllTransactionsView`) passam a respeitar a flag **Incluir no Fluxo de Caixa** da categoria (`isCategoryIncludedInCashFlow`), mantendo os lançamentos visíveis na listagem sem somá-los nos totais quando a flag estiver desabilitada.
 - **Lucro Operacional Estimado (PJ — Aba "Lucros & Sócios"):**
 - Fórmula refinada em `SimplesNacionalEngine.computeProfitDistributionSummary` e `cloudflare/api/simples.js` para somar receitas financeiras (rendimentos de aplicações) além do faturamento de NFs, evitar dupla contagem de pagamentos históricos de DAS/Pró-labore/INSS/IRRF do ano anterior pagos no caixa atual e padronizar a altura e o alinhamento dos KPIs com tooltip explicativo no card *Ref. Presunção 32% (Serviços)*.
 

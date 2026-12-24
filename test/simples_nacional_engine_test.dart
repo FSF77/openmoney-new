@@ -1290,9 +1290,17 @@ void main() {
     );
 
     test(
-      'consolidatedTransactions exibe Transferência (-)/(+) na lista mas exclui dos totais de Receitas/Despesas e classifica como transfer',
+      'consolidatedTransactions exibe Transferência (-)/(+) e categorias fora do Fluxo de Caixa na lista mas exclui dos totais de Receitas/Despesas',
       () {
         final store = MoneyStore();
+        store.db.cats.add(
+          CategoryItem(
+            name: 'Distribuição de Lucros',
+            type: 'Despesa',
+            includeInCashFlow: false,
+          ),
+        );
+        store.rebuildIndexes();
         store.db.txs.addAll([
           Transaction(
             id: 'tx_rec',
@@ -1310,6 +1318,15 @@ void main() {
             payee: 'Aluguel',
             cat: 'Despesas Gerais',
             amt: -200000,
+            rec: true,
+          ),
+          Transaction(
+            id: 'tx_lucro_fora_fluxo',
+            acc: 'a1',
+            date: '2026-05-20',
+            payee: 'Fabiano',
+            cat: 'Distribuição de Lucros',
+            amt: -500000,
             rec: true,
           ),
           Transaction(
@@ -1335,7 +1352,7 @@ void main() {
         ]);
 
         final allRes = store.consolidatedTransactions(year: 2026);
-        expect(allRes.transactions.length, 4);
+        expect(allRes.transactions.length, 5);
         expect(allRes.incomeCents, 1500000);
         expect(allRes.expenseCents, 200000);
         expect(allRes.netCents, 1300000);
