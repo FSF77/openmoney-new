@@ -19,6 +19,19 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.27] — 27/12/2026 (Build 236)
+
+### Adicionado
+- **Rateio de Lançamentos em Múltiplas Categorias (Split Transactions — [ADR047] (docs/adr/047-split-transactions-multiple-categories.md)):**
+
+### Corrigido
+- **Cloudflare D1 (`user_database_chunks`) — Correção de condição de corrida em bases grandes (>15 MB), verificação pré-commit e autorrecuperação via backup:**
+- Adicionada coluna `created_at` em `user_database_chunks` com carência de 10 minutos em `cleanupOrphanedChunksForUser` (e exclusão explícita do `batchSlot` em gravação) para impedir que requisições concorrentes apaguem blocos recém-gravados antes da atualização do ponteiro em `user_databases`.
+- Adicionada verificação de integridade (`SELECT COUNT(*)`) antes de atualizar `user_databases` em `saveEncryptedPayloadToD1`.
+- Adicionada função `loadEncryptedPayloadWithFallback` em `GET /api/db` e `loadDecryptedUserDatabase` para autorrecuperar automaticamente a partir do backup íntegro mais recente em `user_database_backups` (aplicando os deltas posteriores de `user_sync_records`) caso o ponteiro principal esteja incompleto.
+
+---
+
 ## [2026.12.27] — 27/12/2026 (Build 235)
 
 ### Adicionado

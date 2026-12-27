@@ -19,6 +19,7 @@ import {
 } from "./sync.js";
 
 const MAX_D1_CHUNK_CHARS = 380000; // ~380 KB por query SQL (limite D1 = 1 MB)
+const ORPHAN_CHUNK_GRACE_MS = 10 * 60 * 1000; // 10 min: evita apagar blocos de uploads em andamento
 
 export function parseChunkRange(rawPayload) {
   if (!rawPayload || typeof rawPayload !== "string") return null;
@@ -39,9 +40,15 @@ export function parseChunkRange(rawPayload) {
   return null;
 }
 
-export async function cleanupOrphanedChunksForUser(db, userId) {
+export async function cleanupOrphanedChunksForUser(db, userId, options = {}) {
   try {
     const ranges = [];
+    if (options && options.excludeRange) {
+      ranges.push(options.excludeRange);
+    }
+    const nowMs =
+      options && Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
+
     const mainRow = await db
       .prepare(`SELECT payload FROM user_databases WHERE user_id = ?1`)
       .bind(userId)
@@ -60,18 +67,39 @@ export async function cleanupOrphanedChunksForUser(db, userId) {
       if (r) ranges.push(r);
     }
 
-    const chunkRows = await db
-      .prepare(`SELECT chunk_index FROM user_database_chunks WHERE user_id = ?1`)
-      .bind(userId)
-      .all();
+    let chunkRows;
+    try {
+      chunkRows = await db
+        .prepare(
+          `SELECT chunk_index, created_at FROM user_database_chunks WHERE user_id = ?1`
+        )
+        .bind(userId)
+        .all();
+    } catch (_) {
+      chunkRows = await db
+        .prepare(
+          `SELECT chunk_index FROM user_database_chunks WHERE user_id = ?1`
+        )
+        .bind(userId)
+        .all();
+    }
     const allChunks = (chunkRows && chunkRows.results) || [];
     const toDelete = [];
     for (const c of allChunks) {
       const idx = Number(c.chunk_index);
       const isReferenced = ranges.some((r) => idx >= r.start && idx < r.end);
-      if (!isReferenced) {
-        toDelete.push(idx);
+      if (isReferenced) continue;
+
+      if (c.created_at) {
+        const createdMs = Date.parse(c.created_at);
+        if (
+          Number.isFinite(createdMs) &&
+          nowMs - createdMs < ORPHAN_CHUNK_GRACE_MS
+        ) {
+          continue;
+        }
       }
+      toDelete.push(idx);
     }
 
     const BATCH_SIZE = 50;
@@ -385,18 +413,46 @@ export async function saveEncryptedPayloadToD1(
     }
 
     const batchSlot =
-      (Math.floor(Math.random() * 899999) + 100000) * 100; // ex: 54321000
+      (Math.floor(Math.random() * 899999) + 100000) * 1000; // ex: 543210000 (suporta até 1000 blocos)
 
     for (let idx = 0; idx < chunks.length; idx++) {
-      await db
-        .prepare(
-          `INSERT INTO user_database_chunks (user_id, chunk_index, chunk_data)
-           VALUES (?1, ?2, ?3)
-           ON CONFLICT(user_id, chunk_index) DO UPDATE SET
-             chunk_data = excluded.chunk_data`
-        )
-        .bind(userId, batchSlot + idx, chunks[idx])
-        .run();
+      try {
+        await db
+          .prepare(
+            `INSERT INTO user_database_chunks (user_id, chunk_index, chunk_data, created_at)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(user_id, chunk_index) DO UPDATE SET
+               chunk_data = excluded.chunk_data,
+               created_at = excluded.created_at`
+          )
+          .bind(userId, batchSlot + idx, chunks[idx], nowIso)
+          .run();
+      } catch (_) {
+        await db
+          .prepare(
+            `INSERT INTO user_database_chunks (user_id, chunk_index, chunk_data)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT(user_id, chunk_index) DO UPDATE SET
+               chunk_data = excluded.chunk_data`
+          )
+          .bind(userId, batchSlot + idx, chunks[idx])
+          .run();
+      }
+    }
+
+    // Verifica integridade dos blocos gravados antes de atualizar o ponteiro em user_databases
+    const checkRow = await db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM user_database_chunks
+         WHERE user_id = ?1 AND chunk_index >= ?2 AND chunk_index < ?3`
+      )
+      .bind(userId, batchSlot, batchSlot + chunks.length)
+      .first();
+    const writtenCount = Number((checkRow && checkRow.cnt) || 0);
+    if (writtenCount !== chunks.length) {
+      throw new Error(
+        `Falha de integridade ao gravar blocos v3 no D1 (${writtenCount}/${chunks.length}).`
+      );
     }
 
     const marker = `chunked:v3:${batchSlot}:${chunks.length}`;
@@ -425,7 +481,9 @@ export async function saveEncryptedPayloadToD1(
     });
 
     // Limpa apenas blocos antigos que não são referenciados nem por user_databases nem por user_database_backups
-    await cleanupOrphanedChunksForUser(db, userId);
+    await cleanupOrphanedChunksForUser(db, userId, {
+      excludeRange: { start: batchSlot, end: batchSlot + chunks.length },
+    });
   }
 }
 
@@ -474,6 +532,80 @@ export async function loadEncryptedPayloadFromD1(db, userId, rawPayloadField) {
     return parts.join("");
   }
   return rawPayloadField;
+}
+
+export async function loadEncryptedPayloadWithFallback(
+  db,
+  userId,
+  primaryPayloadField
+) {
+  try {
+    const encryptedPayload = await loadEncryptedPayloadFromD1(
+      db,
+      userId,
+      primaryPayloadField
+    );
+    return {
+      encryptedPayload,
+      recoveredFromBackup: false,
+      backupRevision: null,
+      payloadField: primaryPayloadField,
+    };
+  } catch (primaryErr) {
+    if (
+      typeof primaryPayloadField !== "string" ||
+      !primaryPayloadField.startsWith("chunked:")
+    ) {
+      throw primaryErr;
+    }
+
+    const backupRes = await db
+      .prepare(
+        `SELECT id, revision, payload, backup_date, created_at
+         FROM user_database_backups
+         WHERE user_id = ?1
+         ORDER BY revision DESC, created_at DESC
+         LIMIT 15`
+      )
+      .bind(userId)
+      .all();
+
+    const backups = (backupRes && backupRes.results) || [];
+    for (const backup of backups) {
+      if (!backup || !backup.payload || backup.payload === primaryPayloadField) {
+        continue;
+      }
+      try {
+        const encryptedPayload = await loadEncryptedPayloadFromD1(
+          db,
+          userId,
+          backup.payload
+        );
+        const backupRev = Number(backup.revision || 1);
+        console.warn(
+          `[Self-Heal] Recuperação automática de snapshot chunked para user_id=${userId} via backup id=${backup.id} (rev=${backupRev}).`
+        );
+        try {
+          await db
+            .prepare(
+              `UPDATE user_databases SET payload = ?1, revision = ?2 WHERE user_id = ?3 AND payload = ?4`
+            )
+            .bind(backup.payload, backupRev, userId, primaryPayloadField)
+            .run();
+        } catch (_) {}
+        return {
+          encryptedPayload,
+          recoveredFromBackup: true,
+          backupRevision: backupRev,
+          payloadField: backup.payload,
+        };
+      } catch (_) {
+        // Tenta o próximo backup íntegro
+      }
+    }
+
+    throw primaryErr;
+  }
 }
 
 export function defaultOpenMoneyV7Payload() {
@@ -612,11 +744,11 @@ export async function loadDecryptedUserDatabase(env, userId) {
     };
   }
 
-  const fullEncrypted = await loadEncryptedPayloadFromD1(
-    env.DB,
-    userId,
-    row.payload
-  );
+  const {
+    encryptedPayload: fullEncrypted,
+    recoveredFromBackup,
+    backupRevision,
+  } = await loadEncryptedPayloadWithFallback(env.DB, userId, row.payload);
   const plainStr = await decryptUserPayload(fullEncrypted, userId, env);
   let parsed;
   try {
@@ -631,10 +763,9 @@ export async function loadDecryptedUserDatabase(env, userId) {
 
   // Aplica alterações incrementais em user_sync_records posteriores ao snapshot carregado
   const meta = await ensureUserSyncMeta(env.DB, userId);
-  const snapSeq = Math.max(
-    Number(row.revision || 1),
-    Number(meta.snapshotSeq || 1)
-  );
+  const snapSeq = recoveredFromBackup
+    ? Number(backupRevision || 1)
+    : Math.max(Number(row.revision || 1), Number(meta.snapshotSeq || 1));
   if (meta.seq > snapSeq) {
     const aesKey = await deriveUserAesKey(userId, env);
     const uncompacted = await loadDecryptedSyncChangesSince(

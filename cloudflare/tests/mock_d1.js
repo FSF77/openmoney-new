@@ -76,6 +76,21 @@ class MockD1Statement {
     }
 
     // SELECT from user_database_chunks
+    if (/^SELECT COUNT\(\*\) AS cnt FROM user_database_chunks WHERE user_id = \?1 AND chunk_index >= \?2 AND chunk_index < \?3/i.test(s)) {
+      const [userId, startIdx, endIdx] = p;
+      const cnt = [...t.user_database_chunks.entries()]
+        .filter(([k, v]) => k.startsWith(`${userId}::`) && v.chunk_index >= Number(startIdx) && v.chunk_index < Number(endIdx))
+        .length;
+      return { success: true, results: [{ cnt }] };
+    }
+    if (/^SELECT chunk_index(?:, created_at)? FROM user_database_chunks WHERE user_id = \?1$/i.test(s)) {
+      const userId = p[0];
+      const rows = [...t.user_database_chunks.entries()]
+        .filter(([k]) => k.startsWith(`${userId}::`))
+        .map(([, v]) => ({ chunk_index: v.chunk_index, created_at: v.created_at ?? null }))
+        .sort((a, b) => a.chunk_index - b.chunk_index);
+      return { success: true, results: rows };
+    }
     if (/^SELECT chunk_data FROM user_database_chunks WHERE user_id = \?1 AND chunk_index = \?2$/i.test(s)) {
       const [userId, chunkIndex] = p;
       const row = t.user_database_chunks.get(`${userId}::${chunkIndex}`);
@@ -116,9 +131,17 @@ class MockD1Statement {
     // SELECT from user_database_backups
     if (/^SELECT .* FROM user_database_backups WHERE user_id = \?1/i.test(s)) {
       const userId = p[0];
+      const orderByRevision = /ORDER BY revision DESC/i.test(s);
       const rows = [...t.user_database_backups.values()]
         .filter((b) => b.user_id === userId)
-        .sort((a, b) => (b.backup_date > a.backup_date ? 1 : -1));
+        .sort((a, b) => {
+          if (orderByRevision) {
+            const revDiff = Number(b.revision || 0) - Number(a.revision || 0);
+            if (revDiff !== 0) return revDiff;
+            return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+          }
+          return b.backup_date > a.backup_date ? 1 : -1;
+        });
       return { success: true, results: rows };
     }
 
@@ -194,8 +217,17 @@ class MockD1Statement {
       return { success: true, meta: { changes: 1 } };
     }
     if (/^UPDATE user_databases SET /i.test(s)) {
-      const userId = p[p.length - 1];
-      const existing = t.user_databases.get(userId);
+      const existing = t.user_databases.get(
+        s.includes("WHERE user_id = ?3 AND payload = ?4") ? p[2] : p[p.length - 1]
+      );
+      if (s.includes("WHERE user_id = ?3 AND payload = ?4")) {
+        if (!existing || existing.payload !== p[3]) {
+          return { success: true, meta: { changes: 0 } };
+        }
+        existing.payload = p[0];
+        existing.revision = p[1];
+        return { success: true, meta: { changes: 1 } };
+      }
       if (existing && s.includes("payload = ?1")) {
         existing.payload = p[0];
         if (s.includes("revision = ?2")) existing.revision = p[1];
@@ -205,6 +237,11 @@ class MockD1Statement {
     }
 
     // user_database_chunks
+    if (/^DELETE FROM user_database_chunks WHERE user_id = \?1 AND chunk_index = \?2$/i.test(s)) {
+      const [userId, chunkIndex] = p;
+      const deleted = t.user_database_chunks.delete(`${userId}::${chunkIndex}`);
+      return { success: true, meta: { changes: deleted ? 1 : 0 } };
+    }
     if (/^DELETE FROM user_database_chunks WHERE user_id = \?1 AND chunk_index >= \?2/i.test(s)) {
       const [userId, minIdx] = p;
       for (const [k, v] of t.user_database_chunks.entries()) {
@@ -222,11 +259,12 @@ class MockD1Statement {
       return { success: true, meta: { changes: 1 } };
     }
     if (/^INSERT INTO user_database_chunks/i.test(s)) {
-      const [user_id, chunk_index, chunk_data] = p;
+      const [user_id, chunk_index, chunk_data, created_at] = p;
       t.user_database_chunks.set(`${user_id}::${chunk_index}`, {
         user_id,
         chunk_index,
         chunk_data,
+        created_at: created_at ?? null,
       });
       return { success: true, meta: { changes: 1 } };
     }

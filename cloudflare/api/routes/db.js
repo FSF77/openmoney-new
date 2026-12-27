@@ -22,6 +22,7 @@ import {
   ensurePeriodicCloudBackup,
   ensurePeriodicCloudBackupFromCurrentDb,
   loadEncryptedPayloadFromD1,
+  loadEncryptedPayloadWithFallback,
   saveEncryptedPayloadToD1,
 } from "../storage.js";
 import {
@@ -115,15 +116,19 @@ export async function handleDbRoutes(ctx) {
     }
 
     try {
-      const fullEncrypted = await loadEncryptedPayloadFromD1(
-        env.DB,
-        userId,
-        row.payload
-      );
+      const {
+        encryptedPayload: fullEncrypted,
+        recoveredFromBackup,
+        backupRevision,
+      } = await loadEncryptedPayloadWithFallback(env.DB, userId, row.payload);
 
-      const snapshotRev = Number(row.revision || 1);
+      const snapshotRev = recoveredFromBackup
+        ? Number(backupRevision || 1)
+        : Number(row.revision || 1);
       const syncSeq = Math.max(meta.seq, snapshotRev);
-      const snapshotSeq = Math.min(meta.snapshotSeq, syncSeq);
+      const snapshotSeq = recoveredFromBackup
+        ? Math.min(snapshotRev, syncSeq)
+        : Math.min(meta.snapshotSeq, syncSeq);
       const tzOffset = extractTzOffsetMinutes(request, url);
 
       if (wantBinary) {
@@ -133,12 +138,14 @@ export async function handleDbRoutes(ctx) {
           userId,
           env
         );
-        await ensurePeriodicCloudBackupFromCurrentDb(
-          env.DB,
-          userId,
-          new Date().toISOString(),
-          tzOffset
-        );
+        if (!recoveredFromBackup) {
+          await ensurePeriodicCloudBackupFromCurrentDb(
+            env.DB,
+            userId,
+            new Date().toISOString(),
+            tzOffset
+          );
+        }
         return new Response(gzipBytes, {
           status: 200,
           headers: {
@@ -162,12 +169,14 @@ export async function handleDbRoutes(ctx) {
         parsedPrefs = JSON.parse(row.preferences || "{}");
       } catch (_) {}
 
-      await ensurePeriodicCloudBackupFromCurrentDb(
-        env.DB,
-        userId,
-        new Date().toISOString(),
-        tzOffset
-      );
+      if (!recoveredFromBackup) {
+        await ensurePeriodicCloudBackupFromCurrentDb(
+          env.DB,
+          userId,
+          new Date().toISOString(),
+          tzOffset
+        );
+      }
 
       return jsonResponse(
         {

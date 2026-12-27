@@ -3,11 +3,11 @@
   "version": "2026.12.27",
   "web": {
     "version": "2026.12.27",
-    "build": 235,
+    "build": 236,
     "releaseDate": "27/12/2026"
   },
-  "build": 235,
-  "notes": "Rateio de Lançamentos em Múltiplas Categorias (Split Transactions — ADR 047): | Suporte completo em lançamentos únicos, parcelamentos (distribuição proporcional exata por parcela) e recorrências (RecurrenceRule.splits), com suporte opcional a sinais mistos (−/+, ex.: holerite). | Novo editor interativo (TransactionSplitsEditor) nos modais de criação, edição e cópia, badge visual Rateio (N) com tooltip nas listagens, busca/filtro por categorias das fatias, proteção na edição em lote e drill-down contabilizando o valor exato da fatia. | Integração integral nos Relatórios, Fluxo de Caixa, Dashboard de Gráficos, Limite de Gastos, Previsões, IRPF, PJ Simples Nacional e PDF. | Exportação e importação CSV multi-linha com colunas finais ID Rateio e Nota Rateio (round-trip com deduplicação), suporte a splits QIF (S/E/$), preservação na conciliação OFX e paridade no Servidor MCP Remoto (openmoneycreatetransaction, openmoneyupdatetransaction, openmoneylisttransactions, orçamentos, IRPF e PJ).",
+  "build": 236,
+  "notes": "Rateio de Lançamentos em Múltiplas Categorias (Split Transactions — [ADR047] (docs/adr/047-split-transactions-multiple-categories.md)): | Cloudflare D1 (userdatabasechunks) — Correção de condição de corrida em bases grandes (>15 MB), verificação pré-commit e autorrecuperação via backup: | Adicionada coluna createdat em userdatabasechunks com carência de 10 minutos em cleanupOrphanedChunksForUser (e exclusão explícita do batchSlot em gravação) para impedir que requisições concorrentes apaguem blocos recém-gravados antes da atualização do ponteiro em userdatabases. | Adicionada verificação de integridade (SELECT COUNT()) antes de atualizar userdatabases em saveEncryptedPayloadToD1. | Adicionada função loadEncryptedPayloadWithFallback em GET /api/db e loadDecryptedUserDatabase para autorrecuperar automaticamente a partir do backup íntegro mais recente em userdatabasebackups (aplicando os deltas posteriores de usersyncrecords) caso o ponteiro principal esteja incompleto.",
   "releaseDate": "27/12/2026",
   "windows": {
     "build": 234,
@@ -19,10 +19,10 @@
   },
   "macos": {
     "version": "2026.12.27",
-    "build": 235,
+    "build": 236,
     "releaseDate": "27/12/2026",
     "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.27.zip",
-    "sha256": "b3c16f522675a12a76b52d37b26a88ef870ed7d74f6ed82ad1f77d2d770a8e48",
+    "sha256": "4cd35dd895b8443d277bf0116db3329cc09a0d2b101a5c7b87dca1340e590a36",
     "sizeMb": 13
   },
   "title": "OpenMoney Flutter v2026.12.27"

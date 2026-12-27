@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS user_database_chunks (
   user_id TEXT NOT NULL,
   chunk_index INTEGER NOT NULL,
   chunk_data TEXT NOT NULL,
+  created_at TEXT,
   PRIMARY KEY (user_id, chunk_index)
 );
 

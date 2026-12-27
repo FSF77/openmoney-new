@@ -334,8 +334,9 @@ Armazena o snapshot consolidado da base `openmoney.json` criptografado em repous
 ### 3. `user_database_chunks` (Fragmentos de Bases Grandes > 10MB)
 Armazena pedaços de bases grandes que excedem os limites unitários de linha do SQLite/D1.
 * `user_id` (`TEXT NOT NULL`): Chave estrangeira referenciando `users(id)` com exclusão em cascata.
-* `chunk_index` (`INTEGER NOT NULL`): Índice sequencial do fragmento (base 0).
+* `chunk_index` (`INTEGER NOT NULL`): Índice sequencial do fragmento (base 0 ou `batchSlot + idx` no formato `chunked:v3`).
 * `chunk_data` (`TEXT NOT NULL`): Bloco de até 380 KB do payload criptografado.
+* `created_at` (`TEXT`): Timestamp ISO-8601 UTC de gravação do fragmento (usado para carência de 10 minutos na limpeza de órfãos, evitando exclusão prematura durante uploads concorrentes).
 * **Chave Primária:** `PRIMARY KEY (user_id, chunk_index)`.
 
 ### 4. `user_database_backups` (Snapshots Automáticos na Nuvem — 3 a 4x ao Dia)

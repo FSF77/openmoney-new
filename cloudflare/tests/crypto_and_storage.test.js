@@ -11,7 +11,12 @@ import {
   timingSafeEqual,
   verifyJwt,
 } from "../api/crypto.js";
-import { loadEncryptedPayloadFromD1, saveEncryptedPayloadToD1 } from "../api/storage.js";
+import {
+  cleanupOrphanedChunksForUser,
+  loadEncryptedPayloadFromD1,
+  loadEncryptedPayloadWithFallback,
+  saveEncryptedPayloadToD1,
+} from "../api/storage.js";
 import { MockD1Database } from "./mock_d1.js";
 
 const TEST_ENV = {
@@ -112,4 +117,179 @@ test("createSingleFileZip produces valid PKZIP header and stores uncompressed co
   assert.equal(zip[2], 0x03);
   assert.equal(zip[3], 0x04);
   assert.ok(zip.length > data.length);
+});
+
+test("cleanupOrphanedChunksForUser preserves recent in-flight chunks and deletes expired/legacy orphans", async () => {
+  const db = new MockD1Database();
+  const userId = "user-grace";
+  const nowMs = Date.parse("2026-12-27T15:00:00.000Z");
+
+  // Main DB points to slot 100000000 (2 chunks)
+  await db
+    .prepare(
+      "INSERT INTO user_databases (user_id, schema_version, revision, payload, preferences, updated_at) VALUES (?1, 7, ?2, ?3, ?4, ?5)"
+    )
+    .bind(userId, 10, "chunked:v3:100000000:2", "{}", "2026-12-27T14:00:00.000Z")
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO user_database_chunks (user_id, chunk_index, chunk_data, created_at) VALUES (?1, ?2, ?3, ?4)"
+    )
+    .bind(userId, 100000000, "active-0", "2026-12-27T14:00:00.000Z")
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO user_database_chunks (user_id, chunk_index, chunk_data, created_at) VALUES (?1, ?2, ?3, ?4)"
+    )
+    .bind(userId, 100000001, "active-1", "2026-12-27T14:00:00.000Z")
+    .run();
+
+  // Recent in-flight orphan chunk (2 min old -> MUST be preserved)
+  await db
+    .prepare(
+      "INSERT INTO user_database_chunks (user_id, chunk_index, chunk_data, created_at) VALUES (?1, ?2, ?3, ?4)"
+    )
+    .bind(userId, 200000000, "inflight-0", "2026-12-27T14:58:00.000Z")
+    .run();
+
+  // Expired orphan chunk (20 min old -> MUST be deleted)
+  await db
+    .prepare(
+      "INSERT INTO user_database_chunks (user_id, chunk_index, chunk_data, created_at) VALUES (?1, ?2, ?3, ?4)"
+    )
+    .bind(userId, 300000000, "expired-0", "2026-12-27T14:40:00.000Z")
+    .run();
+
+  // Legacy orphan chunk (created_at null -> MUST be deleted)
+  await db
+    .prepare(
+      "INSERT INTO user_database_chunks (user_id, chunk_index, chunk_data, created_at) VALUES (?1, ?2, ?3, ?4)"
+    )
+    .bind(userId, 400000000, "legacy-0", null)
+    .run();
+
+  await cleanupOrphanedChunksForUser(db, userId, { nowMs });
+
+  assert.ok(db.tables.user_database_chunks.has(`${userId}::100000000`));
+  assert.ok(db.tables.user_database_chunks.has(`${userId}::100000001`));
+  assert.ok(db.tables.user_database_chunks.has(`${userId}::200000000`));
+  assert.equal(db.tables.user_database_chunks.has(`${userId}::300000000`), false);
+  assert.equal(db.tables.user_database_chunks.has(`${userId}::400000000`), false);
+});
+
+test("saveEncryptedPayloadToD1 pre-commit check aborts and preserves previous user_databases.payload if a chunk is missing", async () => {
+  const db = new MockD1Database();
+  const userId = "user-integrity";
+  await db
+    .prepare(
+      "INSERT INTO user_databases (user_id, schema_version, revision, payload, preferences, updated_at) VALUES (?1, 7, ?2, ?3, ?4, ?5)"
+    )
+    .bind(userId, 5, "enc:v2:previous-intact-payload", "{}", "2026-12-27T12:00:00.000Z")
+    .run();
+
+  // Wrap db.prepare so SELECT COUNT(*) returns fewer chunks than written
+  const wrappedDb = {
+    prepare(sql) {
+      if (/SELECT COUNT\(\*\) AS cnt FROM user_database_chunks/i.test(sql)) {
+        return {
+          bind() {
+            return {
+              async first() {
+                return { cnt: 1 };
+              },
+            };
+          },
+        };
+      }
+      return db.prepare(sql);
+    },
+    batch(stmts) {
+      return db.batch(stmts);
+    },
+  };
+
+  const largePayload = "Y".repeat(800_000); // 3 chunks
+  await assert.rejects(
+    () =>
+      saveEncryptedPayloadToD1(
+        wrappedDb,
+        userId,
+        6,
+        largePayload,
+        "{}",
+        "2026-12-27T13:00:00.000Z",
+        -180,
+        largePayload.length
+      ),
+    /Falha de integridade ao gravar blocos v3 no D1/
+  );
+
+  const row = await db
+    .prepare("SELECT payload, revision FROM user_databases WHERE user_id = ?1")
+    .bind(userId)
+    .first();
+  assert.equal(row.payload, "enc:v2:previous-intact-payload");
+  assert.equal(row.revision, 5);
+});
+
+test("loadEncryptedPayloadWithFallback recovers from latest intact backup and self-heals user_databases", async () => {
+  const db = new MockD1Database();
+  const userId = "user-recover";
+
+  // Broken primary pointer (chunk 0 is missing)
+  const brokenMarker = "chunked:v3:500000000:2";
+  await db
+    .prepare(
+      "INSERT INTO user_databases (user_id, schema_version, revision, payload, preferences, updated_at) VALUES (?1, 7, ?2, ?3, ?4, ?5)"
+    )
+    .bind(userId, 25, brokenMarker, "{}", "2026-12-27T13:00:00.000Z")
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO user_database_chunks (user_id, chunk_index, chunk_data, created_at) VALUES (?1, ?2, ?3, ?4)"
+    )
+    .bind(userId, 500000001, "partial-chunk-1", "2026-12-27T13:00:00.000Z")
+    .run();
+
+  // Intact backup at revision 22
+  const intactMarker = "chunked:v3:600000000:2";
+  await db
+    .prepare(
+      "INSERT INTO user_database_backups (id, user_id, backup_date, revision, size_bytes, payload, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"
+    )
+    .bind(
+      `${userId}_2026-12-27_1`,
+      userId,
+      "2026-12-27 10:00",
+      22,
+      760000,
+      intactMarker,
+      "2026-12-27T13:00:00.000Z"
+    )
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO user_database_chunks (user_id, chunk_index, chunk_data, created_at) VALUES (?1, ?2, ?3, ?4)"
+    )
+    .bind(userId, 600000000, "INTACT_PART_0_", "2026-12-27T10:00:00.000Z")
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO user_database_chunks (user_id, chunk_index, chunk_data, created_at) VALUES (?1, ?2, ?3, ?4)"
+    )
+    .bind(userId, 600000001, "INTACT_PART_1", "2026-12-27T10:00:00.000Z")
+    .run();
+
+  const res = await loadEncryptedPayloadWithFallback(db, userId, brokenMarker);
+  assert.equal(res.recoveredFromBackup, true);
+  assert.equal(res.backupRevision, 22);
+  assert.equal(res.encryptedPayload, "INTACT_PART_0_INTACT_PART_1");
+
+  // Verify user_databases was self-healed to the intact backup pointer
+  const healedRow = await db
+    .prepare("SELECT payload, revision FROM user_databases WHERE user_id = ?1")
+    .bind(userId)
+    .first();
+  assert.equal(healedRow.payload, intactMarker);
+  assert.equal(healedRow.revision, 22);
 });

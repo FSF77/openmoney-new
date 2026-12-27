@@ -32,6 +32,7 @@ async function ensureSchema(db) {
         user_id TEXT NOT NULL,
         chunk_index INTEGER NOT NULL,
         chunk_data TEXT NOT NULL,
+        created_at TEXT,
         PRIMARY KEY (user_id, chunk_index)
       )
     `),
@@ -231,6 +232,9 @@ async function ensureSchema(db) {
   } catch (_) {}
   try {
     await db.prepare("ALTER TABLE email_verification_tokens ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0").run();
+  } catch (_) {}
+  try {
+    await db.prepare("ALTER TABLE user_database_chunks ADD COLUMN created_at TEXT").run();
   } catch (_) {}
   schemaInitialized = true;
 }
