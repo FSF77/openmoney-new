@@ -19,6 +19,14 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.27] — 27/12/2026 (Build 234)
+
+### Corrigido
+- **Web Mobile (iOS Safari / Android) — Bloqueio de zoom automático e pinça travado:**
+- Atualizado [web/index.html](web/index.html) com `minimum-scale=1.0`, `touch-action: manipulation`, `-webkit-text-size-adjust: 100%` e `overscroll-behavior: none`, `font-size: 16px !important` em `input`/`textarea`/`select`/`.flt-text-editing` (inclusive no `shadowRoot` do `flt-glass-pane` e no evento `focusin` em modo captura), prevenção de eventos `gesturestart`/`gesturechange`/`gestureend` e `touchmove` multi-dedo/escala, além de reset da `<meta name="viewport">` e `window.scrollTo(0, 0)` no `focusout` quando `visualViewport.scale > 1.01`.
+
+---
+
 ## [2026.12.24] — 24/12/2026 (Build 232)
 
 ### Adicionado
