@@ -1,29 +1,29 @@
 {
-  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.27",
-  "web": {
-    "version": "2026.12.27",
-    "build": 236,
-    "releaseDate": "27/12/2026"
-  },
-  "build": 236,
-  "notes": "Rateio de Lançamentos em Múltiplas Categorias (Split Transactions — [ADR047] (docs/adr/047-split-transactions-multiple-categories.md)): | Cloudflare D1 (userdatabasechunks) — Correção de condição de corrida em bases grandes (>15 MB), verificação pré-commit e autorrecuperação via backup: | Adicionada coluna createdat em userdatabasechunks com carência de 10 minutos em cleanupOrphanedChunksForUser (e exclusão explícita do batchSlot em gravação) para impedir que requisições concorrentes apaguem blocos recém-gravados antes da atualização do ponteiro em userdatabases. | Adicionada verificação de integridade (SELECT COUNT()) antes de atualizar userdatabases em saveEncryptedPayloadToD1. | Adicionada função loadEncryptedPayloadWithFallback em GET /api/db e loadDecryptedUserDatabase para autorrecuperar automaticamente a partir do backup íntegro mais recente em userdatabasebackups (aplicando os deltas posteriores de usersyncrecords) caso o ponteiro principal esteja incompleto.",
-  "releaseDate": "27/12/2026",
-  "windows": {
-    "build": 234,
-    "version": "2026.12.27",
-    "sizeMb": 15,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.27.zip",
-    "sha256": "666d5958ec66155511d0b5167a4bffb592a7661c415ac38ac2b089dbb474751f",
-    "releaseDate": "27/12/2026"
-  },
-  "macos": {
-    "version": "2026.12.27",
-    "build": 236,
-    "releaseDate": "27/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.27.zip",
-    "sha256": "4cd35dd895b8443d277bf0116db3329cc09a0d2b101a5c7b87dca1340e590a36",
-    "sizeMb": 13
-  },
-  "title": "OpenMoney Flutter v2026.12.27"
+    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
+    "version":  "2026.12.27",
+    "web":  {
+                "version":  "2026.12.27",
+                "build":  236,
+                "releaseDate":  "27/12/2026"
+            },
+    "build":  236,
+    "notes":  "Rateio de Lançamentos em Múltiplas Categorias (Split Transactions — [ADR047] (docs/adr/047-split-transactions-multiple-categories.md)): | Cloudflare D1 (userdatabasechunks) — Correção de condição de corrida em bases grandes (\u003e15 MB), verificação pré-commit e autorrecuperação via backup: | Adicionada coluna createdat em userdatabasechunks com carência de 10 minutos em cleanupOrphanedChunksForUser (e exclusão explícita do batchSlot em gravação) para impedir que requisições concorrentes apaguem blocos recém-gravados antes da atualização do ponteiro em userdatabases. | Adicionada verificação de integridade (SELECT COUNT()) antes de atualizar userdatabases em saveEncryptedPayloadToD1. | Adicionada função loadEncryptedPayloadWithFallback em GET /api/db e loadDecryptedUserDatabase para autorrecuperar automaticamente a partir do backup íntegro mais recente em userdatabasebackups (aplicando os deltas posteriores de usersyncrecords) caso o ponteiro principal esteja incompleto.",
+    "releaseDate":  "27/12/2026",
+    "windows":  {
+                    "build":  236,
+                    "version":  "2026.12.27",
+                    "sizeMb":  15,
+                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.27.zip",
+                    "sha256":  "8c26dad4c24494563c441407882a52b692fd01718a44b93f34257ada1acc5b36",
+                    "releaseDate":  "27/12/2026"
+                },
+    "macos":  {
+                  "version":  "2026.12.27",
+                  "build":  236,
+                  "releaseDate":  "27/12/2026",
+                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.27.zip",
+                  "sha256":  "4cd35dd895b8443d277bf0116db3329cc09a0d2b101a5c7b87dca1340e590a36",
+                  "sizeMb":  13
+              },
+    "title":  "OpenMoney Flutter v2026.12.27"
 }
