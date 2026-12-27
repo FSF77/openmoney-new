@@ -430,32 +430,59 @@ class _PredictionsManagementViewState extends State<PredictionsManagementView> {
                   Padding(
                     padding: const EdgeInsets.only(left: 14, top: 6),
                     child: Column(
-                      children: grp.spentTransactions.map((st) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Row(
-                          children: [
-                            Text(fmtDate(st.date), style: TextStyle(fontSize: 10, color: colors.textSecondary)),
-                            const SizedBox(width: 8),
-                            Text(st.payee, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
-                            if (st.memo.trim().isNotEmpty) ...[
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  '• ${st.memo.trim()}',
-                                  style: TextStyle(fontSize: 10, color: colors.textSecondary),
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: 1,
+                      children: grp.spentTransactions.map((st) {
+                        final stCur = store.accById(st.acc)?.effectiveCurrency ?? cur;
+                        final sliceAmt = st.isSplit
+                            ? st.amountForCategoryPath(grp.category)
+                            : st.amt;
+                        final splitMemo = st.isSplit
+                            ? st.splits!
+                                .where((s) => s.cat == grp.category && (s.memo ?? '').isNotEmpty)
+                                .map((s) => s.memo!)
+                                .join(' • ')
+                            : '';
+                        final effectiveMemo = splitMemo.isNotEmpty ? splitMemo : st.memo.trim();
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            children: [
+                              Text(fmtDate(st.date), style: TextStyle(fontSize: 10, color: colors.textSecondary)),
+                              const SizedBox(width: 8),
+                              Text(st.payee, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                              if (st.isSplit) ...[
+                                const SizedBox(width: 5),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: colors.accent.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    'Rateio (de ${formatCurrency(st.amt.abs(), stCur)})',
+                                    style: TextStyle(fontSize: 9.5, color: colors.accent, fontWeight: FontWeight.w600),
+                                  ),
                                 ),
+                              ],
+                              if (effectiveMemo.isNotEmpty) ...[
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    '• $effectiveMemo',
+                                    style: TextStyle(fontSize: 10, color: colors.textSecondary),
+                                    overflow: TextOverflow.ellipsis,
+                                    maxLines: 1,
+                                  ),
+                                ),
+                              ] else
+                                const Spacer(),
+                              Text(
+                                formatCurrency(sliceAmt.abs(), stCur),
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.expense),
                               ),
-                            ] else
-                              const Spacer(),
-                            Text(
-                              formatCurrency(st.amt.abs(), store.accById(st.acc)?.effectiveCurrency ?? cur),
-                              style: TextStyle(fontSize: 11, color: colors.expense),
-                            ),
-                          ],
-                        ),
-                      )).toList(),
+                            ],
+                          ),
+                        );
+                      }).toList(),
                     ),
                   ),
               ],

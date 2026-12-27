@@ -756,39 +756,41 @@ class SimplesNacionalEngine {
       if (isTransferTransaction(t)) continue;
       if (!t.date.startsWith(yearPrefix)) continue;
 
-      if (t.amt > 0) {
-        if (!invoiceLinkedTxIds.contains(t.id) &&
-            (billingCat.isEmpty || t.cat != billingCat)) {
-          otherFinancialIncome += t.amt;
-        }
-        continue;
-      }
-
-      if (t.amt >= 0) continue;
-      if (excludedTxIds.contains(t.id)) continue;
-      if (profitCat.isNotEmpty && t.cat == profitCat) continue;
-      if (proLaboreCat.isNotEmpty && t.cat == proLaboreCat) continue;
       final lowerText = '${t.payee} ${t.memo}'.toLowerCase();
-      if (dasCat.isNotEmpty && t.cat == dasCat) {
-        if (dasCat != 'Impostos e Taxas' ||
-            lowerText.contains('das') ||
-            lowerText.contains('simples') ||
-            lowerText.contains('pgdas')) {
+      for (final s in t.effectiveSplits) {
+        if (s.amt > 0) {
+          if (!invoiceLinkedTxIds.contains(t.id) &&
+              (billingCat.isEmpty || s.cat != billingCat)) {
+            otherFinancialIncome += s.amt;
+          }
           continue;
         }
-      }
-      if (inssCat.isNotEmpty && t.cat == inssCat) {
-        if (inssCat != 'Impostos e Taxas' ||
-            lowerText.contains('inss') ||
-            lowerText.contains('gps') ||
-            lowerText.contains('irrf') ||
-            lowerText.contains('pro-labore') ||
-            lowerText.contains('pró-labore') ||
-            lowerText.contains('darf')) {
-          continue;
+
+        if (s.amt >= 0) continue;
+        if (excludedTxIds.contains(t.id)) continue;
+        if (profitCat.isNotEmpty && s.cat == profitCat) continue;
+        if (proLaboreCat.isNotEmpty && s.cat == proLaboreCat) continue;
+        if (dasCat.isNotEmpty && s.cat == dasCat) {
+          if (dasCat != 'Impostos e Taxas' ||
+              lowerText.contains('das') ||
+              lowerText.contains('simples') ||
+              lowerText.contains('pgdas')) {
+            continue;
+          }
         }
+        if (inssCat.isNotEmpty && s.cat == inssCat) {
+          if (inssCat != 'Impostos e Taxas' ||
+              lowerText.contains('inss') ||
+              lowerText.contains('gps') ||
+              lowerText.contains('irrf') ||
+              lowerText.contains('pro-labore') ||
+              lowerText.contains('pró-labore') ||
+              lowerText.contains('darf')) {
+            continue;
+          }
+        }
+        operatingExpenses += s.amt.abs();
       }
-      operatingExpenses += t.amt.abs();
     }
 
     final annualDasEffective = yearSummary.annualDasEffectiveCents;

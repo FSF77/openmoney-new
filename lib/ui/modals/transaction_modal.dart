@@ -11,6 +11,7 @@ import '../widgets/date_input_formatter.dart';
 import '../widgets/mini_calculator_dialog.dart';
 import '../widgets/payee_select_form_field.dart';
 import '../widgets/tag_input_field.dart';
+import '../widgets/transaction_splits_editor.dart';
 
 part 'transaction_edit_dialog.dart';
 part 'transaction_create_dialog.dart';

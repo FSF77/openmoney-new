@@ -785,7 +785,8 @@ export const MCP_TOOLS = [
         },
         category: {
           type: "string",
-          description: "Nome ou caminho da categoria",
+          description:
+            "Nome ou caminho da categoria (também busca dentro de lançamentos rateados)",
         },
         search: {
           type: "string",
@@ -866,6 +867,30 @@ export const MCP_TOOLS = [
           type: "number",
           description: "Número total de parcelas (padrão 1)",
         },
+        splits: {
+          type: "array",
+          description:
+            "Rateio opcional em múltiplas categorias (não usar em transferências). A soma dos amountCents deve igualar o amountCents total do lançamento.",
+          items: {
+            type: "object",
+            required: ["category", "amountCents"],
+            properties: {
+              category: {
+                type: "string",
+                description: "Categoria da fatia (ex: Alimentação › Mercado)",
+              },
+              amountCents: {
+                type: "number",
+                description:
+                  "Valor da fatia em centavos inteiros com sinal (ex: -20000 para despesa de R$ 200,00)",
+              },
+              memo: {
+                type: "string",
+                description: "Observação opcional desta fatia",
+              },
+            },
+          },
+        },
       },
     },
   },
@@ -893,6 +918,20 @@ export const MCP_TOOLS = [
           type: "array",
           items: { type: "string" },
           description: "Novas tags",
+        },
+        splits: {
+          type: "array",
+          description:
+            "Novo rateio em múltiplas categorias (a soma de amountCents deve igualar o valor total). Envie [] para remover o rateio e voltar à categoria única.",
+          items: {
+            type: "object",
+            required: ["category", "amountCents"],
+            properties: {
+              category: { type: "string" },
+              amountCents: { type: "number" },
+              memo: { type: "string" },
+            },
+          },
         },
       },
     },

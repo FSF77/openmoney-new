@@ -284,14 +284,17 @@ class TaxOptimizerEngine {
 
     int autoTaxableIncomeCents = 0;
     for (final tx in db.txs) {
-      if (!tx.rec || tx.amt <= 0) continue;
+      if (!tx.rec) continue;
       if (!tx.date.startsWith(prefix)) continue;
       if (tx.xfer != null || tx.peer != null) continue;
       final acc = accById[tx.acc];
       if (!TaxDarfEngine.isAccountInScope(acc, scope)) continue;
-      final cat = catByPath[tx.cat];
-      if (cat != null && cat.effectiveIrpfTag == IrpfCategoryTag.taxableIncome) {
-        autoTaxableIncomeCents += tx.amt;
+      for (final s in tx.effectiveSplits) {
+        if (s.amt <= 0) continue;
+        final cat = catByPath[s.cat];
+        if (cat != null && cat.effectiveIrpfTag == IrpfCategoryTag.taxableIncome) {
+          autoTaxableIncomeCents += s.amt;
+        }
       }
     }
 

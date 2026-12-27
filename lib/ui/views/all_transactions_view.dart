@@ -15,6 +15,7 @@ import '../widgets/csv_export.dart';
 import '../widgets/datagrid_transaction_table.dart';
 import '../widgets/ai_assistant_drawer.dart';
 import '../widgets/reconcile_transaction_helper.dart';
+import '../widgets/transaction_splits_editor.dart';
 
 enum ConsolidatedPeriodFilter {
   day,
@@ -1380,7 +1381,19 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                           ),
                           Flexible(
                             flex: 4,
-                            child: Row(
+                            child: tx.isSplit
+                                ? Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: SplitCategoryBadge(
+                                      tx: tx,
+                                      currencyCode: widget.store
+                                              .accById(tx.acc)
+                                              ?.effectiveCurrency ??
+                                          widget.store.baseCurrency,
+                                      fontSize: 11.5,
+                                    ),
+                                  )
+                                : Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (tx.cat.isNotEmpty || tx.peer != null) ...[
@@ -1462,7 +1475,16 @@ class _AllTransactionsViewState extends State<AllTransactionsView> {
                           runSpacing: 2,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Row(
+                            tx.isSplit
+                                ? SplitCategoryBadge(
+                                    tx: tx,
+                                    currencyCode: widget.store
+                                            .accById(tx.acc)
+                                            ?.effectiveCurrency ??
+                                        widget.store.baseCurrency,
+                                    fontSize: 11,
+                                  )
+                                : Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (tx.cat.isNotEmpty || tx.peer != null) ...[

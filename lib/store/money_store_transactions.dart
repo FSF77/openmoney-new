@@ -13,6 +13,71 @@ extension MoneyStoreTransactions on MoneyStore {
     return date.compareTo(today) <= 0;
   }
 
+  ({String catLabel, List<TransactionSplit>? splits}) _resolveSplits({
+    required String fallbackCat,
+    required int totalAmt,
+    List<TransactionSplit>? rawSplits,
+  }) {
+    if (rawSplits == null || rawSplits.isEmpty) {
+      return (catLabel: fallbackCat, splits: null);
+    }
+    final normalized = rawSplits
+        .map((s) => TransactionSplit(
+              cat: s.cat.trim(),
+              amt: s.amt,
+              memo: s.memo,
+            ))
+        .where((s) => s.cat.isNotEmpty)
+        .toList();
+    if (normalized.isEmpty) {
+      return (catLabel: fallbackCat, splits: null);
+    }
+    if (normalized.length == 1) {
+      return (catLabel: normalized.first.cat, splits: null);
+    }
+    final sum = normalized.fold<int>(0, (acc, s) => acc + s.amt);
+    if (sum != totalAmt) {
+      throw ArgumentError(
+        'Soma do rateio ($sum) diverge do valor do lançamento ($totalAmt).',
+      );
+    }
+    return (catLabel: kSplitCategoryLabel, splits: normalized);
+  }
+
+  List<List<TransactionSplit>> _distributeSplitsAcrossInstallments(
+    List<TransactionSplit> baseSplits,
+    List<int> parcelTotals,
+  ) {
+    final count = parcelTotals.length;
+    final perSplitParts = <List<int>>[
+      for (final s in baseSplits) splitAmt(s.amt, count),
+    ];
+    final result = <List<TransactionSplit>>[];
+    for (int i = 0; i < count; i++) {
+      final list = <TransactionSplit>[
+        for (int j = 0; j < baseSplits.length; j++)
+          TransactionSplit(
+            cat: baseSplits[j].cat,
+            amt: perSplitParts[j][i],
+            memo: baseSplits[j].memo,
+          ),
+      ];
+      final currentSum = list.fold<int>(0, (acc, s) => acc + s.amt);
+      final diff = parcelTotals[i] - currentSum;
+      if (diff != 0 && list.isNotEmpty) {
+        int maxIdx = 0;
+        for (int j = 1; j < list.length; j++) {
+          if (list[j].amt.abs() > list[maxIdx].amt.abs()) {
+            maxIdx = j;
+          }
+        }
+        list[maxIdx].amt += diff;
+      }
+      result.add(list);
+    }
+    return result;
+  }
+
   void addTransaction({
     required String accId,
     required String date,
@@ -28,6 +93,7 @@ extension MoneyStoreTransactions on MoneyStore {
     int? peerSignedAmt,
     double? txRate,
     List<String>? tags,
+    List<TransactionSplit>? splits,
     bool isFromAi = false,
   }) {
     setLastUsedAccount(accId);
@@ -47,8 +113,15 @@ extension MoneyStoreTransactions on MoneyStore {
     final curAcc = accById(accId);
     final curCurrency = curAcc?.effectiveCurrency ?? 'BRL';
     final peerCurrency = peerAcc?.effectiveCurrency ?? 'BRL';
-    final catLabel =
-        isXfer ? 'Transferência: ${peerAcc?.name ?? ""}' : catSelection;
+    final resolved = isXfer
+        ? (catLabel: 'Transferência: ${peerAcc?.name ?? ""}', splits: null)
+        : _resolveSplits(
+            fallbackCat: catSelection,
+            totalAmt: signedAmt,
+            rawSplits: splits,
+          );
+    final catLabel = resolved.catLabel;
+    final resolvedSplits = resolved.splits;
     final count = mode == 'installment' ? installments.clamp(2, 120) : 1;
 
     final isCard = curAcc?.type == kCardType && curAcc?.card != null;
@@ -85,6 +158,9 @@ extension MoneyStoreTransactions on MoneyStore {
         amt: isXfer ? -signedAmt.abs() : signedAmt,
         nextSeq: 1,
         end: endDate,
+        splits: isXfer
+            ? null
+            : resolvedSplits?.map((s) => s.copyWith()).toList(),
       );
       db.recs.add(rule);
       _month = targetMonth;
@@ -92,6 +168,9 @@ extension MoneyStoreTransactions on MoneyStore {
     } else if (count > 1 && !isXfer) {
       final pid = uid();
       final parts = splitAmt(signedAmt, count);
+      final parcelSplitsList = resolvedSplits != null
+          ? _distributeSplitsAcrossInstallments(resolvedSplits, parts)
+          : null;
       for (int i = 0; i < count; i++) {
         final d = addMonthsDate(date, i);
         final ik = baseIk != null ? addMonthsYM(baseIk, i) : null;
@@ -118,6 +197,9 @@ extension MoneyStoreTransactions on MoneyStore {
             pt: count,
             rate: (d.compareTo(today) <= 0) ? resolvedCurRate : null,
             tags: txTags == null ? null : List<String>.from(txTags),
+            splits: parcelSplitsList != null
+                ? parcelSplitsList[i].map((s) => s.copyWith()).toList()
+                : null,
           ),
         );
       }
@@ -182,6 +264,9 @@ extension MoneyStoreTransactions on MoneyStore {
           ik: baseIk,
           rate: curTxRate,
           tags: txTags == null ? null : List<String>.from(txTags),
+          splits: isXfer
+              ? null
+              : resolvedSplits?.map((s) => s.copyWith()).toList(),
         ),
       );
       if (isXfer && peerId != null) {
@@ -481,6 +566,8 @@ extension MoneyStoreTransactions on MoneyStore {
     int? peerSignedAmt,
     double? txRate,
     List<String>? newTags,
+    List<TransactionSplit>? newSplits,
+    bool clearSplits = false,
     bool isFromAi = false,
   }) {
     final idx = db.txs.indexWhere((t) => t.id == txId);
@@ -534,10 +621,27 @@ extension MoneyStoreTransactions on MoneyStore {
     final peerCurrency = peerAcc?.effectiveCurrency ?? 'BRL';
 
     final String newCat;
+    final List<TransactionSplit>? resolvedNewSplits;
     if (willBeXfer) {
       newCat = 'Transferência: ${peerAcc?.name ?? ""}';
+      resolvedNewSplits = null;
+    } else if (clearSplits) {
+      newCat = newCatSelection;
+      resolvedNewSplits = null;
+    } else if (newSplits != null) {
+      final res = _resolveSplits(
+        fallbackCat: newCatSelection,
+        totalAmt: newSignedAmt,
+        rawSplits: newSplits,
+      );
+      newCat = res.catLabel;
+      resolvedNewSplits = res.splits;
+    } else if (newCatSelection == kSplitCategoryLabel && t.isSplit) {
+      newCat = kSplitCategoryLabel;
+      resolvedNewSplits = t.splits!.map((s) => s.copyWith()).toList();
     } else {
       newCat = newCatSelection;
+      resolvedNewSplits = null;
     }
 
     if (!willBeXfer) {
@@ -548,6 +652,9 @@ extension MoneyStoreTransactions on MoneyStore {
     t.date = newDate;
     t.memo = newMemo;
     t.amt = newSignedAmt;
+    t.splits = willBeXfer
+        ? null
+        : resolvedNewSplits?.map((s) => s.copyWith()).toList();
     if (txRate != null && txRate > 0) {
       t.rate = txRate;
     }
@@ -751,6 +858,9 @@ extension MoneyStoreTransactions on MoneyStore {
         db.recs[rIdx].cat = newCat;
         db.recs[rIdx].memo = newMemo;
         db.recs[rIdx].amt = newSignedAmt;
+        db.recs[rIdx].splits = willBeXfer
+            ? null
+            : resolvedNewSplits?.map((s) => s.copyWith()).toList();
         if (dateChanged) {
           db.recs[rIdx].start = addFreqDate(newDate, freq, -(baseSeq - 1));
         }
@@ -819,6 +929,9 @@ extension MoneyStoreTransactions on MoneyStore {
             db.txs[i].cat = newCat;
             db.txs[i].memo = newMemo;
             db.txs[i].amt = newSignedAmt;
+            db.txs[i].splits = willBeXfer
+                ? null
+                : resolvedNewSplits?.map((s) => s.copyWith()).toList();
             if (newTags != null) {
               db.txs[i].tags = resolvedTags == null
                   ? null
@@ -859,6 +972,8 @@ extension MoneyStoreTransactions on MoneyStore {
           db.txs[i].cat = newCat;
           db.txs[i].memo = newMemo;
           db.txs[i].amt = newSignedAmt;
+          db.txs[i].splits =
+              resolvedNewSplits?.map((s) => s.copyWith()).toList();
           if (newTags != null) {
             db.txs[i].tags =
                 resolvedTags == null ? null : List<String>.from(resolvedTags);

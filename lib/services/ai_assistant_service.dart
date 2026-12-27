@@ -205,17 +205,42 @@ class AIActionProposal {
                 .where((e) => e.isNotEmpty),
         ];
 
+        List<TransactionSplit>? parsedSplits;
+        if (payload['splits'] is List && (payload['splits'] as List).isNotEmpty) {
+          final rawList = (payload['splits'] as List).whereType<Map>().toList();
+          final tmp = <TransactionSplit>[];
+          for (final item in rawList) {
+            final sCat = (item['category'] ?? item['cat'] ?? '').toString().trim();
+            final sAmt = _extractSignedCents(Map<String, dynamic>.from(item));
+            final sMemo = item['memo']?.toString().trim();
+            if (sCat.isNotEmpty && sAmt != 0) {
+              tmp.add(TransactionSplit(
+                cat: sCat,
+                amt: (isExpense && sAmt > 0 && rawList.every((r) => _extractSignedCents(Map<String, dynamic>.from(r)) >= 0))
+                    ? -sAmt
+                    : sAmt,
+                memo: sMemo,
+              ));
+            }
+          }
+          if (tmp.length >= 2 &&
+              tmp.fold<int>(0, (a, s) => a + s.amt) == signedAmt) {
+            parsedSplits = tmp;
+          }
+        }
+
         store.addTransaction(
           accId: accId,
           date: date.isEmpty ? todayISO() : date,
           payee: payee,
-          catSelection: category,
+          catSelection: parsedSplits != null ? kSplitCategoryLabel : category,
           memo: memo,
           signedAmt: signedAmt,
           mode: installments > 1 ? 'installment' : 'single',
           installments: installments,
           customIk: (customIk != null && customIk.isNotEmpty) ? customIk : null,
           tags: tags.isEmpty ? null : tags,
+          splits: parsedSplits,
           isFromAi: true,
         );
         isApplied = true;

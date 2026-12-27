@@ -21,6 +21,7 @@ import '../widgets/mini_calculator_dialog.dart';
 import '../widgets/payee_select_form_field.dart';
 import '../widgets/ai_assistant_drawer.dart';
 import '../widgets/reconcile_transaction_helper.dart';
+import '../widgets/transaction_splits_editor.dart';
 
 part 'account_ledger_quick_entry.dart';
 part 'account_ledger_rows.dart';
@@ -181,6 +182,10 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
             return t.payee.toLowerCase().contains(q) ||
                 t.memo.toLowerCase().contains(q) ||
                 t.cat.toLowerCase().contains(q) ||
+                (t.isSplit &&
+                    t.splits!.any((s) =>
+                        s.cat.toLowerCase().contains(q) ||
+                        (s.memo ?? '').toLowerCase().contains(q))) ||
                 amtStr.contains(q) ||
                 amtBrl.contains(q);
           }).toList();
@@ -2243,7 +2248,17 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                                 ),
                                 Flexible(
                                   flex: 4,
-                                  child: Row(
+                                  child: tx.isSplit
+                                      ? Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: SplitCategoryBadge(
+                                            tx: tx,
+                                            currencyCode:
+                                                acc.effectiveCurrency,
+                                            fontSize: 11.5,
+                                          ),
+                                        )
+                                      : Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       if (tx.cat.isNotEmpty ||
@@ -2355,7 +2370,14 @@ class _AccountLedgerViewState extends State<AccountLedgerView> {
                                       crossAxisAlignment:
                                           WrapCrossAlignment.center,
                                       children: [
-                                        Row(
+                                        tx.isSplit
+                                            ? SplitCategoryBadge(
+                                                tx: tx,
+                                                currencyCode:
+                                                    acc.effectiveCurrency,
+                                                fontSize: 11,
+                                              )
+                                            : Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             if (tx.cat.isNotEmpty ||

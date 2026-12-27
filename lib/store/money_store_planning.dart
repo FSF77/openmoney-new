@@ -12,10 +12,9 @@ extension MoneyStorePlanning on MoneyStore {
     String mode = 'single',
     int installments = 1,
     double? txRate,
+    List<TransactionSplit>? splits,
   }) {
-    // Only evaluate expenses (signedAmt < 0). Ignore income, zero, transfers, and predictions.
-    if (signedAmt >= 0 ||
-        catSelection.startsWith('xfer:') ||
+    if (catSelection.startsWith('xfer:') ||
         catSelection.contains('Transferência')) {
       return null;
     }
@@ -24,81 +23,116 @@ extension MoneyStorePlanning on MoneyStore {
       return null;
     }
 
-    // Identify applicable budget category and target limit
-    int targetBudget = 0;
-    String budgetCategoryPath = '';
-    bool isTopLevelParent = false;
-
-    final directBudget = db.budgets[catSelection] ?? 0;
-    if (directBudget > 0) {
-      targetBudget = directBudget;
-      budgetCategoryPath = catSelection;
-      isTopLevelParent = !catSelection.contains(kCategorySep) && !catSelection.contains(' > ');
-    } else if (catSelection.contains(kCategorySep) || catSelection.contains(' > ')) {
-      final sep = catSelection.contains(kCategorySep) ? kCategorySep : ' > ';
-      final parent = catSelection.split(sep)[0];
-      final parentBudget = db.budgets[parent] ?? 0;
-      if (parentBudget > 0) {
-        targetBudget = parentBudget;
-        budgetCategoryPath = parent;
-        isTopLevelParent = true;
-      }
-    }
-
-    if (targetBudget <= 0) return null;
-
-    // Determine month
     final targetMonth = date.length >= 7 ? date.substring(0, 7) : month;
     final monthTxs = monthTransactions(targetMonth);
     final baseCur = baseCurrency;
-
-    int currentSpentCents = 0;
-    for (final t in monthTxs) {
-      if (t.amt >= 0 ||
-          t.xfer != null ||
-          t.peer != null ||
-          t.auto == true ||
-          isPredictionPayee(t.payee) ||
-          !isCategoryIncludedInReports(t.cat)) {
-        continue;
-      }
-
-      final bool matches;
-      if (isTopLevelParent) {
-        matches = t.cat == budgetCategoryPath ||
-            t.cat.startsWith('$budgetCategoryPath$kCategorySep') ||
-            t.cat.startsWith('$budgetCategoryPath > ');
-      } else {
-        matches = t.cat == budgetCategoryPath;
-      }
-
-      if (matches) {
-        currentSpentCents += convertTxToCurrency(t, baseCur).abs();
-      }
-    }
-
-    // Calculate this transaction's expense impact for this month
     final count = mode == 'installment' ? installments.clamp(2, 120) : 1;
-    final thisMonthSigned = count > 1 ? splitAmt(signedAmt, count)[0] : signedAmt;
     final accCur = accById(accId)?.effectiveCurrency ?? 'BRL';
     final effectiveRate = txRate != null && txRate > 0
         ? txRate
         : (accCur != 'BRL' ? resolveDefaultRateToBrl(accId, date) : null);
-    final newInBase = convertToBase(thisMonthSigned.abs(), accCur, txRateToBrl: effectiveRate).abs();
 
-    final projected = currentSpentCents + newInBase;
-    if (projected > targetBudget) {
-      return BudgetCheckResult(
-        categoryPath: budgetCategoryPath,
-        budgetCents: targetBudget,
-        currentSpentCents: currentSpentCents,
-        newAmountCents: newInBase,
-        currency: baseCur,
-        month: targetMonth,
-      );
+    BudgetCheckResult? evalCategory(String categoryPath, int categorySignedAmt) {
+      if (categorySignedAmt >= 0) return null;
+
+      int targetBudget = 0;
+      String budgetCategoryPath = '';
+      bool isTopLevelParent = false;
+
+      final directBudget = db.budgets[categoryPath] ?? 0;
+      if (directBudget > 0) {
+        targetBudget = directBudget;
+        budgetCategoryPath = categoryPath;
+        isTopLevelParent =
+            !categoryPath.contains(kCategorySep) && !categoryPath.contains(' > ');
+      } else if (categoryPath.contains(kCategorySep) ||
+          categoryPath.contains(' > ')) {
+        final sep = categoryPath.contains(kCategorySep) ? kCategorySep : ' > ';
+        final parent = categoryPath.split(sep)[0];
+        final parentBudget = db.budgets[parent] ?? 0;
+        if (parentBudget > 0) {
+          targetBudget = parentBudget;
+          budgetCategoryPath = parent;
+          isTopLevelParent = true;
+        }
+      }
+
+      if (targetBudget <= 0) return null;
+
+      int currentSpentCents = 0;
+      for (final t in monthTxs) {
+        if (t.xfer != null ||
+            t.peer != null ||
+            t.auto == true ||
+            isPredictionPayee(t.payee)) {
+          continue;
+        }
+        for (final s in t.effectiveSplits) {
+          if (s.amt >= 0 || !isCategoryIncludedInReports(s.cat)) continue;
+          final bool matches;
+          if (isTopLevelParent) {
+            matches = s.cat == budgetCategoryPath ||
+                s.cat.startsWith('$budgetCategoryPath$kCategorySep') ||
+                s.cat.startsWith('$budgetCategoryPath > ');
+          } else {
+            matches = s.cat == budgetCategoryPath;
+          }
+          if (matches) {
+            currentSpentCents +=
+                convertToBase(s.amt.abs(), accById(t.acc)?.effectiveCurrency ?? 'BRL', txRateToBrl: t.rate)
+                    .abs();
+          }
+        }
+      }
+
+      final thisMonthSigned =
+          count > 1 ? splitAmt(categorySignedAmt, count)[0] : categorySignedAmt;
+      final newInBase = convertToBase(
+        thisMonthSigned.abs(),
+        accCur,
+        txRateToBrl: effectiveRate,
+      ).abs();
+
+      final projected = currentSpentCents + newInBase;
+      if (projected > targetBudget) {
+        return BudgetCheckResult(
+          categoryPath: budgetCategoryPath,
+          budgetCents: targetBudget,
+          currentSpentCents: currentSpentCents,
+          newAmountCents: newInBase,
+          currency: baseCur,
+          month: targetMonth,
+        );
+      }
+      return null;
     }
 
-    return null;
+    if (splits != null && splits.isNotEmpty) {
+      // Agrega fatias que incidem sobre o mesmo orçamento
+      final byCat = <String, int>{};
+      for (final s in splits) {
+        if (s.amt < 0 && s.cat.trim().isNotEmpty) {
+          byCat[s.cat.trim()] = (byCat[s.cat.trim()] ?? 0) + s.amt;
+        }
+      }
+      BudgetCheckResult? worst;
+      for (final entry in byCat.entries) {
+        final res = evalCategory(entry.key, entry.value);
+        if (res != null) {
+          if (worst == null ||
+              (res.currentSpentCents + res.newAmountCents - res.budgetCents) >
+                  (worst.currentSpentCents +
+                      worst.newAmountCents -
+                      worst.budgetCents)) {
+            worst = res;
+          }
+        }
+      }
+      return worst;
+    }
+
+    if (signedAmt >= 0) return null;
+    return evalCategory(catSelection, signedAmt);
   }
 
   // MARK: - Smart Predictions Adjustment
@@ -245,7 +279,8 @@ extension MoneyStorePlanning on MoneyStore {
         if (invoiceMode) {
           // No modo por fatura: despesas bancárias com data do mês + compras de cartão cuja fatura vence no mês
           spent = db.txs.where((t) {
-            if (t.auto == true || t.cat != cat || t.xfer != null) return false;
+            if (t.auto == true || t.xfer != null) return false;
+            if (!t.matchesCategoryPath(cat)) return false;
             if (isPredictionPayee(t.payee)) return false;
             final cfg = cardCfgs[t.acc];
             if (cfg != null) {
@@ -258,7 +293,9 @@ extension MoneyStorePlanning on MoneyStore {
           // No modo por mês: todas as despesas com data do mês
           spent = monthTxs
               .where((t) =>
-                  t.cat == cat && !isPredictionPayee(t.payee) && t.xfer == null)
+                  t.matchesCategoryPath(cat) &&
+                  !isPredictionPayee(t.payee) &&
+                  t.xfer == null)
               .toList();
         }
         groups.add((cat: cat, preds: preds, spent: spent, label: monthLabel));
@@ -297,10 +334,11 @@ extension MoneyStorePlanning on MoneyStore {
 
       int netSpent = 0;
       for (final ot in otherTxs) {
-        if (ot.amt < 0) {
-          netSpent += ot.amt.abs();
-        } else if (ot.amt > 0) {
-          netSpent -= ot.amt;
+        final catAmt = ot.amountForCategoryPath(cat);
+        if (catAmt < 0) {
+          netSpent += catAmt.abs();
+        } else if (catAmt > 0) {
+          netSpent -= catAmt;
         }
       }
       if (netSpent < 0) netSpent = 0;
@@ -745,7 +783,12 @@ extension MoneyStorePlanning on MoneyStore {
       List<Transaction> spentTxs;
       if (invoiceMode) {
         spentTxs = db.txs.where((t) {
-          if (t.auto == true || t.cat != cat || isPredictionPayee(t.payee) || t.xfer != null) return false;
+          if (t.auto == true ||
+              !t.matchesCategoryPath(cat) ||
+              isPredictionPayee(t.payee) ||
+              t.xfer != null) {
+            return false;
+          }
           final cfg = cardCfgs[t.acc];
           if (cfg != null) {
             return (t.ik ?? invKeyFor(cfg, t.date)) == targetMonth;
@@ -754,12 +797,24 @@ extension MoneyStorePlanning on MoneyStore {
           }
         }).toList();
       } else {
-        spentTxs = monthTxs.where((t) => t.cat == cat && !isPredictionPayee(t.payee) && t.xfer == null).toList();
+        spentTxs = monthTxs
+            .where((t) =>
+                t.matchesCategoryPath(cat) &&
+                !isPredictionPayee(t.payee) &&
+                t.xfer == null)
+            .toList();
       }
 
       var netSpentInBase = 0;
       for (final ot in spentTxs) {
-        final convAmt = convertTxToCurrency(ot, baseCurrency);
+        final rawCatAmt = ot.isSplit ? ot.amountForCategoryPath(cat) : ot.amt;
+        final convAmt = ot.isSplit
+            ? convertToBase(
+                rawCatAmt,
+                accById(ot.acc)?.effectiveCurrency ?? 'BRL',
+                txRateToBrl: ot.rate,
+              )
+            : convertTxToCurrency(ot, baseCurrency);
         if (convAmt < 0) {
           netSpentInBase += convAmt.abs();
         } else if (convAmt > 0) {

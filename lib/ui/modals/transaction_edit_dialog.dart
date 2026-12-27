@@ -34,6 +34,9 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
   String? _linkedPjInvoiceId;
   ScopeChoice _scope = ScopeChoice.only;
   bool _isUpdatingCross = false;
+  bool _isSplitMode = false;
+  bool _syncTotalFromSplits = false;
+  List<TransactionSplit> _splits = [];
   String? _dateError;
   String? _dateWarning;
 
@@ -114,6 +117,10 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
     _customIk = eff.ik;
     _tags = List<String>.from(eff.tags ?? const []);
     _linkedPjInvoiceId = widget.store.linkedInvoiceForTx(eff.id)?.id;
+    if (!isTransfer && eff.isSplit) {
+      _isSplitMode = true;
+      _splits = eff.splits!.map((s) => s.copyWith()).toList();
+    }
 
     // Inicializar campos cross-currency caso seja transferência entre moedas distintas
     final int peerAbs = _peerTx?.amt.abs() ?? 0;
@@ -382,12 +389,39 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
       }
     }
 
+    List<TransactionSplit>? splitsToSave;
+    if (!isXfer && _isSplitMode) {
+      final valid = _splits
+          .where((s) => s.cat.trim().isNotEmpty && s.amt != 0)
+          .toList();
+      if (valid.length < 2) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Informe ao menos 2 fatias com categoria e valor diferente de zero.'),
+          ),
+        );
+        return;
+      }
+      final splitSum = valid.fold<int>(0, (acc, s) => acc + s.amt);
+      if (splitSum != effectiveSignedAmt) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                'A soma do rateio (${formatCurrency(splitSum, curCur)}) deve igualar o valor do lançamento (${formatCurrency(effectiveSignedAmt, curCur)}).'),
+          ),
+        );
+        return;
+      }
+      splitsToSave = valid;
+    }
+
     widget.store.updateTransaction(
       txId: _effectiveTx.id,
       newAccId: _accId,
       newDate: isoDate,
       newPayee: finalPayee,
-      newCatSelection: _catSelection,
+      newCatSelection: splitsToSave != null ? kSplitCategoryLabel : _catSelection,
       newMemo: _memoCtrl.text.trim(),
       newSignedAmt: effectiveSignedAmt,
       scope: _scope,
@@ -395,6 +429,8 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
       peerSignedAmt: peerSignedAmt,
       txRate: txRate,
       newTags: _tags,
+      newSplits: splitsToSave,
+      clearSplits: !isXfer && !_isSplitMode,
     );
     if (widget.store.isPjSimplesEnabled && !_isExpense && _txType == 'income') {
       widget.store.attachTxToPjInvoice(_effectiveTx.id, _linkedPjInvoiceId);
@@ -851,16 +887,100 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
             ],
           );
         }),
-      ] else ...[
-        CategorySelectFormField(
+      ] else if (_isSplitMode) ...[
+        TransactionSplitsEditor(
           store: widget.store,
-          categoryType: catType,
-          currentSelection: effectiveCat,
-          excludeAccountId: _accId,
-          labelText: 'Categoria',
-          onChanged: (v) {
-            setState(() => _catSelection = v);
+          totalSignedCents: (() {
+            final abs = (parseCents(_amtCtrl.text) ?? 0).abs();
+            return _isExpense ? -abs : abs;
+          })(),
+          defaultIsExpense: _isExpense,
+          currencyCode: targetAcc?.effectiveCurrency ?? 'BRL',
+          initialSplits: _splits,
+          onChanged: (list) {
+            setState(() {
+              _splits = list;
+              if (_syncTotalFromSplits) {
+                final sum = list.fold<int>(0, (acc, s) => acc + s.amt);
+                if (sum != 0) {
+                  _isExpense = sum < 0;
+                  _txType = _isExpense ? 'expense' : 'income';
+                  _amtCtrl.text = formatInputCents(sum.abs());
+                } else {
+                  _amtCtrl.clear();
+                }
+              }
+            });
           },
+          onAutoFillTotal: (sumCents) {
+            setState(() {
+              _syncTotalFromSplits = true;
+              _isExpense = sumCents < 0;
+              _txType = _isExpense ? 'expense' : 'income';
+              _amtCtrl.text = formatInputCents(sumCents.abs());
+            });
+          },
+        ),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () {
+              setState(() {
+                if (_splits.isNotEmpty && _splits.first.cat.isNotEmpty) {
+                  _catSelection = _splits.first.cat;
+                }
+                _isSplitMode = false;
+                _syncTotalFromSplits = false;
+                _splits = [];
+              });
+            },
+            icon: const Icon(Icons.close_rounded, size: 15),
+            label: const Text('Usar categoria única',
+                style: TextStyle(fontSize: 12)),
+          ),
+        ),
+      ] else ...[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: CategorySelectFormField(
+                store: widget.store,
+                categoryType: catType,
+                currentSelection: effectiveCat,
+                excludeAccountId: _accId,
+                labelText: 'Categoria',
+                onChanged: (v) {
+                  setState(() => _catSelection = v);
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'Ratear este lançamento em múltiplas categorias',
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  final abs = (parseCents(_amtCtrl.text) ?? 0).abs();
+                  final signed = _isExpense ? -abs : abs;
+                  setState(() {
+                    _isSplitMode = true;
+                    _syncTotalFromSplits = signed == 0;
+                    _splits = [
+                      TransactionSplit(cat: effectiveCat, amt: signed),
+                      TransactionSplit(cat: effectiveCat, amt: 0),
+                    ];
+                  });
+                },
+                icon: const Icon(Icons.call_split_rounded, size: 16),
+                label: const Text('Ratear', style: TextStyle(fontSize: 12)),
+                style: OutlinedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
               const SizedBox(height: 12),
@@ -888,7 +1008,12 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
                             ),
                             style: const TextStyle(fontSize: 13),
                             onSubmitted: (_) => _evaluateAmount(),
-                            onChanged: (_) {
+                            onChanged: (val) {
+                              if (_isSplitMode) {
+                                setState(() {
+                                  _syncTotalFromSplits = val.trim().isEmpty;
+                                });
+                              }
                               if (!isCross || _isUpdatingCross) return;
                               _isUpdatingCross = true;
                               final srcCents =

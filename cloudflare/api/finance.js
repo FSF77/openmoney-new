@@ -1,4 +1,23 @@
 // Auto-extracted from functions/api/[[route]].js
+export const SPLIT_CATEGORY_LABEL = "Múltiplas categorias";
+
+export function getEffectiveSplitsJs(tx) {
+  if (tx && Array.isArray(tx.splits) && tx.splits.length > 0) {
+    return tx.splits.map((s) => ({
+      cat: String(s.cat || "Outros").trim(),
+      amt: Number(s.amt || 0),
+      memo: s.memo ? String(s.memo).trim() : "",
+    }));
+  }
+  return [
+    {
+      cat: String(tx?.cat || "Outros").trim(),
+      amt: Number(tx?.amt || 0),
+      memo: tx?.memo ? String(tx.memo).trim() : "",
+    },
+  ];
+}
+
 export function addMonthsYMJs(ym, delta) {
   const parts = String(ym || "").split("-");
   const y = Number(parts[0]) || new Date().getUTCFullYear();

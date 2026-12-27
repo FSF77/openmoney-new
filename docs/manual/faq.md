@@ -537,6 +537,13 @@ Sim. Na aba **Lucros & Sócios** do módulo **Empresa & Simples (DAS)**, você r
 - **Radar & Margem:** A tela traz o **radar do teto mensal de R\$ 50.000,00/sócio** (Lei nº 15.270/2025), o **Lucro Operacional Estimado** (`Faturamento + Rendimentos Financeiros − DAS − Folha − Despesas Operacionais`), a referência de **presunção de 32%** e o consolidado anual por sócio para o IRPF (Cód. 09), incluindo os totais no PDF e CSV anuais.
 - **Por que o Lucro Operacional Estimado pode diferir levemente do saldo de caixa do ano?** O cálculo inclui rendimentos financeiros, **exclui** transferências e compras/resgates de aplicações (`Transferência (-)/(+)`) e não duplica pagamentos históricos de DAS/Pró-labore de dezembro do ano anterior pagos em janeiro; eventuais diferenças residuais frente ao saldo do caixa refletem o descasamento natural **Competência vs. Caixa** na virada de ano (ex.: DAS e Pró-labore de dez/26 pagos em jan/27).
 
+### Como dividir (ratear) um único lançamento em múltiplas categorias?
+Ao criar, editar ou copiar uma despesa ou receita (não disponível para transferências), clique no botão **Ratear** ao lado do campo de categoria:
+- **Feche o total automaticamente:** Informe cada categoria, valor e nota opcional da fatia; o rodapé mostra o total rateado e o saldo restante em tempo real, com atalhos para **Dividir igual**, **Preencher restante** ou **Usar soma como total**.
+- **Sinais mistos (ex.: holerite):** Cada linha herda o sinal do lançamento, mas você pode clicar no botão **`−` / `+`** da fatia para combinar entradas e descontos no mesmo lançamento (ex.: `+Salário −INSS −IRRF`).
+- **Parcelamentos e Recorrências:** Lançamentos parcelados distribuem cada fatia proporcionalmente entre as parcelas, e recorrências preservam o rateio nos ciclos futuros.
+- **Relatórios, Orçamentos, IRPF e CSV:** Todos os relatórios, Fluxo de Caixa, Gráficos, Limite de Gastos, Previsões e IRPF contabilizam cada fatia na sua respectiva categoria. Na exportação CSV, cada fatia sai em sua própria linha com as colunas finais **`ID Rateio`** e **`Nota Rateio`** para permitir Tabelas Dinâmicas e reimportação exata (round-trip).
+
 ### Como compilar, testar e publicar releases oficiais?
 ```bash
 # 1. Dependências, análise estática e testes

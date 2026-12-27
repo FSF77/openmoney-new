@@ -415,7 +415,7 @@ class FinancialInsightsEngine {
       return false;
     }
     if (isPredictionPayee(tx.payee)) return false;
-    if (!store.isCategoryIncludedInReports(tx.cat)) return false;
+    if (!tx.isSplit && !store.isCategoryIncludedInReports(tx.cat)) return false;
     if (accountFilterIds != null &&
         accountFilterIds.isNotEmpty &&
         !accountFilterIds.contains(tx.acc)) {
@@ -499,37 +499,44 @@ class FinancialInsightsEngine {
       final txYm = effectiveMonthForTx(tx, store);
       if (txYm != ym && !prevMonths.contains(txYm)) continue;
 
-      final cat = tx.cat.trim().isEmpty ? 'Sem Categoria' : tx.cat.trim();
-      final valBase = store.convertTxToCurrency(tx, baseCur).abs();
+      final accCur = store.accById(tx.acc)?.effectiveCurrency ?? baseCur;
+      for (final s in tx.effectiveSplits) {
+        if (s.amt >= 0 || !store.isCategoryIncludedInReports(s.cat)) continue;
+        final cat = s.cat.trim().isEmpty ? 'Sem Categoria' : s.cat.trim();
+        final valBase =
+            store.convertToBase(s.amt.abs(), accCur, txRateToBrl: tx.rate).abs();
 
-      final mMap = catMonthTotals.putIfAbsent(cat, () => <String, int>{});
-      mMap[txYm] = (mMap[txYm] ?? 0) + valBase;
+        final mMap = catMonthTotals.putIfAbsent(cat, () => <String, int>{});
+        mMap[txYm] = (mMap[txYm] ?? 0) + valBase;
 
-      final pMap = catPayeeMap.putIfAbsent(cat, () => {});
-      final normP = normalizePayeeForGrouping(tx.payee);
-      final key = normP.isEmpty ? 'outros' : normP;
-      final existing = pMap[key];
-      final cleanDisplay = tx.payee
-          .replaceAll(RegExp(r'\s*\(\d{1,3}\s*/\s*\d{1,3}\)\s*$'), '')
-          .trim();
+        final pMap = catPayeeMap.putIfAbsent(cat, () => {});
+        final normP = normalizePayeeForGrouping(tx.payee);
+        final key = normP.isEmpty ? 'outros' : normP;
+        final existing = pMap[key];
+        final cleanDisplay = tx.payee
+            .replaceAll(RegExp(r'\s*\(\d{1,3}\s*/\s*\d{1,3}\)\s*$'), '')
+            .trim();
 
-      if (existing == null) {
-        pMap[key] = (
-          display: cleanDisplay.isEmpty ? 'Sem Favorecido' : cleanDisplay,
-          currentCents: txYm == ym ? valBase : 0,
-          prev3TotalCents: prevMonths.contains(txYm) ? valBase : 0,
-          txIds: txYm == ym ? <String>[tx.id] : <String>[],
-        );
-      } else {
-        pMap[key] = (
-          display: existing.display,
-          currentCents: existing.currentCents + (txYm == ym ? valBase : 0),
-          prev3TotalCents: existing.prev3TotalCents +
-              (prevMonths.contains(txYm) ? valBase : 0),
-          txIds: txYm == ym
-              ? (<String>[...existing.txIds, tx.id])
-              : existing.txIds,
-        );
+        if (existing == null) {
+          pMap[key] = (
+            display: cleanDisplay.isEmpty ? 'Sem Favorecido' : cleanDisplay,
+            currentCents: txYm == ym ? valBase : 0,
+            prev3TotalCents: prevMonths.contains(txYm) ? valBase : 0,
+            txIds: txYm == ym ? <String>[tx.id] : <String>[],
+          );
+        } else {
+          pMap[key] = (
+            display: existing.display,
+            currentCents: existing.currentCents + (txYm == ym ? valBase : 0),
+            prev3TotalCents: existing.prev3TotalCents +
+                (prevMonths.contains(txYm) ? valBase : 0),
+            txIds: txYm == ym
+                ? (existing.txIds.contains(tx.id)
+                    ? existing.txIds
+                    : <String>[...existing.txIds, tx.id])
+                : existing.txIds,
+          );
+        }
       }
     }
 
@@ -684,8 +691,11 @@ class FinancialInsightsEngine {
         count: (prevP?.count ?? 0) + 1,
       );
 
-      final cat = tx.cat.trim().isEmpty ? 'Sem Categoria' : tx.cat.trim();
-      catTotals[cat] = (catTotals[cat] ?? 0) + absAmt;
+      for (final s in tx.effectiveSplits) {
+        if (s.amt >= 0) continue;
+        final cat = s.cat.trim().isEmpty ? 'Sem Categoria' : s.cat.trim();
+        catTotals[cat] = (catTotals[cat] ?? 0) + s.amt.abs();
+      }
     }
 
     // Média das 3 faturas anteriores
@@ -1273,18 +1283,22 @@ class FinancialInsightsEngine {
           tx.date.compareTo(todayIso) > 0) {
         continue;
       }
-      if (!store.isCategoryIncludedInReports(tx.cat)) continue;
-      final valBase = store.convertTxToCurrency(tx, baseCur);
-      if (valBase >= 0) {
-        weekIncomeCents += valBase;
-      } else {
-        final absVal = valBase.abs();
-        weekExpenseCents += absVal;
-        final topCat = tx.cat.trim().isEmpty
-            ? 'Sem Categoria'
-            : tx.cat.split(kCategorySep).first.trim();
-        weekCatExpenseCents[topCat] =
-            (weekCatExpenseCents[topCat] ?? 0) + absVal;
+      final accCur = store.accById(tx.acc)?.effectiveCurrency ?? baseCur;
+      for (final s in tx.effectiveSplits) {
+        if (!store.isCategoryIncludedInReports(s.cat)) continue;
+        final valBase =
+            store.convertToBase(s.amt, accCur, txRateToBrl: tx.rate);
+        if (valBase >= 0) {
+          weekIncomeCents += valBase;
+        } else {
+          final absVal = valBase.abs();
+          weekExpenseCents += absVal;
+          final topCat = s.cat.trim().isEmpty
+              ? 'Sem Categoria'
+              : s.cat.split(kCategorySep).first.trim();
+          weekCatExpenseCents[topCat] =
+              (weekCatExpenseCents[topCat] ?? 0) + absVal;
+        }
       }
     }
     final weekTopCats = weekCatExpenseCents.entries.toList()

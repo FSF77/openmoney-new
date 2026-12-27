@@ -664,12 +664,7 @@ class CashFlowEngine {
 
     for (final tx in filteredTxs) {
       if (tx.amt == 0) continue;
-      if (isCategoryIncludedInCashFlow != null &&
-          !isTransferTransaction(tx) &&
-          !(cashFlowCatCache[tx.cat] ??=
-              isCategoryIncludedInCashFlow(tx.cat))) {
-        continue;
-      }
+      final isXfer = isTransferTransaction(tx);
       final effDate = effectiveDateForTransaction(tx, accounts, dateMode,
           accountById: accMap);
       int colIdx = -1;
@@ -681,23 +676,75 @@ class CashFlowEngine {
       }
       if (colIdx < 0) continue;
 
-      final isIncome = tx.amt > 0;
-      final rawAbs = tx.amt.abs();
-      final absCents = convertTxAmount(tx, rawAbs);
-      final parsed = parseCat(tx);
-      final subKey = parsed.sub ?? '___DIRECT___';
+      if (isXfer || !tx.isSplit) {
+        if (isCategoryIncludedInCashFlow != null &&
+            !isXfer &&
+            !(cashFlowCatCache[tx.cat] ??=
+                isCategoryIncludedInCashFlow(tx.cat))) {
+          continue;
+        }
+        final isIncome = tx.amt > 0;
+        final rawAbs = tx.amt.abs();
+        final absCents = convertTxAmount(tx, rawAbs);
+        final parsed = parseCat(tx);
+        final subKey = parsed.sub ?? '___DIRECT___';
 
-      final targetMap = isIncome ? incMap : expMap;
-      final topEntry = targetMap.putIfAbsent(parsed.top, () => {});
-      final subEntry =
-          topEntry.putIfAbsent(subKey, () => List<int>.filled(numCols, 0));
-      subEntry[colIdx] += absCents;
+        final targetMap = isIncome ? incMap : expMap;
+        final topEntry = targetMap.putIfAbsent(parsed.top, () => {});
+        final subEntry =
+            topEntry.putIfAbsent(subKey, () => List<int>.filled(numCols, 0));
+        subEntry[colIdx] += absCents;
 
-      if (needSeparateBase) {
-        final baseAbs = convertTxAmount(tx, rawAbs, toCurrency: baseCurrency);
-        final targetBaseMap = isIncome ? baseIncMap : baseExpMap;
-        final topBase = targetBaseMap.putIfAbsent(parsed.top, () => {});
-        topBase[subKey] = (topBase[subKey] ?? 0) + baseAbs;
+        if (needSeparateBase) {
+          final baseAbs = convertTxAmount(tx, rawAbs, toCurrency: baseCurrency);
+          final targetBaseMap = isIncome ? baseIncMap : baseExpMap;
+          final topBase = targetBaseMap.putIfAbsent(parsed.top, () => {});
+          topBase[subKey] = (topBase[subKey] ?? 0) + baseAbs;
+        }
+      } else {
+        for (final s in tx.splits!) {
+          if (s.amt == 0) continue;
+          if (isCategoryIncludedInCashFlow != null &&
+              !(cashFlowCatCache[s.cat] ??=
+                  isCategoryIncludedInCashFlow(s.cat))) {
+            continue;
+          }
+          final isIncome = s.amt > 0;
+          final rawAbs = s.amt.abs();
+          final absCents = convertTxAmount(tx, rawAbs);
+          final trimmed = s.cat.trim();
+          final String top;
+          final String? sub;
+          if (trimmed.isEmpty) {
+            top = 'Sem categoria';
+            sub = null;
+          } else {
+            final idx = trimmed.indexOf(kCategorySep);
+            if (idx == -1) {
+              top = trimmed;
+              sub = null;
+            } else {
+              top = trimmed.substring(0, idx).trim();
+              final sPart = trimmed.substring(idx + kCategorySep.length).trim();
+              sub = sPart.isEmpty ? null : sPart;
+            }
+          }
+          final subKey = sub ?? '___DIRECT___';
+
+          final targetMap = isIncome ? incMap : expMap;
+          final topEntry = targetMap.putIfAbsent(top, () => {});
+          final subEntry =
+              topEntry.putIfAbsent(subKey, () => List<int>.filled(numCols, 0));
+          subEntry[colIdx] += absCents;
+
+          if (needSeparateBase) {
+            final baseAbs =
+                convertTxAmount(tx, rawAbs, toCurrency: baseCurrency);
+            final targetBaseMap = isIncome ? baseIncMap : baseExpMap;
+            final topBase = targetBaseMap.putIfAbsent(top, () => {});
+            topBase[subKey] = (topBase[subKey] ?? 0) + baseAbs;
+          }
+        }
       }
     }
 

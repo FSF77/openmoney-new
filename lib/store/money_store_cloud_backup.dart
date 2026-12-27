@@ -810,6 +810,9 @@ extension MoneyStoreCloudBackup on MoneyStore {
               cat: r.cat,
               memo: r.memo,
               amt: r.amt,
+              splits: (!isTransfer && r.isSplit)
+                  ? r.splits!.map((s) => s.copyWith()).toList()
+                  : null,
               rec: seq == 1 &&
                   _shouldStartReconciled(
                     acc: curAcc,

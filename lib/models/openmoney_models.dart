@@ -8,6 +8,7 @@ export 'tax_models.dart';
 
 const String kCardType = 'Cartão de crédito';
 const String kCategorySep = ' › ';
+const String kSplitCategoryLabel = 'Múltiplas categorias';
 const List<String> kAccountTypes = [
   'Corrente',
   'Poupança',
@@ -630,6 +631,57 @@ class CategoryItem {
       includeInCashFlow, blocked, icon, color, irpfTag);
 }
 
+class TransactionSplit {
+  String cat;
+  int amt; // In cents with sign (negative = expense, positive = income)
+  String? memo;
+
+  TransactionSplit({
+    required this.cat,
+    required this.amt,
+    String? memo,
+  }) : memo = (memo != null && memo.trim().isNotEmpty) ? memo.trim() : null;
+
+  factory TransactionSplit.fromJson(Map<String, dynamic> json) {
+    final rawMemo = json['memo'] as String?;
+    return TransactionSplit(
+      cat: (json['cat'] as String? ?? '').trim(),
+      amt: (json['amt'] as num?)?.toInt() ?? 0,
+      memo: rawMemo,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'cat': cat,
+        'amt': amt,
+        if (memo != null && memo!.isNotEmpty) 'memo': memo,
+      };
+
+  TransactionSplit copyWith({
+    String? cat,
+    int? amt,
+    String? memo,
+    bool clearMemo = false,
+  }) {
+    return TransactionSplit(
+      cat: cat ?? this.cat,
+      amt: amt ?? this.amt,
+      memo: clearMemo ? null : (memo ?? this.memo),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TransactionSplit &&
+          cat == other.cat &&
+          amt == other.amt &&
+          memo == other.memo;
+
+  @override
+  int get hashCode => Object.hash(cat, amt, memo);
+}
+
 class Transaction {
   String id;
   String acc;
@@ -656,6 +708,48 @@ class Transaction {
   List<String>? tags;
   String? fitid;
   String? investOpId;
+  List<TransactionSplit>? splits;
+
+  bool get isSplit => splits != null && splits!.isNotEmpty;
+
+  List<TransactionSplit> get effectiveSplits => isSplit
+      ? splits!
+      : [TransactionSplit(cat: cat, amt: amt, memo: memo)];
+
+  static bool _categoryMatches(
+    String candidateCat,
+    String targetPath, {
+    bool includeChildren = false,
+  }) {
+    if (candidateCat == targetPath) return true;
+    if (!includeChildren) return false;
+    return candidateCat.startsWith('$targetPath$kCategorySep') ||
+        candidateCat.startsWith('$targetPath > ');
+  }
+
+  bool matchesCategoryPath(String categoryPath, {bool includeChildren = false}) {
+    for (final s in effectiveSplits) {
+      if (_categoryMatches(s.cat, categoryPath, includeChildren: includeChildren)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  int amountForCategoryPath(String categoryPath, {bool includeChildren = false}) {
+    int sum = 0;
+    for (final s in effectiveSplits) {
+      if (_categoryMatches(s.cat, categoryPath, includeChildren: includeChildren)) {
+        sum += s.amt;
+      }
+    }
+    return sum;
+  }
+
+  String get displayCategorySummary {
+    if (!isSplit) return cat;
+    return 'Rateio (${splits!.length})';
+  }
 
   Transaction({
     String? id,
@@ -683,11 +777,15 @@ class Transaction {
     this.tags,
     String? fitid,
     this.investOpId,
-  }) : id = id ?? uid(),
+    List<TransactionSplit>? splits,
+  })  : id = id ?? uid(),
         createdAt =
             createdAt ?? (DateTime.now().millisecondsSinceEpoch / 1000.0),
         fitid = (fitid != null && fitid.trim().isNotEmpty)
             ? fitid.trim()
+            : null,
+        splits = (splits != null && splits.isNotEmpty)
+            ? List<TransactionSplit>.from(splits)
             : null;
 
   factory Transaction.fromJson(Map<String, dynamic> json) {
@@ -704,6 +802,14 @@ class Transaction {
       if (list.isNotEmpty) parsedTags = list;
     }
     final rawFit = (json['fitid'] as String?)?.trim();
+    List<TransactionSplit>? parsedSplits;
+    if (json['splits'] is List) {
+      final list = (json['splits'] as List)
+          .whereType<Map>()
+          .map((e) => TransactionSplit.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      if (list.isNotEmpty) parsedSplits = list;
+    }
 
     return Transaction(
       id: json['id'] as String? ?? uid(),
@@ -733,6 +839,7 @@ class Transaction {
       investOpId: (json['investOpId'] as String?)?.trim().isNotEmpty == true
           ? (json['investOpId'] as String).trim()
           : null,
+      splits: parsedSplits,
     );
   }
 
@@ -763,6 +870,8 @@ class Transaction {
         if (fitid != null && fitid!.isNotEmpty) 'fitid': fitid,
         if (investOpId != null && investOpId!.isNotEmpty)
           'investOpId': investOpId,
+        if (splits != null && splits!.isNotEmpty)
+          'splits': splits!.map((s) => s.toJson()).toList(),
       };
 
   Transaction copyWith({
@@ -791,6 +900,8 @@ class Transaction {
     List<String>? tags,
     String? fitid,
     String? investOpId,
+    List<TransactionSplit>? splits,
+    bool clearSplits = false,
   }) {
     return Transaction(
       id: id ?? this.id,
@@ -818,6 +929,9 @@ class Transaction {
       tags: tags ?? this.tags,
       fitid: fitid ?? this.fitid,
       investOpId: investOpId ?? this.investOpId,
+      splits: clearSplits
+          ? null
+          : (splits ?? this.splits?.map((s) => s.copyWith()).toList()),
     );
   }
 }
@@ -834,6 +948,9 @@ class RecurrenceRule {
   int amt;
   int nextSeq;
   String? end;
+  List<TransactionSplit>? splits;
+
+  bool get isSplit => splits != null && splits!.isNotEmpty;
 
   RecurrenceRule({
     required this.id,
@@ -847,9 +964,20 @@ class RecurrenceRule {
     required this.amt,
     this.nextSeq = 1,
     this.end,
-  });
+    List<TransactionSplit>? splits,
+  }) : splits = (splits != null && splits.isNotEmpty)
+            ? List<TransactionSplit>.from(splits)
+            : null;
 
   factory RecurrenceRule.fromJson(Map<String, dynamic> json) {
+    List<TransactionSplit>? parsedSplits;
+    if (json['splits'] is List) {
+      final list = (json['splits'] as List)
+          .whereType<Map>()
+          .map((e) => TransactionSplit.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      if (list.isNotEmpty) parsedSplits = list;
+    }
     return RecurrenceRule(
       id: json['id'] as String? ?? uid(),
       acc: json['acc'] as String? ?? '',
@@ -862,6 +990,7 @@ class RecurrenceRule {
       amt: (json['amt'] as num?)?.toInt() ?? 0,
       nextSeq: (json['nextSeq'] as num?)?.toInt() ?? 1,
       end: json['end'] as String?,
+      splits: parsedSplits,
     );
   }
 
@@ -877,6 +1006,8 @@ class RecurrenceRule {
         'amt': amt,
         'nextSeq': nextSeq,
         if (end != null) 'end': end,
+        if (splits != null && splits!.isNotEmpty)
+          'splits': splits!.map((s) => s.toJson()).toList(),
       };
 
   RecurrenceRule copyWith({
@@ -891,6 +1022,8 @@ class RecurrenceRule {
     int? amt,
     int? nextSeq,
     String? end,
+    List<TransactionSplit>? splits,
+    bool clearSplits = false,
   }) {
     return RecurrenceRule(
       id: id ?? this.id,
@@ -904,6 +1037,9 @@ class RecurrenceRule {
       amt: amt ?? this.amt,
       nextSeq: nextSeq ?? this.nextSeq,
       end: end ?? this.end,
+      splits: clearSplits
+          ? null
+          : (splits ?? this.splits?.map((s) => s.copyWith()).toList()),
     );
   }
 }

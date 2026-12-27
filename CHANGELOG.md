@@ -19,6 +19,17 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.27] — 27/12/2026 (Build 235)
+
+### Adicionado
+- **Rateio de Lançamentos em Múltiplas Categorias (Split Transactions — [ADR 047](docs/adr/047-split-transactions-multiple-categories.md)):**
+- Suporte completo em lançamentos únicos, parcelamentos (distribuição proporcional exata por parcela) e recorrências (`RecurrenceRule.splits`), com suporte opcional a sinais mistos (`−`/`+`, ex.: holerite).
+- Novo editor interativo (`TransactionSplitsEditor`) nos modais de criação, edição e cópia, badge visual `Rateio (N)` com tooltip nas listagens, busca/filtro por categorias das fatias, proteção na edição em lote e drill-down contabilizando o valor exato da fatia.
+- Integração integral nos Relatórios, Fluxo de Caixa, Dashboard de Gráficos, Limite de Gastos, Previsões, IRPF, PJ Simples Nacional e PDF.
+- Exportação e importação **CSV multi-linha** com colunas finais `ID Rateio` e `Nota Rateio` (round-trip com deduplicação), suporte a splits QIF (`S`/`E`/`$`), preservação na conciliação OFX e paridade no **Servidor MCP Remoto** (`openmoney_create_transaction`, `openmoney_update_transaction`, `openmoney_list_transactions`, orçamentos, IRPF e PJ).
+
+---
+
 ## [2026.12.27] — 27/12/2026 (Build 234)
 
 ### Corrigido

@@ -364,13 +364,17 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
         if (count >= 5) break;
         if (tx.payee.toLowerCase().contains(query) ||
             tx.cat.toLowerCase().contains(query) ||
+            (tx.isSplit &&
+                tx.splits!.any((s) =>
+                    s.cat.toLowerCase().contains(query) ||
+                    (s.memo ?? '').toLowerCase().contains(query))) ||
             tx.memo.toLowerCase().contains(query)) {
           final acc = widget.store.accById(tx.acc);
           final accName = acc?.name ?? 'Conta';
           final accCur = acc?.effectiveCurrency ?? widget.store.baseCurrency;
           list.add(_CommandItem(
             title: '${tx.payee} (${formatCurrency(tx.amt, accCur)})',
-            subtitle: '${fmtDate(tx.date)} • $accName • ${tx.cat}',
+            subtitle: '${fmtDate(tx.date)} • $accName • ${tx.displayCategorySummary}',
             icon: tx.amt >= 0 ? Icons.trending_up : Icons.trending_down,
             iconColor: tx.amt >= 0 ? colors.income : colors.expense,
             category: 'LANÇAMENTOS ENCONTRADOS',

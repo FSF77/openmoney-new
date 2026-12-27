@@ -236,24 +236,32 @@ extension MoneyStoreTaxonomy on MoneyStore {
         }
 
         if (editingPath != newPath) {
+          String migrateCat(String c) {
+            if (c == editingPath) return newPath;
+            if (oldCat.parent == null &&
+                c.startsWith('${oldCat.name}$kCategorySep')) {
+              final suffix = c.substring('${oldCat.name}$kCategorySep'.length);
+              return '$trimmed$kCategorySep$suffix';
+            }
+            return c;
+          }
+
           for (int i = 0; i < db.txs.length; i++) {
-            if (db.txs[i].cat == editingPath) {
-              db.txs[i].cat = newPath;
-            } else if (oldCat.parent == null &&
-                db.txs[i].cat.startsWith('${oldCat.name}$kCategorySep')) {
-              final suffix = db.txs[i].cat
-                  .substring('${oldCat.name}$kCategorySep'.length);
-              db.txs[i].cat = '$trimmed$kCategorySep$suffix';
+            db.txs[i].cat = migrateCat(db.txs[i].cat);
+            final txSplits = db.txs[i].splits;
+            if (txSplits != null) {
+              for (int j = 0; j < txSplits.length; j++) {
+                txSplits[j].cat = migrateCat(txSplits[j].cat);
+              }
             }
           }
           for (int i = 0; i < db.recs.length; i++) {
-            if (db.recs[i].cat == editingPath) {
-              db.recs[i].cat = newPath;
-            } else if (oldCat.parent == null &&
-                db.recs[i].cat.startsWith('${oldCat.name}$kCategorySep')) {
-              final suffix = db.recs[i].cat
-                  .substring('${oldCat.name}$kCategorySep'.length);
-              db.recs[i].cat = '$trimmed$kCategorySep$suffix';
+            db.recs[i].cat = migrateCat(db.recs[i].cat);
+            final recSplits = db.recs[i].splits;
+            if (recSplits != null) {
+              for (int j = 0; j < recSplits.length; j++) {
+                recSplits[j].cat = migrateCat(recSplits[j].cat);
+              }
             }
           }
           final bVal = db.budgets.remove(editingPath);
@@ -310,7 +318,9 @@ extension MoneyStoreTaxonomy on MoneyStore {
 
   int categoryUsageCount(String path) {
     final affected = affectedCategoryPaths(path);
-    return db.txs.where((t) => affected.contains(t.cat)).length;
+    return db.txs
+        .where((t) => t.effectiveSplits.any((s) => affected.contains(s.cat)))
+        .length;
   }
 
   void deleteCategory(String path, {String replacement = 'Outros'}) {
@@ -318,8 +328,11 @@ extension MoneyStoreTaxonomy on MoneyStore {
     if (target == null) return;
     final affected = affectedCategoryPaths(path);
 
-    final usedInTxs = db.txs.any((t) => affected.contains(t.cat)) ||
-        db.recs.any((r) => affected.contains(r.cat));
+    final usedInTxs = db.txs
+            .any((t) => t.effectiveSplits.any((s) => affected.contains(s.cat))) ||
+        db.recs.any((r) =>
+            affected.contains(r.cat) ||
+            (r.splits?.any((s) => affected.contains(s.cat)) ?? false));
     if (usedInTxs &&
         replacement.isNotEmpty &&
         !db.cats
@@ -341,10 +354,26 @@ extension MoneyStoreTaxonomy on MoneyStore {
       if (affected.contains(db.txs[i].cat)) {
         db.txs[i].cat = replacement;
       }
+      final txSplits = db.txs[i].splits;
+      if (txSplits != null) {
+        for (int j = 0; j < txSplits.length; j++) {
+          if (affected.contains(txSplits[j].cat)) {
+            txSplits[j].cat = replacement;
+          }
+        }
+      }
     }
     for (int i = 0; i < db.recs.length; i++) {
       if (affected.contains(db.recs[i].cat)) {
         db.recs[i].cat = replacement;
+      }
+      final recSplits = db.recs[i].splits;
+      if (recSplits != null) {
+        for (int j = 0; j < recSplits.length; j++) {
+          if (affected.contains(recSplits[j].cat)) {
+            recSplits[j].cat = replacement;
+          }
+        }
       }
     }
     for (final ap in affected) {
@@ -1045,12 +1074,17 @@ extension MoneyStoreTaxonomy on MoneyStore {
         txModified = true;
       }
       if (payload.applyCategory && !isXfer) {
-        final isExpenseTx = tx.amt < 0;
-        final isIncompatible = (isExpenseTx && targetCatType == 'Receita') ||
-            (!isExpenseTx && targetCatType == 'Despesa');
-        if (!isIncompatible) {
-          tx.cat = payload.category;
-          txModified = true;
+        if (tx.isSplit && payload.preserveSplitCategories) {
+          // Mantém rateios existentes intactos quando preserveSplitCategories = true
+        } else {
+          final isExpenseTx = tx.amt < 0;
+          final isIncompatible = (isExpenseTx && targetCatType == 'Receita') ||
+              (!isExpenseTx && targetCatType == 'Despesa');
+          if (!isIncompatible) {
+            tx.cat = payload.category;
+            tx.splits = null;
+            txModified = true;
+          }
         }
       }
       if (payload.applyMemo) {
@@ -1073,23 +1107,39 @@ extension MoneyStoreTaxonomy on MoneyStore {
       }
       if (payload.applyAmount && !isXfer) {
         final absVal = payload.absAmountCents.abs();
+        final oldAmt = tx.amt;
+        int newAmt = oldAmt;
+        bool changed = false;
         switch (payload.amountSignMode) {
           case BatchAmountSignMode.keepOriginal:
-            tx.amt = tx.amt < 0 ? -absVal : absVal;
-            txModified = true;
+            newAmt = oldAmt < 0 ? -absVal : absVal;
+            changed = true;
             break;
           case BatchAmountSignMode.expense:
-            if (tx.amt < 0) {
-              tx.amt = -absVal;
-              txModified = true;
+            if (oldAmt < 0) {
+              newAmt = -absVal;
+              changed = true;
             }
             break;
           case BatchAmountSignMode.income:
-            if (tx.amt >= 0) {
-              tx.amt = absVal;
-              txModified = true;
+            if (oldAmt >= 0) {
+              newAmt = absVal;
+              changed = true;
             }
             break;
+        }
+        if (changed) {
+          tx.amt = newAmt;
+          if (tx.isSplit && oldAmt != 0) {
+            final ratio = newAmt / oldAmt;
+            int sum = 0;
+            for (int j = 0; j < tx.splits!.length - 1; j++) {
+              tx.splits![j].amt = (tx.splits![j].amt * ratio).round();
+              sum += tx.splits![j].amt;
+            }
+            tx.splits!.last.amt = newAmt - sum;
+          }
+          txModified = true;
         }
       }
       if (payload.applyTags) {
@@ -1259,6 +1309,14 @@ extension MoneyStoreTaxonomy on MoneyStore {
     final filtered = candidates.where((tx) {
       final payee = removeDiacritics(tx.payee).toLowerCase();
       final cat = removeDiacritics(tx.cat).toLowerCase();
+      final splitCats = tx.isSplit
+          ? tx.splits!.map((s) => removeDiacritics(s.cat).toLowerCase()).join(' ')
+          : '';
+      final splitMemos = tx.isSplit
+          ? tx.splits!
+              .map((s) => removeDiacritics(s.memo ?? '').toLowerCase())
+              .join(' ')
+          : '';
       final memo = removeDiacritics(tx.memo).toLowerCase();
       final accName = accNames[tx.acc] ?? '';
       final dateStr = tx.date;
@@ -1275,6 +1333,8 @@ extension MoneyStoreTaxonomy on MoneyStore {
       for (final token in tokens) {
         final match = payee.contains(token) ||
             cat.contains(token) ||
+            splitCats.contains(token) ||
+            splitMemos.contains(token) ||
             memo.contains(token) ||
             accName.contains(token) ||
             dateStr.contains(token) ||

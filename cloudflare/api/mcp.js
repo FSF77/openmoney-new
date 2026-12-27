@@ -13,9 +13,11 @@ import { notifyDurableObjectSync } from "./sync.js";
 import {
   INVEST_CLASS_LABELS_JS,
   INVEST_OP_LABELS_JS,
+  SPLIT_CATEGORY_LABEL,
   addMonthsYMJs,
   computeAccountBalancesJs,
   computePortfolioJs,
+  getEffectiveSplitsJs,
   invKeyForJs,
 } from "./finance.js";
 import {
@@ -78,14 +80,16 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
       ) {
         continue;
       }
-      const amt = Number(tx.amt || 0);
-      if (amt > 0) {
-        monthIncome += amt;
-        if (tx.rec === true) monthReconciledIncome += amt;
-      }
-      if (amt < 0) {
-        monthExpense += amt;
-        if (tx.rec === true) monthReconciledExpense += amt;
+      for (const s of getEffectiveSplitsJs(tx)) {
+        const amt = Number(s.amt || 0);
+        if (amt > 0) {
+          monthIncome += amt;
+          if (tx.rec === true) monthReconciledIncome += amt;
+        }
+        if (amt < 0) {
+          monthExpense += amt;
+          if (tx.rec === true) monthReconciledExpense += amt;
+        }
       }
     }
     const monthNet = monthIncome + monthExpense;
@@ -133,8 +137,10 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
     }
     if (args.category) {
       const cat = String(args.category).toLowerCase();
-      filtered = filtered.filter(
-        (t) => t.cat && t.cat.toLowerCase().includes(cat)
+      filtered = filtered.filter((t) =>
+        getEffectiveSplitsJs(t).some(
+          (s) => s.cat && s.cat.toLowerCase().includes(cat)
+        )
       );
     }
     if (args.search) {
@@ -143,7 +149,13 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
         (t) =>
           (t.payee && t.payee.toLowerCase().includes(q)) ||
           (t.memo && t.memo.toLowerCase().includes(q)) ||
-          (t.cat && t.cat.toLowerCase().includes(q))
+          (t.cat && t.cat.toLowerCase().includes(q)) ||
+          (Array.isArray(t.splits) &&
+            t.splits.some(
+              (s) =>
+                (s.cat && s.cat.toLowerCase().includes(q)) ||
+                (s.memo && s.memo.toLowerCase().includes(q))
+            ))
       );
     }
     if (args.onlyUnreconciled) {
@@ -169,7 +181,11 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
           : "";
       const recStr = t.rec ? "✓ Conciliado" : "Pendente";
       const memoStr = t.memo ? ` — "${t.memo}"` : "";
-      return `- **${t.date}** | \`${t.id}\` | **${t.payee}** | ${formatCurrencyCents(t.amt, cur)} | ${t.cat} | ${accName}${memoStr}${tagsStr} (${recStr})`;
+      const hasSplits = Array.isArray(t.splits) && t.splits.length > 0;
+      const catDisplay = hasSplits
+        ? `${SPLIT_CATEGORY_LABEL} (${t.splits.map((s) => `${s.cat}: ${formatCurrencyCents(s.amt, cur)}`).join(" | ")})`
+        : t.cat;
+      return `- **${t.date}** | \`${t.id}\` | **${t.payee}** | ${formatCurrencyCents(t.amt, cur)} | ${catDisplay} | ${accName}${memoStr}${tagsStr} (${recStr})`;
     });
 
     return (
@@ -198,9 +214,11 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
         if (t.auto === true || t.xfer || !t.date || !t.date.startsWith(m)) {
           continue;
         }
-        const amt = Number(t.amt || 0);
-        if (amt > 0) income += amt;
-        if (amt < 0) expense += amt;
+        for (const s of getEffectiveSplitsJs(t)) {
+          const amt = Number(s.amt || 0);
+          if (amt > 0) income += amt;
+          if (amt < 0) expense += amt;
+        }
       }
       return {
         month: m,
@@ -268,9 +286,57 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
       amt = Math.abs(amt);
     }
 
-    const cat = isXfer
+    const rawSplits = Array.isArray(args.splits) ? args.splits : null;
+    if (isXfer && rawSplits && rawSplits.length > 0) {
+      throw new Error("Transferências não suportam rateio em múltiplas categorias.");
+    }
+
+    let resolvedSplits = null;
+    let cat = isXfer
       ? `Transferência: ${toAcc.name}`
       : String(args.category || "Outros").trim();
+
+    if (!isXfer && rawSplits && rawSplits.length > 0) {
+      const normalized = rawSplits
+        .map((s) => {
+          const sCat = String(s.category || s.cat || "").trim();
+          let sAmt = 0;
+          if (s.amountCents !== undefined && s.amountCents !== null) {
+            sAmt = Math.round(Number(s.amountCents));
+          } else if (s.amount !== undefined && s.amount !== null) {
+            sAmt = Math.round(Number(s.amount) * 100);
+          }
+          const sMemo = s.memo ? String(s.memo).trim() : "";
+          return { cat: sCat, amt: sAmt, ...(sMemo ? { memo: sMemo } : {}) };
+        })
+        .filter((s) => s.cat.length > 0);
+
+      if (normalized.length > 0) {
+        if (amt < 0 && normalized.every((s) => s.amt > 0)) {
+          for (const s of normalized) s.amt = -s.amt;
+        } else if (amt > 0 && normalized.every((s) => s.amt < 0)) {
+          for (const s of normalized) s.amt = Math.abs(s.amt);
+        }
+        if (normalized.length === 1) {
+          cat = normalized[0].cat;
+          if (normalized[0].amt !== amt) {
+            throw new Error(
+              `Soma do rateio (${normalized[0].amt}) diverge do valor total (${amt}).`
+            );
+          }
+        } else {
+          const splitSum = normalized.reduce((acc, s) => acc + s.amt, 0);
+          if (splitSum !== amt) {
+            throw new Error(
+              `Soma do rateio (${splitSum} centavos) diverge do valor total (${amt} centavos).`
+            );
+          }
+          cat = SPLIT_CATEGORY_LABEL;
+          resolvedSplits = normalized;
+        }
+      }
+    }
+
     const memo = String(args.memo || "").trim();
     const tags = Array.isArray(args.tags)
       ? args.tags.map((t) => String(t).trim()).filter(Boolean)
@@ -279,6 +345,16 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
 
     if (!Array.isArray(db.txs)) db.txs = [];
     const syncChanges = [];
+
+    function splitAmtJs(total, n) {
+      const base = Math.trunc(total / n);
+      const rem = total - base * n;
+      const sign = rem >= 0 ? 1 : -1;
+      const remAbs = Math.abs(rem);
+      const arr = new Array(n).fill(base);
+      for (let k = 0; k < remAbs; k++) arr[k] += sign;
+      return arr;
+    }
 
     if (isXfer) {
       const xid = "xfer_" + Date.now();
@@ -315,7 +391,10 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
       syncChanges.push({ coll: "txs", id: tx2.id, data: tx2, deleted: false });
     } else if (installments > 1) {
       const planId = "plan_" + Date.now();
-      const instAmt = Math.round(amt / installments);
+      const instAmts = splitAmtJs(amt, installments);
+      const perSplitParts = resolvedSplits
+        ? resolvedSplits.map((s) => splitAmtJs(s.amt, installments))
+        : null;
       for (let i = 0; i < installments; i++) {
         const instDate = addMonthsIso(date, i);
         const thisId =
@@ -327,6 +406,25 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
               i +
               "_" +
               Math.random().toString(36).slice(2, 6);
+        let instSplits;
+        if (perSplitParts && resolvedSplits) {
+          instSplits = resolvedSplits.map((s, j) => ({
+            cat: s.cat,
+            amt: perSplitParts[j][i],
+            ...(s.memo ? { memo: s.memo } : {}),
+          }));
+          const sSum = instSplits.reduce((acc, s) => acc + s.amt, 0);
+          const diff = instAmts[i] - sSum;
+          if (diff !== 0 && instSplits.length > 0) {
+            let maxIdx = 0;
+            for (let j = 1; j < instSplits.length; j++) {
+              if (Math.abs(instSplits[j].amt) > Math.abs(instSplits[maxIdx].amt)) {
+                maxIdx = j;
+              }
+            }
+            instSplits[maxIdx].amt += diff;
+          }
+        }
         const instTx = {
           id: thisId,
           acc: targetAcc.id,
@@ -334,12 +432,13 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
           payee: `${payee} (${i + 1}/${installments})`,
           cat,
           memo,
-          amt: instAmt,
+          amt: instAmts[i],
           rec: false,
           plan: planId,
           pn: i + 1,
           pt: installments,
           tags: tags ? [...tags] : null,
+          ...(instSplits ? { splits: instSplits } : {}),
         };
         db.txs.push(instTx);
         syncChanges.push({
@@ -360,6 +459,7 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
         amt,
         rec: false,
         tags,
+        ...(resolvedSplits ? { splits: resolvedSplits } : {}),
       };
       db.txs.push(singleTx);
       syncChanges.push({
@@ -437,6 +537,51 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
     if (args.memo !== undefined) t.memo = String(args.memo).trim();
     if (Array.isArray(args.tags)) {
       t.tags = args.tags.map((tag) => String(tag).trim()).filter(Boolean);
+    }
+    if (Array.isArray(args.splits)) {
+      if (t.xfer || t.peer) {
+        throw new Error("Transferências não suportam rateio em múltiplas categorias.");
+      }
+      if (args.splits.length === 0) {
+        delete t.splits;
+        if (t.cat === SPLIT_CATEGORY_LABEL && args.category === undefined) {
+          t.cat = "Outros";
+        }
+      } else {
+        const normalized = args.splits
+          .map((s) => {
+            const sCat = String(s.category || s.cat || "").trim();
+            let sAmt = 0;
+            if (s.amountCents !== undefined && s.amountCents !== null) {
+              sAmt = Math.round(Number(s.amountCents));
+            } else if (s.amount !== undefined && s.amount !== null) {
+              sAmt = Math.round(Number(s.amount) * 100);
+            }
+            const sMemo = s.memo ? String(s.memo).trim() : "";
+            return { cat: sCat, amt: sAmt, ...(sMemo ? { memo: sMemo } : {}) };
+          })
+          .filter((s) => s.cat.length > 0);
+        if (normalized.length === 1) {
+          if (normalized[0].amt !== t.amt) {
+            throw new Error(
+              `Soma do rateio (${normalized[0].amt}) diverge do valor total (${t.amt}).`
+            );
+          }
+          delete t.splits;
+          t.cat = normalized[0].cat;
+        } else if (normalized.length >= 2) {
+          const splitSum = normalized.reduce((acc, s) => acc + s.amt, 0);
+          if (splitSum !== t.amt) {
+            throw new Error(
+              `Soma do rateio (${splitSum} centavos) diverge do valor total (${t.amt} centavos).`
+            );
+          }
+          t.splits = normalized;
+          t.cat = SPLIT_CATEGORY_LABEL;
+        }
+      }
+    } else if (args.category !== undefined && args.category !== SPLIT_CATEGORY_LABEL) {
+      delete t.splits;
     }
 
     const syncChanges = [{ coll: "txs", id: t.id, data: t, deleted: false }];
@@ -561,11 +706,13 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
         predTxs.push(t);
         continue;
       }
-      const amt = Number(t.amt || 0);
-      if (amt >= 0) continue; // Somente despesas incidem sobre limites de gastos
+      for (const s of getEffectiveSplitsJs(t)) {
+        const amt = Number(s.amt || 0);
+        if (amt >= 0) continue; // Somente despesas incidem sobre limites de gastos
 
-      const c = (t.cat || "Outros").trim();
-      spentByExactCat[c] = (spentByExactCat[c] || 0) + Math.abs(amt);
+        const c = (s.cat || "Outros").trim();
+        spentByExactCat[c] = (spentByExactCat[c] || 0) + Math.abs(amt);
+      }
     }
 
     function computeSpentForPath(bPath) {

@@ -74,6 +74,7 @@ class BatchTransactionEditPayload {
 
   final bool applyCategory;
   final String category;
+  final bool preserveSplitCategories;
 
   final bool applyTags;
   final BatchTagMode tagMode;
@@ -100,6 +101,7 @@ class BatchTransactionEditPayload {
     this.payee = '',
     this.applyCategory = false,
     this.category = '',
+    this.preserveSplitCategories = true,
     this.applyTags = false,
     this.tagMode = BatchTagMode.add,
     this.tags = const [],
@@ -1359,20 +1361,28 @@ class MoneyStore extends ChangeNotifier {
         if (clean.isNotEmpty && !isPredictionPayee(clean)) {
           final isExp = tx.amt < 0;
           final key = '${isExp ? "exp" : "inc"}:${clean.toLowerCase()}';
+          String effectiveCatForSuggestion = tx.cat;
+          if (tx.isSplit) {
+            final sorted = List<TransactionSplit>.from(tx.splits!)
+              ..sort((a, b) => b.amt.abs().compareTo(a.amt.abs()));
+            effectiveCatForSuggestion = sorted.first.cat;
+          }
           final entry = payeeMap[key];
           if (entry != null) {
             entry.count += 1;
             if (tx.date.compareTo(entry.lastDate) >= 0) {
               entry.name = clean;
               entry.lastDate = tx.date;
-              entry.cat = tx.cat;
+              if (!tx.isSplit && effectiveCatForSuggestion.isNotEmpty) {
+                entry.cat = effectiveCatForSuggestion;
+              }
               entry.isExpense = isExp;
               entry.accId = tx.acc;
             }
           } else {
             payeeMap[key] = _PayeeCacheEntry(
               name: clean,
-              cat: tx.cat,
+              cat: effectiveCatForSuggestion,
               isExpense: isExp,
               count: 1,
               lastDate: tx.date,

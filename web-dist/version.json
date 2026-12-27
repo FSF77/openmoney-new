@@ -3,26 +3,26 @@
   "version": "2026.12.27",
   "web": {
     "version": "2026.12.27",
-    "build": 234,
+    "build": 235,
     "releaseDate": "27/12/2026"
   },
-  "build": 234,
-  "notes": "Web Mobile (iOS Safari / Android) — Bloqueio de zoom automático e pinça travado: | Atualizado web/index.html com minimum-scale=1.0, touch-action: manipulation, -webkit-text-size-adjust: 100% e overscroll-behavior: none, font-size: 16px !important em input/textarea/select/.flt-text-editing (inclusive no shadowRoot do flt-glass-pane e no evento focusin em modo captura), prevenção de eventos gesturestart/gesturechange/gestureend e touchmove multi-dedo/escala, além de reset da <meta name=\"viewport\"> e window.scrollTo(0, 0) no focusout quando visualViewport.scale > 1.01.",
+  "build": 235,
+  "notes": "Rateio de Lançamentos em Múltiplas Categorias (Split Transactions — ADR 047): | Suporte completo em lançamentos únicos, parcelamentos (distribuição proporcional exata por parcela) e recorrências (RecurrenceRule.splits), com suporte opcional a sinais mistos (−/+, ex.: holerite). | Novo editor interativo (TransactionSplitsEditor) nos modais de criação, edição e cópia, badge visual Rateio (N) com tooltip nas listagens, busca/filtro por categorias das fatias, proteção na edição em lote e drill-down contabilizando o valor exato da fatia. | Integração integral nos Relatórios, Fluxo de Caixa, Dashboard de Gráficos, Limite de Gastos, Previsões, IRPF, PJ Simples Nacional e PDF. | Exportação e importação CSV multi-linha com colunas finais ID Rateio e Nota Rateio (round-trip com deduplicação), suporte a splits QIF (S/E/$), preservação na conciliação OFX e paridade no Servidor MCP Remoto (openmoneycreatetransaction, openmoneyupdatetransaction, openmoneylisttransactions, orçamentos, IRPF e PJ).",
   "releaseDate": "27/12/2026",
   "windows": {
-    "build": 233,
-    "version": "2026.12.24",
+    "build": 234,
+    "version": "2026.12.27",
     "sizeMb": 15,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.24.zip",
-    "sha256": "e6ac01d73788b2f77fbfc061630a2350d61620c5def5810e3fb78c6158688c7c",
-    "releaseDate": "24/12/2026"
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.27.zip",
+    "sha256": "666d5958ec66155511d0b5167a4bffb592a7661c415ac38ac2b089dbb474751f",
+    "releaseDate": "27/12/2026"
   },
   "macos": {
     "version": "2026.12.27",
-    "build": 234,
+    "build": 235,
     "releaseDate": "27/12/2026",
     "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.27.zip",
-    "sha256": "60ce2c41f2684705db4d2fa74136e275c9471f1ed86cd16232578fed9c66512d",
+    "sha256": "b3c16f522675a12a76b52d37b26a88ef870ed7d74f6ed82ad1f77d2d770a8e48",
     "sizeMb": 13
   },
   "title": "OpenMoney Flutter v2026.12.27"

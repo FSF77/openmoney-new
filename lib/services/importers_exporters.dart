@@ -433,7 +433,7 @@ class CSVExporter {
     });
 
     final lines = <String>[
-      '"Data";"Conta";"Descrição";"Categoria";"Nota";"Valor";"Conciliado";"Fatura";"Conta Favorita";"Conta Ativa";"Moeda";"Moeda Padrão";"Valor Moeda Padrão";"Taxa Câmbio";"Valor Contrapartida";"Moeda Contrapartida";"Taxa Transferência";"Tags"',
+      '"Data";"Conta";"Descrição";"Categoria";"Nota";"Valor";"Conciliado";"Fatura";"Conta Favorita";"Conta Ativa";"Moeda";"Moeda Padrão";"Valor Moeda Padrão";"Taxa Câmbio";"Valor Contrapartida";"Moeda Contrapartida";"Taxa Transferência";"Tags";"ID Rateio";"Nota Rateio"',
     ];
 
     for (final tx in filtered) {
@@ -533,9 +533,29 @@ class CSVExporter {
       }
 
       final tagsStr = _escapeCSV((tx.tags ?? const []).join(', '));
-      lines.add(
-        '"$dateStr";"$accName";"$payeeStr";"$catStr";"$memoStr";"$amtStr";"$recStr";"${_escapeCSV(invoiceStr)}";"$accFav";"$accAtiva";"$accCur";"$effectiveBase";"$baseAmtStr";"$fxRateStr";"$peerAmtStr";"$peerCurStr";"$xferRateStr";"$tagsStr"',
-      );
+      if (tx.isSplit) {
+        final splitGroupId = _escapeCSV(tx.id);
+        for (final s in tx.splits!) {
+          final sCatStr = _escapeCSV(s.cat);
+          final sAmtStr = _formatCSVAmount(s.amt);
+          final sBaseCents = convertCents(
+            s.amt,
+            fromCurrency: accCur,
+            toCurrency: effectiveBase,
+            rates: rates,
+            customRate: effRate,
+          );
+          final sBaseAmtStr = _formatCSVAmount(sBaseCents);
+          final sMemoStr = _escapeCSV(s.memo ?? '');
+          lines.add(
+            '"$dateStr";"$accName";"$payeeStr";"$sCatStr";"$memoStr";"$sAmtStr";"$recStr";"${_escapeCSV(invoiceStr)}";"$accFav";"$accAtiva";"$accCur";"$effectiveBase";"$sBaseAmtStr";"$fxRateStr";"$peerAmtStr";"$peerCurStr";"$xferRateStr";"$tagsStr";"$splitGroupId";"$sMemoStr"',
+          );
+        }
+      } else {
+        lines.add(
+          '"$dateStr";"$accName";"$payeeStr";"$catStr";"$memoStr";"$amtStr";"$recStr";"${_escapeCSV(invoiceStr)}";"$accFav";"$accAtiva";"$accCur";"$effectiveBase";"$baseAmtStr";"$fxRateStr";"$peerAmtStr";"$peerCurStr";"$xferRateStr";"$tagsStr";"";""',
+        );
+      }
     }
 
     return '\uFEFF${lines.join('\r\n')}';
@@ -560,6 +580,8 @@ class _ColumnMapping {
   int? peerAmount;
   int? peerCurrency;
   int? transferRate;
+  int? splitGroup;
+  int? splitMemo;
 
   _ColumnMapping({
     this.date,
@@ -889,6 +911,18 @@ class CSVImporter {
         : (allAccounts.isNotEmpty ? allAccounts.first.id : uid());
 
     final importedPeerAmounts = <int?>[];
+    final splitBuffers = <String, List<({
+      String accId,
+      String date,
+      String payee,
+      String cat,
+      String memo,
+      String? splitMemo,
+      int amt,
+      bool rec,
+      String? ik,
+      double? rate,
+    })>>{};
 
     for (int rowIdx = dataStartIndex; rowIdx < records.length; rowIdx++) {
       final row = records[rowIdx];
@@ -995,12 +1029,25 @@ class CSVImporter {
         rec = parsedDate.compareTo(todayISO()) <= 0;
       }
 
-      final dupKey = '$accId|$parsedDate|$parsedAmt|${payee.toLowerCase()}';
-      if (!allowDuplicates && seenKeys.contains(dupKey)) {
-        skipped++;
-        continue;
+      final splitGroupId = (colMap.splitGroup != null &&
+              colMap.splitGroup! < row.length)
+          ? row[colMap.splitGroup!].trim()
+          : '';
+      final splitMemoVal = (colMap.splitMemo != null &&
+              colMap.splitMemo! < row.length)
+          ? row[colMap.splitMemo!].trim()
+          : '';
+      final isSplitRow =
+          splitGroupId.isNotEmpty && !cat.startsWith('Transferência:');
+
+      if (!isSplitRow) {
+        final dupKey = '$accId|$parsedDate|$parsedAmt|${payee.toLowerCase()}';
+        if (!allowDuplicates && seenKeys.contains(dupKey)) {
+          skipped++;
+          continue;
+        }
+        seenKeys.add(dupKey);
       }
-      seenKeys.add(dupKey);
 
       String? parsedIk;
       Account? accItem;
@@ -1099,21 +1146,90 @@ class CSVImporter {
         }
       }
 
-      importedPeerAmounts.add(peerAmt);
-      newTxs.add(
-        Transaction(
-          id: uid(),
-          acc: accId,
+      if (isSplitRow) {
+        final bufKey = '$accId|$parsedDate|$splitGroupId';
+        splitBuffers.putIfAbsent(bufKey, () => []).add((
+          accId: accId,
           date: parsedDate,
           payee: payee.isEmpty ? 'Lançamento' : payee,
           cat: cat,
           memo: memo,
+          splitMemo: splitMemoVal.isEmpty ? null : splitMemoVal,
           amt: parsedAmt,
           rec: rec,
           ik: parsedIk,
           rate: parsedTxRate,
-        ),
-      );
+        ));
+      } else {
+        importedPeerAmounts.add(peerAmt);
+        newTxs.add(
+          Transaction(
+            id: uid(),
+            acc: accId,
+            date: parsedDate,
+            payee: payee.isEmpty ? 'Lançamento' : payee,
+            cat: cat,
+            memo: memo,
+            amt: parsedAmt,
+            rec: rec,
+            ik: parsedIk,
+            rate: parsedTxRate,
+          ),
+        );
+      }
+    }
+
+    for (final group in splitBuffers.values) {
+      if (group.isEmpty) continue;
+      final first = group.first;
+      final totalAmt = group.fold<int>(0, (acc, e) => acc + e.amt);
+      final dupKey =
+          '${first.accId}|${first.date}|$totalAmt|${first.payee.toLowerCase()}';
+      if (!allowDuplicates && seenKeys.contains(dupKey)) {
+        skipped++;
+        continue;
+      }
+      seenKeys.add(dupKey);
+      importedPeerAmounts.add(null);
+      if (group.length == 1) {
+        newTxs.add(
+          Transaction(
+            id: uid(),
+            acc: first.accId,
+            date: first.date,
+            payee: first.payee,
+            cat: first.cat,
+            memo: first.memo.isNotEmpty ? first.memo : (first.splitMemo ?? ''),
+            amt: first.amt,
+            rec: first.rec,
+            ik: first.ik,
+            rate: first.rate,
+          ),
+        );
+      } else {
+        newTxs.add(
+          Transaction(
+            id: uid(),
+            acc: first.accId,
+            date: first.date,
+            payee: first.payee,
+            cat: kSplitCategoryLabel,
+            memo: first.memo,
+            amt: totalAmt,
+            rec: first.rec,
+            ik: first.ik,
+            rate: first.rate,
+            splits: [
+              for (final item in group)
+                TransactionSplit(
+                  cat: item.cat,
+                  amt: item.amt,
+                  memo: item.splitMemo,
+                ),
+            ],
+          ),
+        );
+      }
     }
 
     // Pareia transferências recíprocas importadas no mesmo lote preservando valores originais
@@ -1254,6 +1370,17 @@ class CSVImporter {
               col.contains('subcategoria') ||
               col.contains('classificacao'))) {
         map.category = idx;
+      } else if (map.splitGroup == null &&
+          (col == 'id rateio' ||
+              col == 'grupo rateio' ||
+              col == 'split id' ||
+              col == 'split group')) {
+        map.splitGroup = idx;
+      } else if (map.splitMemo == null &&
+          (col == 'nota rateio' ||
+              col == 'split memo' ||
+              col == 'obs rateio')) {
+        map.splitMemo = idx;
       } else if (map.memo == null &&
           (col.contains('nota') ||
               col.contains('memo') ||
@@ -1997,6 +2124,25 @@ class QIFImporter {
     var qRec = false;
     var qAccName = '';
     var qAccType = 'Corrente';
+    final qSplits = <({String cat, int? amt, String memo})>[];
+    var qCurSplitCat = '';
+    var qCurSplitMemo = '';
+    int? qCurSplitAmt;
+
+    void flushCurrentQifSplit() {
+      if (qCurSplitCat.isNotEmpty ||
+          qCurSplitMemo.isNotEmpty ||
+          qCurSplitAmt != null) {
+        qSplits.add((
+          cat: qCurSplitCat,
+          amt: qCurSplitAmt,
+          memo: qCurSplitMemo,
+        ));
+        qCurSplitCat = '';
+        qCurSplitMemo = '';
+        qCurSplitAmt = null;
+      }
+    }
 
     for (final rawLine in lines) {
       final line = rawLine.trim();
@@ -2036,6 +2182,12 @@ class QIFImporter {
           qAccName = '';
           qAccType = 'Corrente';
         } else {
+          flushCurrentQifSplit();
+          final validQifSplits = qSplits.where((s) => s.amt != null).toList();
+          if (!qAmtSet && validQifSplits.length >= 2) {
+            qAmt = validQifSplits.fold<int>(0, (acc, s) => acc + (s.amt ?? 0));
+            qAmtSet = true;
+          }
           if (qDate.isNotEmpty && qAmtSet) {
             final finalPayee = qPayee.isEmpty ? 'Lançamento QIF' : qPayee;
             var finalCat = qCat;
@@ -2055,16 +2207,36 @@ class QIFImporter {
               }
             }
 
+            List<TransactionSplit>? builtSplits;
+            if (!isTransfer && validQifSplits.length >= 2) {
+              final splitSum =
+                  validQifSplits.fold<int>(0, (acc, s) => acc + (s.amt ?? 0));
+              if (splitSum == qAmt) {
+                builtSplits = [
+                  for (final vs in validQifSplits)
+                    TransactionSplit(
+                      cat: vs.cat.isEmpty
+                          ? ((vs.amt ?? 0) < 0 ? 'Outros' : 'Outras Rendas')
+                          : _normalizeImportCategoryString(vs.cat),
+                      amt: vs.amt!,
+                      memo: vs.memo,
+                    ),
+                ];
+                finalCat = kSplitCategoryLabel;
+              }
+            }
+
             if (finalCat.isEmpty) {
               finalCat = qAmt < 0 ? 'Outros' : 'Outras Rendas';
             }
-            if (!isTransfer) {
+            if (!isTransfer && builtSplits == null) {
               finalCat = _normalizeImportCategoryString(finalCat);
             }
 
-            if (!isTransfer && finalCat.isNotEmpty) {
-              final catType = qAmt < 0 ? 'Despesa' : 'Receita';
-              final parts = finalCat.split(kCategorySep);
+            void ensureCatRegistered(String catPath, int amtSign) {
+              if (catPath.isEmpty || catPath == kSplitCategoryLabel) return;
+              final catType = amtSign < 0 ? 'Despesa' : 'Receita';
+              final parts = catPath.split(kCategorySep);
               if (parts.length > 1) {
                 final parent = parts.first.trim();
                 final sub = parts.last.trim();
@@ -2075,21 +2247,31 @@ class QIFImporter {
                   allCats.add(parentCat);
                   knownCatPaths.add(parent);
                 }
-                if (!knownCatPaths.contains(finalCat)) {
+                if (!knownCatPaths.contains(catPath)) {
                   final subCat =
                       CategoryItem(name: sub, parent: parent, type: catType);
                   newCats.add(subCat);
                   allCats.add(subCat);
-                  knownCatPaths.add(finalCat);
+                  knownCatPaths.add(catPath);
                 }
               } else {
-                if (!knownCatPaths.contains(finalCat)) {
+                if (!knownCatPaths.contains(catPath)) {
                   final topCat =
-                      CategoryItem(name: finalCat, parent: null, type: catType);
+                      CategoryItem(name: catPath, parent: null, type: catType);
                   newCats.add(topCat);
                   allCats.add(topCat);
-                  knownCatPaths.add(finalCat);
+                  knownCatPaths.add(catPath);
                 }
+              }
+            }
+
+            if (!isTransfer) {
+              if (builtSplits != null) {
+                for (final bs in builtSplits) {
+                  ensureCatRegistered(bs.cat, bs.amt);
+                }
+              } else if (finalCat.isNotEmpty) {
+                ensureCatRegistered(finalCat, qAmt);
               }
             }
 
@@ -2111,6 +2293,7 @@ class QIFImporter {
                   amt: qAmt,
                   rec: qRec,
                   xfer: isTransfer ? 'xfer' : null,
+                  splits: builtSplits,
                 ),
               );
             }
@@ -2122,6 +2305,10 @@ class QIFImporter {
           qMemo = '';
           qCat = '';
           qRec = false;
+          qSplits.clear();
+          qCurSplitCat = '';
+          qCurSplitMemo = '';
+          qCurSplitAmt = null;
         }
         continue;
       }
@@ -2163,6 +2350,16 @@ class QIFImporter {
             break;
           case 'L':
             qCat = _normalizeImportCategoryString(value);
+            break;
+          case 'S':
+            flushCurrentQifSplit();
+            qCurSplitCat = _normalizeImportCategoryString(value);
+            break;
+          case 'E':
+            qCurSplitMemo = value;
+            break;
+          case r'$':
+            qCurSplitAmt = parseAmountCents(value);
             break;
           case 'C':
             final uVal = value.toUpperCase();

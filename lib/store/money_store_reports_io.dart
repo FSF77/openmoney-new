@@ -48,7 +48,7 @@ extension MoneyStoreReportsIo on MoneyStore {
         return false;
       }
       if (tx.xfer != null || tx.peer != null) return false;
-      if (!isCategoryIncludedInReports(tx.cat)) return false;
+      if (!tx.isSplit && !isCategoryIncludedInReports(tx.cat)) return false;
       switch (statusFilter) {
         case CashFlowStatusFilter.all:
           break;
@@ -75,25 +75,27 @@ extension MoneyStoreReportsIo on MoneyStore {
 
     ({List<CategoryGroupStat> groups, int grandTotal}) buildSection(
         bool positive) {
-      final filtered =
-          txs.where((t) => positive ? t.amt > 0 : t.amt < 0).toList();
       final map = <String, ({int total, Map<String, int> subs})>{};
       int grand = 0;
 
-      for (final t in filtered) {
-        final v = convertToReport(t, t.amt.abs());
-        grand += v;
-        final parts =
-            t.cat.isEmpty ? ['Sem categoria'] : t.cat.split(kCategorySep);
-        final top = parts[0];
-        final prev = map[top] ?? (total: 0, subs: <String, int>{});
-        final newTotal = prev.total + v;
-        final subs = Map<String, int>.from(prev.subs);
-        if (parts.length > 1) {
-          final sub = parts[1];
-          subs[sub] = (subs[sub] ?? 0) + v;
+      for (final t in txs) {
+        for (final s in t.effectiveSplits) {
+          if (!isCategoryIncludedInReports(s.cat)) continue;
+          if (positive ? s.amt <= 0 : s.amt >= 0) continue;
+          final v = convertToReport(t, s.amt.abs());
+          grand += v;
+          final parts =
+              s.cat.isEmpty ? ['Sem categoria'] : s.cat.split(kCategorySep);
+          final top = parts[0];
+          final prev = map[top] ?? (total: 0, subs: <String, int>{});
+          final newTotal = prev.total + v;
+          final subs = Map<String, int>.from(prev.subs);
+          if (parts.length > 1) {
+            final sub = parts[1];
+            subs[sub] = (subs[sub] ?? 0) + v;
+          }
+          map[top] = (total: newTotal, subs: subs);
         }
-        map[top] = (total: newTotal, subs: subs);
       }
 
       final groups = map.entries.map((entry) {
@@ -139,11 +141,14 @@ extension MoneyStoreReportsIo on MoneyStore {
     } else {
       for (final t in txs) {
         final fromCur = accById(t.acc)?.effectiveCurrency ?? 'BRL';
-        final conv = convertToBase(t.amt.abs(), fromCur, txRateToBrl: t.rate);
-        if (t.amt > 0) {
-          incInBase += conv;
-        } else if (t.amt < 0) {
-          expInBase += conv;
+        for (final s in t.effectiveSplits) {
+          if (!isCategoryIncludedInReports(s.cat)) continue;
+          final conv = convertToBase(s.amt.abs(), fromCur, txRateToBrl: t.rate);
+          if (s.amt > 0) {
+            incInBase += conv;
+          } else if (s.amt < 0) {
+            expInBase += conv;
+          }
         }
       }
     }
@@ -987,15 +992,16 @@ extension MoneyStoreReportsIo on MoneyStore {
           categoryFilter.isNotEmpty &&
           categoryFilter != 'all') {
         if (categoryFilter == '__uncategorized__') {
-          if (tx.cat.trim().isNotEmpty) continue;
+          if (tx.isSplit || tx.cat.trim().isNotEmpty) continue;
         } else {
           final normFilter = removeDiacritics(categoryFilter).toLowerCase();
-          final normTxCat = removeDiacritics(tx.cat).toLowerCase();
-          if (normTxCat != normFilter &&
-              !normTxCat.startsWith('$normFilter:') &&
-              !normTxCat.startsWith('$normFilter ›')) {
-            continue;
-          }
+          final matchesAnySplit = tx.effectiveSplits.any((s) {
+            final normTxCat = removeDiacritics(s.cat).toLowerCase();
+            return normTxCat == normFilter ||
+                normTxCat.startsWith('$normFilter:') ||
+                normTxCat.startsWith('$normFilter ›');
+          });
+          if (!matchesAnySplit) continue;
         }
       }
 

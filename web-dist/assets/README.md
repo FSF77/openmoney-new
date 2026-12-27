@@ -15,9 +15,9 @@
 
 | Plataforma | Versão | Pacote / Instalador | Tamanho | Data |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **macOS** | **v2026.12.24** (Build 233) | [⬇️ Baixar OpenMoney-macOS-2026.12.24.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.24.zip) | ~13 MB | 24/12/2026 |
-| 🪟 **Windows** | **v2026.12.24** (Build 233) | [⬇️ Baixar OpenMoney-Windows-2026.12.24.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.24.zip) | ~15 MB | 24/12/2026 |
-| 🌐 **Web** | **v2026.12.24** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 24/12/2026 |
+| 🍏 **macOS** | **v2026.12.27** (Build 234) | [⬇️ Baixar OpenMoney-macOS-2026.12.27.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.27.zip) | ~13 MB | 27/12/2026 |
+| 🪟 **Windows** | **v2026.12.27** (Build 234) | [⬇️ Baixar OpenMoney-Windows-2026.12.27.zip](https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.27.zip) | ~15 MB | 27/12/2026 |
+| 🌐 **Web** | **v2026.12.27** | [🚀 Acessar App Web (openmoney.app.br)](https://openmoney.app.br) | — | 27/12/2026 |
 ### ⚡ Instalação Rápida via Terminal / PowerShell
 
 - **macOS** (Terminal):
@@ -945,6 +945,7 @@ OpenMoneyFlutter/
 - [ADR 044: Abas de Múltiplas Bases e Contas no Desktop](docs/adr/044-desktop-workspace-tabs.md)
 - [ADR 045: Motor de Inteligência Tributária, Apuração de DARF e Espelho Anual do IRPF](docs/adr/045-tax-intelligence-and-irpf-engine.md)
 - [ADR 046: Modo Empresa (PJ) com Faturamento Bruto, Simples Nacional (DAS) e Fator R Isolado por Base](docs/adr/046-pj-simples-nacional-gross-billing-and-fator-r.md)
+- [ADR 047: Rateio de Lançamentos em Múltiplas Categorias (Split Transactions)](docs/adr/047-split-transactions-multiple-categories.md)
 
 ---
 

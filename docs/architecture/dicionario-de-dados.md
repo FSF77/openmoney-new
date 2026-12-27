@@ -188,6 +188,7 @@ Representa um registro contábil de movimentação financeira (despesa, receita,
 | `rate` | `Double?` | Não | `null` | Taxa de câmbio histórica gravada para a transação (**sempre normalizada como `moeda da conta → BRL`**), independente da `baseCurrency` ativa. Omitida quando a conta é `BRL`. | Preserva conversões históricas (PTAX/AwesomeAPI ou câmbio de transferência da época) em relatórios e fluxo de caixa. |
 | `tags` | `List<String>?` | Não | `null` | Lista de etiquetas livres (`#tags`) vinculadas à transação como complemento à categoria. Omitida do JSON quando nula ou vazia. | Indexada para filtros e busca textual; catalogada em `Database.tags`. |
 | `fitid` | `String?` | Não | `null` | Identificador determinístico do evento OFX (`<FITID>\|YYYY-MM-DD\|amtCents[\|#occ]`) vinculado durante conciliação bancária ou de fatura. Omitido do JSON quando nulo ou vazio. | Garante idempotência contra duplicidades em reimportações OFX sem conflitar IOF/estornos com `<FITID>` compartilhado. |
+| `splits` | `List<TransactionSplit>?` | Não | `null` | Lista opcional de fatias de rateio em múltiplas categorias (`{cat, amt, memo?}`). Omitida do JSON quando nula ou vazia. | Quando presente (`>= 2` itens), `cat` assume `"Múltiplas categorias"` e `sum(splits.amt) == amt` (suporta sinais mistos). |
 
 ---
 
@@ -208,6 +209,7 @@ Define automações de receitas e despesas que se repetem periodicamente no temp
 | `amt` | `Int` | Sim | `0` | Valor em centavos inteiros atribuído a cada ocorrência futura. | Valor financeiro com sinal. |
 | `nextSeq` | `Int` | Sim | `1` | Contador incremental da próxima ocorrência a ser materializada no livro-razão. | Previne emissão duplicada do mesmo ciclo. |
 | `end` | `String?` | Não | `null` | Data limite opcional (`YYYY-MM-DD`) para encerramento automático da recorrência. | Se presente, interrompe a geração após ultrapassar esta data. |
+| `splits` | `List<TransactionSplit>?` | Não | `null` | Lista opcional de fatias de rateio propagadas para cada ocorrência gerada por `syncRecs()`. | Omitida do JSON quando nula ou vazia; mesma estrutura de `Transaction.splits`. |
 
 ---
 

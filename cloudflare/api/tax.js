@@ -1,5 +1,6 @@
 import {
   computePortfolioJs,
+  getEffectiveSplitsJs,
   isAnbimaBusinessDayJs,
   regressiveIrRateJs,
   pensionRegressiveIrRateJs,
@@ -713,9 +714,12 @@ export function computeTaxOptimizationJs(db, asOfDateIso, options = {}) {
     if (!String(tx.date || "").startsWith(prefix)) continue;
     if (tx.xfer || tx.peer) continue;
     if (!isAccountInScopeJs(accById.get(tx.acc), scope)) continue;
-    const cat = catMap.get(tx.cat);
-    if (effectiveIrpfTagJs(cat) === "taxableIncome") {
-      autoTaxableIncome += Number(tx.amt);
+    for (const s of getEffectiveSplitsJs(tx)) {
+      if (Number(s.amt) <= 0) continue;
+      const cat = catMap.get(s.cat);
+      if (effectiveIrpfTagJs(cat) === "taxableIncome") {
+        autoTaxableIncome += Number(s.amt);
+      }
     }
   }
   const taxableIncomeCents =
@@ -917,16 +921,18 @@ export function computeIrpfAnnualReportJs(db, year, options = {}) {
     if (!tx.rec || !String(tx.date || "").startsWith(yearPrefix)) continue;
     if (tx.xfer || tx.peer) continue;
     if (!isAccountInScopeJs(accById.get(tx.acc), scope)) continue;
-    const tag = effectiveIrpfTagJs(catMap.get(tx.cat));
-    const amt = Number(tx.amt) || 0;
-    if (amt > 0 && tag === "taxableIncome") {
-      taxableIncomes.push({ sourceName: tx.payee || "Não informado", categoryLabel: tx.cat, totalCents: amt });
-    } else if (amt > 0 && tag === "exemptIncome") {
-      exemptIncomes.push({ rfbCode: "09", sourceName: tx.payee || "Não informado", categoryLabel: tx.cat, totalCents: amt });
-    } else if (amt < 0 && ["health", "education", "alimony", "inss"].includes(tag)) {
-      deductiblePayments.push({ tag, payee: tx.payee || "Não informado", categoryPath: tx.cat, totalCents: Math.abs(amt) });
-    } else if (amt < 0 && tag === "donation") {
-      donations.push({ rfbCode: "80", payee: tx.payee || "Não informado", categoryPath: tx.cat, totalCents: Math.abs(amt) });
+    for (const s of getEffectiveSplitsJs(tx)) {
+      const tag = effectiveIrpfTagJs(catMap.get(s.cat));
+      const amt = Number(s.amt) || 0;
+      if (amt > 0 && tag === "taxableIncome") {
+        taxableIncomes.push({ sourceName: tx.payee || "Não informado", categoryLabel: s.cat, totalCents: amt });
+      } else if (amt > 0 && tag === "exemptIncome") {
+        exemptIncomes.push({ rfbCode: "09", sourceName: tx.payee || "Não informado", categoryLabel: s.cat, totalCents: amt });
+      } else if (amt < 0 && ["health", "education", "alimony", "inss"].includes(tag)) {
+        deductiblePayments.push({ tag, payee: tx.payee || "Não informado", categoryPath: s.cat, totalCents: Math.abs(amt) });
+      } else if (amt < 0 && tag === "donation") {
+        donations.push({ rfbCode: "80", payee: tx.payee || "Não informado", categoryPath: s.cat, totalCents: Math.abs(amt) });
+      }
     }
   }
 

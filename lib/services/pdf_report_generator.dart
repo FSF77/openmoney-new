@@ -792,7 +792,9 @@ class PdfReportGenerator {
         );
       }
       doc.drawText(
-        t.cat,
+        t.isSplit
+            ? '${t.displayCategorySummary}: ${t.splits!.map((s) => s.cat).join(", ")}'
+            : t.cat,
         margin + 305,
         y,
         fontSize: 7.8,
@@ -1149,7 +1151,9 @@ class PdfReportGenerator {
         );
       }
       doc.drawText(
-        t.cat.isEmpty ? 'Sem categoria' : t.cat,
+        t.isSplit
+            ? t.displayCategorySummary
+            : (t.cat.isEmpty ? 'Sem categoria' : t.cat),
         margin + 355,
         y,
         fontSize: 7.8,

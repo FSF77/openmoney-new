@@ -30,6 +30,7 @@ class _BatchEditTransactionsModalState
 
   bool _applyCategory = false;
   String _selectedCategory = '';
+  bool _preserveSplitCategories = true;
 
   bool _applyTags = false;
   BatchTagMode _tagMode = BatchTagMode.add;
@@ -202,6 +203,7 @@ class _BatchEditTransactionsModalState
       payee: _payeeCtrl.text,
       applyCategory: _applyCategory && !_isMixedTypes,
       category: _selectedCategory,
+      preserveSplitCategories: _preserveSplitCategories,
       applyTags: _applyTags,
       tagMode: _tagMode,
       tags: _tags,
@@ -436,15 +438,42 @@ class _BatchEditTransactionsModalState
                                 ],
                               ),
                             )
-                          : CategorySelectFormField(
-                              store: store,
-                              categoryType: allowedCatType,
-                              currentSelection: _selectedCategory,
-                              allowTransfers: false,
-                              labelText: 'Categoria',
-                              onChanged: (val) {
-                                setState(() => _selectedCategory = val);
-                              },
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                CategorySelectFormField(
+                                  store: store,
+                                  categoryType: allowedCatType,
+                                  currentSelection: _selectedCategory,
+                                  allowTransfers: false,
+                                  labelText: 'Categoria',
+                                  onChanged: (val) {
+                                    setState(() => _selectedCategory = val);
+                                  },
+                                ),
+                                if (store.db.txs.any((t) =>
+                                    widget.selectedIds.contains(t.id) &&
+                                    t.isSplit)) ...[
+                                  const SizedBox(height: 8),
+                                  CheckboxListTile(
+                                    value: _preserveSplitCategories,
+                                    onChanged: (v) => setState(() =>
+                                        _preserveSplitCategories = v ?? true),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    controlAffinity:
+                                        ListTileControlAffinity.leading,
+                                    title: const Text(
+                                      'Manter rateios existentes intactos',
+                                      style: TextStyle(fontSize: 12.5),
+                                    ),
+                                    subtitle: const Text(
+                                      'Desmarque para substituir lançamentos rateados pela nova categoria única.',
+                                      style: TextStyle(fontSize: 11),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                     ),
 

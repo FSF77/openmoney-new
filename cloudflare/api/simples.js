@@ -1,4 +1,4 @@
-import { isAnbimaBusinessDayJs } from "./finance.js";
+import { getEffectiveSplitsJs, isAnbimaBusinessDayJs } from "./finance.js";
 
 export const SUBLIMIT_CENTS_JS = 360000000; // R$ 3.600.000,00
 export const SIMPLES_LIMIT_CENTS_JS = 480000000; // R$ 4.800.000,00
@@ -439,38 +439,40 @@ export function computePjProfitSummaryJs(db, year, selectedMonthYM) {
   for (const t of Array.isArray(db?.txs) ? db.txs : []) {
     if (!t || isTransferTransactionJs(t)) continue;
     if (!String(t.date || "").startsWith(yearPrefix)) continue;
-    const amt = Number(t.amt || 0);
-    if (amt > 0) {
-      if (!invoiceLinkedTxIds.has(t.id) && (!billingCat || t.cat !== billingCat)) {
-        otherFinancialIncomeCents += amt;
-      }
-      continue;
-    }
-    if (amt >= 0) continue;
-    if (excludedTxIds.has(t.id)) continue;
-    if (profitCat && t.cat === profitCat) continue;
-    if (proLaboreCat && t.cat === proLaboreCat) continue;
     const lowerText = `${t.payee || ""} ${t.memo || ""}`.toLowerCase();
-    if (dasCat && t.cat === dasCat) {
-      if (dasCat !== "Impostos e Taxas" ||
-          lowerText.includes("das") ||
-          lowerText.includes("simples") ||
-          lowerText.includes("pgdas")) {
+    for (const s of getEffectiveSplitsJs(t)) {
+      const amt = Number(s.amt || 0);
+      if (amt > 0) {
+        if (!invoiceLinkedTxIds.has(t.id) && (!billingCat || s.cat !== billingCat)) {
+          otherFinancialIncomeCents += amt;
+        }
         continue;
       }
-    }
-    if (inssCat && t.cat === inssCat) {
-      if (inssCat !== "Impostos e Taxas" ||
-          lowerText.includes("inss") ||
-          lowerText.includes("gps") ||
-          lowerText.includes("irrf") ||
-          lowerText.includes("pro-labore") ||
-          lowerText.includes("pró-labore") ||
-          lowerText.includes("darf")) {
-        continue;
+      if (amt >= 0) continue;
+      if (excludedTxIds.has(t.id)) continue;
+      if (profitCat && s.cat === profitCat) continue;
+      if (proLaboreCat && s.cat === proLaboreCat) continue;
+      if (dasCat && s.cat === dasCat) {
+        if (dasCat !== "Impostos e Taxas" ||
+            lowerText.includes("das") ||
+            lowerText.includes("simples") ||
+            lowerText.includes("pgdas")) {
+          continue;
+        }
       }
+      if (inssCat && s.cat === inssCat) {
+        if (inssCat !== "Impostos e Taxas" ||
+            lowerText.includes("inss") ||
+            lowerText.includes("gps") ||
+            lowerText.includes("irrf") ||
+            lowerText.includes("pro-labore") ||
+            lowerText.includes("pró-labore") ||
+            lowerText.includes("darf")) {
+          continue;
+        }
+      }
+      estimatedOperatingExpensesCents += Math.abs(amt);
     }
-    estimatedOperatingExpensesCents += Math.abs(amt);
   }
 
   let annualDasEffectiveCents = 0;

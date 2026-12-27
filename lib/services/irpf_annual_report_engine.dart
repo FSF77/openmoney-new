@@ -204,52 +204,54 @@ class IrpfAnnualReportEngine {
       final acc = accById[tx.acc];
       if (!TaxDarfEngine.isAccountInScope(acc, scope)) continue;
 
-      final cat = catByPath[tx.cat];
-      final tag = cat?.effectiveIrpfTag ?? IrpfCategoryTag.none;
       final payee = tx.payee.trim().isNotEmpty ? tx.payee.trim() : 'Não informado';
+      for (final s in tx.effectiveSplits) {
+        final cat = catByPath[s.cat];
+        final tag = cat?.effectiveIrpfTag ?? IrpfCategoryTag.none;
 
-      if (tx.amt > 0) {
-        if (tag == IrpfCategoryTag.taxableIncome) {
-          final k = '${tx.cat}::$payee';
-          final cur = taxableMap[k];
-          taxableMap[k] = (
-            cat: tx.cat,
-            source: payee,
-            total: (cur?.total ?? 0) + tx.amt,
+        if (s.amt > 0) {
+          if (tag == IrpfCategoryTag.taxableIncome) {
+            final k = '${s.cat}::$payee';
+            final cur = taxableMap[k];
+            taxableMap[k] = (
+              cat: s.cat,
+              source: payee,
+              total: (cur?.total ?? 0) + s.amt,
+              count: (cur?.count ?? 0) + 1,
+            );
+          } else if (tag == IrpfCategoryTag.exemptIncome) {
+            final k = '09::${s.cat}::$payee';
+            final cur = exemptMap[k];
+            exemptMap[k] = (
+              code: '09',
+              cat: 'Lucros e Dividendos Recebidos (${s.cat})',
+              source: payee,
+              cnpj: '',
+              total: (cur?.total ?? 0) + s.amt,
+              count: (cur?.count ?? 0) + 1,
+            );
+          }
+        } else if (s.amt < 0 && tag.isDeductibleExpense) {
+          final k = '${tag.name}::${s.cat}::$payee';
+          final cur = deductibleMap[k];
+          deductibleMap[k] = (
+            tag: tag,
+            cat: s.cat,
+            payee: payee,
+            cnpj: '',
+            total: (cur?.total ?? 0) + s.amt.abs(),
             count: (cur?.count ?? 0) + 1,
           );
-        } else if (tag == IrpfCategoryTag.exemptIncome) {
-          final k = '09::${tx.cat}::$payee';
-          final cur = exemptMap[k];
-          exemptMap[k] = (
-            code: '09',
-            cat: 'Lucros e Dividendos Recebidos (${tx.cat})',
-            source: payee,
-            cnpj: '',
-            total: (cur?.total ?? 0) + tx.amt,
+        } else if (s.amt < 0 && tag == IrpfCategoryTag.donation) {
+          final k = 'donation::${s.cat}::$payee';
+          final cur = donationMap[k];
+          donationMap[k] = (
+            cat: s.cat,
+            payee: payee,
+            total: (cur?.total ?? 0) + s.amt.abs(),
             count: (cur?.count ?? 0) + 1,
           );
         }
-      } else if (tx.amt < 0 && tag.isDeductibleExpense) {
-        final k = '${tag.name}::${tx.cat}::$payee';
-        final cur = deductibleMap[k];
-        deductibleMap[k] = (
-          tag: tag,
-          cat: tx.cat,
-          payee: payee,
-          cnpj: '',
-          total: (cur?.total ?? 0) + tx.amt.abs(),
-          count: (cur?.count ?? 0) + 1,
-        );
-      } else if (tx.amt < 0 && tag == IrpfCategoryTag.donation) {
-        final k = 'donation::${tx.cat}::$payee';
-        final cur = donationMap[k];
-        donationMap[k] = (
-          cat: tx.cat,
-          payee: payee,
-          total: (cur?.total ?? 0) + tx.amt.abs(),
-          count: (cur?.count ?? 0) + 1,
-        );
       }
     }
 

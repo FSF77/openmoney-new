@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/openmoney_models.dart';
 import '../../services/bank_logo_registry.dart';
 import '../../services/category_icon_registry.dart';
+import 'transaction_splits_editor.dart';
 import '../../store/money_store.dart';
 import '../modals/transaction_modal.dart';
 import '../theme/liquid_glass.dart';
@@ -381,7 +382,19 @@ class _DatagridTransactionTableState extends State<DatagridTransactionTable> {
                             // Categoria
                             Expanded(
                               flex: 3,
-                              child: Row(
+                              child: tx.isSplit
+                                  ? Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: SplitCategoryBadge(
+                                        tx: tx,
+                                        currencyCode: widget.store
+                                                .accById(tx.acc)
+                                                ?.effectiveCurrency ??
+                                            widget.store.baseCurrency,
+                                        fontSize: 11.5,
+                                      ),
+                                    )
+                                  : Row(
                                 children: [
                                   if (tx.cat.isNotEmpty || tx.peer != null) ...[
                                     CategoryIconBadge(

@@ -198,7 +198,7 @@ class AnalyticsEngine {
       if (isTransferTransaction(t)) continue;
 
       // Categorias incluídas em relatórios: rigorosamente igual ao relatório contábil
-      if (!store.isCategoryIncludedInReports(t.cat)) continue;
+      if (!t.isSplit && !store.isCategoryIncludedInReports(t.cat)) continue;
 
       // Status de conciliação (Conciliados vs Não conciliados)
       switch (f.statusFilter) {
@@ -221,48 +221,56 @@ class AnalyticsEngine {
         if (ym.compareTo(f.fromYM) < 0 || ym.compareTo(f.toYM) > 0) continue;
       }
 
-      final parts =
-          t.cat.isEmpty ? ['Sem categoria'] : t.cat.split(kCategorySep);
-      final topCat = parts[0];
-      final subCat = parts.length > 1 ? parts[1] : null;
+      bool countedPayeeForTx = false;
+      for (final s in t.effectiveSplits) {
+        if (!store.isCategoryIncludedInReports(s.cat)) continue;
 
-      if (f.categoryTop != null && topCat != f.categoryTop) {
-        continue;
-      }
+        final parts =
+            s.cat.isEmpty ? ['Sem categoria'] : s.cat.split(kCategorySep);
+        final topCat = parts[0];
+        final subCat = parts.length > 1 ? parts[1] : null;
 
-      final v = conv(t, t.amt);
-      if (v > 0) {
-        inc[ym] = (inc[ym] ?? 0) + v;
-      } else if (v < 0) {
-        final a = -v;
-        exp[ym] = (exp[ym] ?? 0) + a;
-        final inCurrent =
-            ym.compareTo(f.fromYM) >= 0 && ym.compareTo(f.toYM) <= 0;
-        if (inCurrent) {
-          catTotals[topCat] = (catTotals[topCat] ?? 0) + a;
-          if (subCat != null) {
-            final m = catSubs.putIfAbsent(topCat, () => <String, int>{});
-            m[subCat] = (m[subCat] ?? 0) + a;
-          }
-          final key =
-              FinancialInsightsEngine.normalizePayeeForGrouping(t.payee);
-          if (key.isNotEmpty) {
-            payeeTotals[key] = (payeeTotals[key] ?? 0) + a;
-            payeeCounts[key] = (payeeCounts[key] ?? 0) + 1;
-            payeeNames.putIfAbsent(key, () => t.payee.trim());
-          }
-          if (t.recId != null || t.pn != null) fixedExpense += a;
-        } else {
-          prevCatTotals[topCat] = (prevCatTotals[topCat] ?? 0) + a;
+        if (f.categoryTop != null && topCat != f.categoryTop) {
+          continue;
         }
-        if (ym == f.toYM) {
-          budgetSpent[topCat] = (budgetSpent[topCat] ?? 0) + a;
-          if (subCat != null) {
-            final k = '$topCat$kCategorySep$subCat';
-            budgetSpent[k] = (budgetSpent[k] ?? 0) + a;
+
+        final v = conv(t, s.amt);
+        if (v > 0) {
+          inc[ym] = (inc[ym] ?? 0) + v;
+        } else if (v < 0) {
+          final a = -v;
+          exp[ym] = (exp[ym] ?? 0) + a;
+          final inCurrent =
+              ym.compareTo(f.fromYM) >= 0 && ym.compareTo(f.toYM) <= 0;
+          if (inCurrent) {
+            catTotals[topCat] = (catTotals[topCat] ?? 0) + a;
+            if (subCat != null) {
+              final m = catSubs.putIfAbsent(topCat, () => <String, int>{});
+              m[subCat] = (m[subCat] ?? 0) + a;
+            }
+            final key =
+                FinancialInsightsEngine.normalizePayeeForGrouping(t.payee);
+            if (key.isNotEmpty) {
+              payeeTotals[key] = (payeeTotals[key] ?? 0) + a;
+              if (!countedPayeeForTx) {
+                payeeCounts[key] = (payeeCounts[key] ?? 0) + 1;
+                countedPayeeForTx = true;
+              }
+              payeeNames.putIfAbsent(key, () => t.payee.trim());
+            }
+            if (t.recId != null || t.pn != null) fixedExpense += a;
+          } else {
+            prevCatTotals[topCat] = (prevCatTotals[topCat] ?? 0) + a;
           }
-          if (t.date.length >= 10) {
-            daily[t.date] = (daily[t.date] ?? 0) + a;
+          if (ym == f.toYM) {
+            budgetSpent[topCat] = (budgetSpent[topCat] ?? 0) + a;
+            if (subCat != null) {
+              final k = '$topCat$kCategorySep$subCat';
+              budgetSpent[k] = (budgetSpent[k] ?? 0) + a;
+            }
+            if (t.date.length >= 10) {
+              daily[t.date] = (daily[t.date] ?? 0) + a;
+            }
           }
         }
       }

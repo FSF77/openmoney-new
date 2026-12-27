@@ -166,9 +166,10 @@ class _CategoryDrillDownDialogState extends State<_CategoryDrillDownDialog> {
       }
 
       if (hasCat) {
-        final matchesCat = affected.contains(t.cat) ||
-            t.cat == catPath ||
-            t.cat.startsWith(prefix);
+        final matchesCat = t.effectiveSplits.any((s) =>
+            affected.contains(s.cat) ||
+            s.cat == catPath ||
+            s.cat.startsWith(prefix));
         if (!matchesCat) return false;
       } else if (widget.categoryTypeFilter != null) {
         if (t.xfer != null) return false;
@@ -200,11 +201,15 @@ class _CategoryDrillDownDialogState extends State<_CategoryDrillDownDialog> {
         final p = t.payee.toLowerCase();
         final m = t.memo.toLowerCase();
         final c = t.cat.toLowerCase();
+        final sc = t.isSplit
+            ? t.splits!.map((s) => '${s.cat} ${s.memo ?? ""}').join(' ').toLowerCase()
+            : '';
         final accName =
             (widget.store.accById(t.acc)?.name ?? '').toLowerCase();
         if (!p.contains(q) &&
             !m.contains(q) &&
             !c.contains(q) &&
+            !sc.contains(q) &&
             !accName.contains(q)) {
           return false;
         }
@@ -345,11 +350,43 @@ class _CategoryDrillDownDialogState extends State<_CategoryDrillDownDialog> {
     final txs = _buildFilteredTransactions();
     final targetCur = widget.store.targetCurrencyForAccounts(
         widget.accountFilterIds);
+    final hasCat = widget.categoryPath != null && widget.categoryPath!.isNotEmpty;
+    final affectedForTotal = hasCat
+        ? widget.store.affectedCategoryPaths(widget.categoryPath!)
+        : const <String>{};
+    final prefixForTotal = hasCat ? '${widget.categoryPath!}$kCategorySep' : '';
+    int effectiveAmtForTx(Transaction t) {
+      if (!hasCat || !t.isSplit) return t.amt;
+      int sum = 0;
+      for (final s in t.splits!) {
+        if (affectedForTotal.contains(s.cat) ||
+            s.cat == widget.categoryPath ||
+            s.cat.startsWith(prefixForTotal)) {
+          sum += s.amt;
+        }
+      }
+      return sum;
+    }
+
     final totalCents = txs.fold<int>(
       0,
-      (s, t) => s + widget.store.convertTxToCurrency(t, targetCur),
+      (s, t) {
+        final raw = effectiveAmtForTx(t);
+        if (raw == t.amt) {
+          return s + widget.store.convertTxToCurrency(t, targetCur);
+        }
+        final fromCur = widget.store.accById(t.acc)?.effectiveCurrency ?? 'BRL';
+        if (fromCur == targetCur) return s + raw;
+        final baseCents = widget.store.convertToBase(raw, fromCur, txRateToBrl: t.rate);
+        return s +
+            convertCents(
+              baseCents,
+              fromCurrency: widget.store.baseCurrency,
+              toCurrency: targetCur,
+              rates: widget.store.db.rates,
+            );
+      },
     );
-    final hasCat = widget.categoryPath != null && widget.categoryPath!.isNotEmpty;
     final hasTag = widget.tagFilter != null && widget.tagFilter!.isNotEmpty;
     final hasPayee =
         widget.payeeFilter != null && widget.payeeFilter!.trim().isNotEmpty;
@@ -885,16 +922,36 @@ class _CategoryDrillDownDialogState extends State<_CategoryDrillDownDialog> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            trailing: Text(
-                              formatCurrency(t.amt, txCur),
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                                color: t.amt >= 0
-                                    ? colors.income
-                                    : colors.expense,
-                              ),
-                            ),
+                            trailing: Builder(builder: (context) {
+                              final displayAmt = effectiveAmtForTx(t);
+                              final isPartialSplit =
+                                  hasCat && t.isSplit && displayAmt != t.amt;
+                              return Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    formatCurrency(displayAmt, txCur),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                      color: displayAmt >= 0
+                                          ? colors.income
+                                          : colors.expense,
+                                    ),
+                                  ),
+                                  if (isPartialSplit)
+                                    Text(
+                                      'Fatia de ${formatCurrency(t.amt, txCur)}',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: colors.textMuted,
+                                      ),
+                                    ),
+                                ],
+                              );
+                            }),
                             onTap: () {
                               Navigator.pop(context);
                               showTransactionEditModal(
