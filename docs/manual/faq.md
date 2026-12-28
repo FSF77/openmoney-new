@@ -539,10 +539,10 @@ Sim. Na aba **Lucros & Sócios** do módulo **Empresa & Simples (DAS)**, você r
 
 ### Como dividir (ratear) um único lançamento em múltiplas categorias?
 Ao criar, editar ou copiar uma despesa ou receita (não disponível para transferências), clique no botão **Ratear** ao lado do campo de categoria:
-- **Feche o total automaticamente:** Informe cada categoria, valor e nota opcional da fatia; o rodapé mostra o total rateado e o saldo restante em tempo real, com atalhos para **Dividir igual**, **Preencher restante** ou **Usar soma como total**.
+- **Feche o total automaticamente:** Informe cada categoria, valor e nota opcional da fatia; se o campo **Valor** principal ainda estiver vazio, ele é preenchido automaticamente com a soma das fatias em tempo real. Você também pode digitar contas no valor da fatia (ex.: `10+10` → `20,00`), usar o ícone da **calculadora** em cada linha, ou os atalhos **Dividir igual**, **Preencher restante** e **Usar soma como total**.
 - **Sinais mistos (ex.: holerite):** Cada linha herda o sinal do lançamento, mas você pode clicar no botão **`−` / `+`** da fatia para combinar entradas e descontos no mesmo lançamento (ex.: `+Salário −INSS −IRRF`).
 - **Parcelamentos e Recorrências:** Lançamentos parcelados distribuem cada fatia proporcionalmente entre as parcelas, e recorrências preservam o rateio nos ciclos futuros.
-- **Relatórios, Orçamentos, IRPF e CSV:** Todos os relatórios, Fluxo de Caixa, Gráficos, Limite de Gastos, Previsões e IRPF contabilizam cada fatia na sua respectiva categoria. Na exportação CSV, cada fatia sai em sua própria linha com as colunas finais **`ID Rateio`** e **`Nota Rateio`** para permitir Tabelas Dinâmicas e reimportação exata (round-trip).
+- **Relatórios, Orçamentos, Previsões, IRPF e CSV:** Todos os relatórios, Fluxo de Caixa, Gráficos, Limite de Gastos, Previsões (abatendo e exibindo o valor exato da fatia na lista de detalhamento) e IRPF contabilizam cada fatia na sua respectiva categoria. Na exportação CSV, cada fatia sai em sua própria linha com as colunas finais **`ID Rateio`** e **`Nota Rateio`** para permitir Tabelas Dinâmicas e reimportação exata (round-trip).
 
 ### Como compilar, testar e publicar releases oficiais?
 ```bash

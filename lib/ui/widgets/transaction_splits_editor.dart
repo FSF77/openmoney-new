@@ -4,11 +4,13 @@ import '../../services/math_expression_evaluator.dart';
 import '../../store/money_store.dart';
 import '../theme/liquid_glass.dart';
 import 'category_select_form_field.dart';
+import 'mini_calculator_dialog.dart';
 
 class _SplitRowState {
   String cat;
   bool isExpense;
   final TextEditingController amtCtrl;
+  final FocusNode amtFocus;
   final TextEditingController memoCtrl;
 
   _SplitRowState({
@@ -17,10 +19,12 @@ class _SplitRowState {
     required String amtText,
     required String memoText,
   })  : amtCtrl = TextEditingController(text: amtText),
+        amtFocus = FocusNode(),
         memoCtrl = TextEditingController(text: memoText);
 
   void dispose() {
     amtCtrl.dispose();
+    amtFocus.dispose();
     memoCtrl.dispose();
   }
 }
@@ -60,7 +64,7 @@ class _TransactionSplitsEditorState extends State<TransactionSplitsEditor> {
     if (widget.initialSplits.isNotEmpty) {
       for (final s in widget.initialSplits) {
         final isExp = s.amt == 0 ? widget.defaultIsExpense : s.amt < 0;
-        _rows.add(_SplitRowState(
+        _rows.add(_createRow(
           cat: s.cat,
           isExpense: isExp,
           amtText: s.amt != 0 ? formatInputCents(s.amt.abs()) : '',
@@ -69,13 +73,13 @@ class _TransactionSplitsEditorState extends State<TransactionSplitsEditor> {
       }
     } else {
       final defCat = _defaultCategoryFor(widget.defaultIsExpense);
-      _rows.add(_SplitRowState(
+      _rows.add(_createRow(
         cat: defCat,
         isExpense: widget.defaultIsExpense,
         amtText: '',
         memoText: '',
       ));
-      _rows.add(_SplitRowState(
+      _rows.add(_createRow(
         cat: defCat,
         isExpense: widget.defaultIsExpense,
         amtText: '',
@@ -124,12 +128,44 @@ class _TransactionSplitsEditorState extends State<TransactionSplitsEditor> {
     widget.onChanged(_buildSplits());
   }
 
+  _SplitRowState _createRow({
+    required String cat,
+    required bool isExpense,
+    required String amtText,
+    required String memoText,
+  }) {
+    final row = _SplitRowState(
+      cat: cat,
+      isExpense: isExpense,
+      amtText: amtText,
+      memoText: memoText,
+    );
+    row.amtFocus.addListener(() {
+      if (!row.amtFocus.hasFocus) {
+        _evaluateRowAmount(row);
+      }
+    });
+    return row;
+  }
+
+  void _evaluateRowAmount(_SplitRowState row) {
+    final evaluated =
+        MathExpressionEvaluator.evaluateToFormatted(row.amtCtrl.text);
+    if (evaluated != null && evaluated != row.amtCtrl.text) {
+      if (!mounted) return;
+      setState(() {
+        row.amtCtrl.text = evaluated;
+      });
+      _emit();
+    }
+  }
+
   void _addRow({int? prefillSignedCents}) {
     final isExp = prefillSignedCents != null
         ? prefillSignedCents < 0
         : widget.defaultIsExpense;
     setState(() {
-      _rows.add(_SplitRowState(
+      _rows.add(_createRow(
         cat: _defaultCategoryFor(isExp),
         isExpense: isExp,
         amtText: prefillSignedCents != null && prefillSignedCents != 0
@@ -392,8 +428,10 @@ class _TransactionSplitsEditorState extends State<TransactionSplitsEditor> {
 
     final amtField = TextField(
       controller: row.amtCtrl,
+      focusNode: row.amtFocus,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       style: const TextStyle(fontSize: 12.5),
+      onSubmitted: (_) => _evaluateRowAmount(row),
       onChanged: (_) {
         setState(() {});
         _emit();
@@ -405,6 +443,26 @@ class _TransactionSplitsEditorState extends State<TransactionSplitsEditor> {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
         border: const OutlineInputBorder(),
+        suffixIconConstraints:
+            const BoxConstraints(minWidth: 26, maxHeight: 24),
+        suffixIcon: IconButton(
+          padding: EdgeInsets.zero,
+          icon: const Icon(Icons.calculate_outlined, size: 17),
+          tooltip: 'Calculadora',
+          onPressed: () async {
+            final res = await showMiniCalculatorDialog(
+              context: context,
+              initialValue: row.amtCtrl.text,
+              colors: colors,
+            );
+            if (res != null && mounted) {
+              setState(() {
+                row.amtCtrl.text = res;
+              });
+              _emit();
+            }
+          },
+        ),
       ),
     );
 
@@ -422,14 +480,17 @@ class _TransactionSplitsEditorState extends State<TransactionSplitsEditor> {
       ),
     );
 
-    final deleteBtn = _rows.length > 2
-        ? IconButton(
-            icon: Icon(Icons.close_rounded, size: 17, color: colors.textMuted),
-            tooltip: 'Remover fatia',
-            visualDensity: VisualDensity.compact,
-            onPressed: () => _removeRow(idx),
+    final Widget? deleteBtn = _rows.length > 2
+        ? Padding(
+            padding: const EdgeInsets.only(left: 4, top: 2),
+            child: IconButton(
+              icon: Icon(Icons.close_rounded, size: 17, color: colors.textMuted),
+              tooltip: 'Remover fatia',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _removeRow(idx),
+            ),
           )
-        : const SizedBox(width: 32);
+        : null;
 
     if (isCompact) {
       return Container(
@@ -439,42 +500,63 @@ class _TransactionSplitsEditorState extends State<TransactionSplitsEditor> {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: colors.borderGlass),
         ),
-        child: Column(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(child: catField),
-                const SizedBox(width: 4),
-                deleteBtn,
-              ],
+            Expanded(
+              child: Column(
+                children: [
+                  catField,
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      signToggle,
+                      const SizedBox(width: 6),
+                      Expanded(child: amtField),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  memoField,
+                ],
+              ),
             ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                signToggle,
-                const SizedBox(width: 6),
-                Expanded(flex: 2, child: amtField),
-                const SizedBox(width: 6),
-                Expanded(flex: 3, child: memoField),
-              ],
-            ),
+            if (deleteBtn != null) deleteBtn,
           ],
         ),
       );
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(flex: 4, child: catField),
-        const SizedBox(width: 6),
-        signToggle,
-        const SizedBox(width: 6),
-        Expanded(flex: 2, child: amtField),
-        const SizedBox(width: 6),
-        Expanded(flex: 3, child: memoField),
-        deleteBtn,
-      ],
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: colors.surfaceCard,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.borderGlass),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(flex: 5, child: catField),
+                    const SizedBox(width: 6),
+                    signToggle,
+                    const SizedBox(width: 6),
+                    Expanded(flex: 3, child: amtField),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                memoField,
+              ],
+            ),
+          ),
+          if (deleteBtn != null) deleteBtn,
+        ],
+      ),
     );
   }
 }

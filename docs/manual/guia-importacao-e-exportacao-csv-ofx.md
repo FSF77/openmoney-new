@@ -29,7 +29,9 @@ Ao exportar o extrato em CSV:
      - **Conciliado:** `Sim`
    - Isso garante que a soma matemática na planilha (Excel, Numbers, Google Planilhas) feche no centavo com o saldo real do banco.
 4. **Colunas Exportadas:**
-   `"Data";"Conta";"Descrição";"Categoria";"Nota";"Valor";"Conciliado";"Fatura";"Conta Favorita";"Conta Ativa";"Moeda";"Moeda Padrão";"Valor Moeda Padrão";"Taxa Câmbio";"Valor Contrapartida";"Moeda Contrapartida";"Taxa Transferência";"Tags"`
+   `"Data";"Conta";"Descrição";"Categoria";"Nota";"Valor";"Conciliado";"Fatura";"Conta Favorita";"Conta Ativa";"Moeda";"Moeda Padrão";"Valor Moeda Padrão";"Taxa Câmbio";"Valor Contrapartida";"Moeda Contrapartida";"Taxa Transferência";"Tags";"ID Rateio";"Nota Rateio"`
+   - **Lançamentos Rateados (Múltiplas Categorias):** Exportados com **1 linha por fatia**, cada qual com sua própria `"Categoria"`, seu `"Valor"` proporcional, `"ID Rateio"` compartilhado (ID do lançamento) e `"Nota Rateio"` (observação da fatia). Isso mantém a soma da coluna `"Valor"` exata, permite Tabelas Dinâmicas/BI e garante round-trip completo ao reimportar no `CSVImporter`.
+   - **Importação QIF:** Também suporta nativamente rateios no padrão QIF (`S` categoria, `E` nota da fatia, `$` valor da fatia).
 5. **Compatibilidade Total:** Arquivos gerados com codificação **UTF-8 com BOM** e separador ponto e vírgula (`;`), abrindo perfeitamente no Excel sem distorcer caracteres acentuados.
 
 ---

@@ -223,9 +223,9 @@ Esta seção documenta a arquitetura técnica, padrões de segurança e especifi
 | `openmoney_get_financial_overview` | Leitura | `read_only` | Resumo financeiro consolidado: caixa líquido conciliado por conta, carteira de investimentos bruta, patrimônio consolidado, saldo previsto no mês, receitas, despesas e resultado líquido. |
 | `openmoney_list_accounts` | Leitura | `read_only` | Relação detalhada de contas bancárias, tipos, identificadores e saldos. |
 | `openmoney_list_categories` | Leitura | `read_only` | Estrutura hierárquica de categorias e subcategorias cadastradas. |
-| `openmoney_query_transactions` | Leitura | `read_only` | Busca e filtro de lançamentos por data, conta, texto, tag ou status de conciliação. |
-| `openmoney_add_transaction` | Escrita | `read_write` | Criação de despesas, receitas, compras parceladas e transferências com gravação no Sync v2. |
-| `openmoney_update_transaction` | Escrita | `read_write` | Edição de campos de lançamentos existentes por ID. |
+| `openmoney_query_transactions` | Leitura | `read_only` | Busca e filtro de lançamentos por data, conta, categoria (inclusive dentro de rateios), texto, tag ou status de conciliação. |
+| `openmoney_add_transaction` | Escrita | `read_write` | Criação de despesas, receitas, compras parceladas, rateios em múltiplas categorias (`splits`) e transferências com gravação no Sync v2. |
+| `openmoney_update_transaction` | Escrita | `read_write` | Edição de campos de lançamentos existentes por ID, incluindo adição, alteração ou remoção de rateio (`splits`). |
 | `openmoney_delete_transaction` | Escrita | `read_write` | Remoção unitária e segura de transação por ID (e de contraparte em transferências). |
 | `openmoney_get_predictions_and_budgets` | Leitura | `read_only` | Avaliação completa dos limites de gastos (orçamento mensal configurado em Limite de Gastos) e previsões de gastos do mês, com teto planejado, gastos realizados, % consumido e saldo restante. Suporta alias `openmoney_get_budget_status`. |
 | `openmoney_get_investments_overview` | Leitura | `read_only` | Resumo da carteira de investimentos (aplicado, bruto, IR estimado, líquido, rentabilidade, realizado, proventos, caixa livre em corretoras), alocação por classe e **insights automáticos** (concentração, maiores altas/baixas, vencimentos ≤ 90d e queda de faixa de IR ≤ 30d). |

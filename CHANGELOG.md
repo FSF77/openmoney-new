@@ -19,6 +19,16 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.28] — 28/12/2026 (Build 237)
+
+### Alterado
+- **Rateio de Lançamentos em Múltiplas Categorias (`TransactionSplitsEditor` e Previsões):**
+- **Preenchimento automático do Valor Total:** Ao ativar o rateio com o campo **Valor** principal vazio, o total do lançamento passa a ser preenchido e atualizado automaticamente em tempo real com a soma das fatias (e o botão **Usar soma como total** fica disponível sempre que houver divergência).
+- **Expressões matemáticas e Calculadora por fatia:** O campo **Valor** de cada fatia agora avalia contas em tempo real (ex.: `10+10` → `20,00` ao sair do campo ou pressionar Enter) e inclui o ícone da mini-calculadora (`MiniCalculatorDialog`) para cálculos rápidos.
+- **Tela de Previsões (`getPredictionsReport` / `PredictionsManagementView`):** O abatimento e a lista *"Ver X lançamentos que abateram este teto"* agora consideram lançamentos rateados, exibindo o valor exato da fatia correspondente à categoria (com nota da fatia e etiqueta `Rateio (de R$ ...)`).
+
+---
+
 ## [2026.12.27] — 27/12/2026 (Build 236)
 
 ### Adicionado

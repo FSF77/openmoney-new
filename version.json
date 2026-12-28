@@ -1,14 +1,14 @@
 {
   "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.27",
+  "version": "2026.12.28",
   "web": {
-    "version": "2026.12.27",
-    "build": 236,
-    "releaseDate": "27/12/2026"
+    "version": "2026.12.28",
+    "build": 237,
+    "releaseDate": "28/12/2026"
   },
-  "build": 236,
-  "notes": "Rateio de Lançamentos em Múltiplas Categorias (Split Transactions — [ADR047] (docs/adr/047-split-transactions-multiple-categories.md)): | Cloudflare D1 (userdatabasechunks) — Correção de condição de corrida em bases grandes (>15 MB), verificação pré-commit e autorrecuperação via backup: | Adicionada coluna createdat em userdatabasechunks com carência de 10 minutos em cleanupOrphanedChunksForUser (e exclusão explícita do batchSlot em gravação) para impedir que requisições concorrentes apaguem blocos recém-gravados antes da atualização do ponteiro em userdatabases. | Adicionada verificação de integridade (SELECT COUNT()) antes de atualizar userdatabases em saveEncryptedPayloadToD1. | Adicionada função loadEncryptedPayloadWithFallback em GET /api/db e loadDecryptedUserDatabase para autorrecuperar automaticamente a partir do backup íntegro mais recente em userdatabasebackups (aplicando os deltas posteriores de usersyncrecords) caso o ponteiro principal esteja incompleto.",
-  "releaseDate": "27/12/2026",
+  "build": 237,
+  "notes": "Rateio de Lançamentos em Múltiplas Categorias (TransactionSplitsEditor e Previsões): | Preenchimento automático do Valor Total: Ao ativar o rateio com o campo Valor principal vazio, o total do lançamento passa a ser preenchido e atualizado automaticamente em tempo real com a soma das fatias (e o botão Usar soma como total fica disponível sempre que houver divergência). | Expressões matemáticas e Calculadora por fatia: O campo Valor de cada fatia agora avalia contas em tempo real (ex.: 10+10 → 20,00 ao sair do campo ou pressionar Enter) e inclui o ícone da mini-calculadora (MiniCalculatorDialog) para cálculos rápidos. | Tela de Previsões (getPredictionsReport / PredictionsManagementView): O abatimento e a lista \"Ver X lançamentos que abateram este teto\" agora consideram lançamentos rateados, exibindo o valor exato da fatia correspondente à categoria (com nota da fatia e etiqueta Rateio (de R$ ...)).",
+  "releaseDate": "28/12/2026",
   "windows": {
     "build": 234,
     "version": "2026.12.27",
@@ -18,12 +18,12 @@
     "releaseDate": "27/12/2026"
   },
   "macos": {
-    "version": "2026.12.27",
-    "build": 236,
-    "releaseDate": "27/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.27.zip",
-    "sha256": "4cd35dd895b8443d277bf0116db3329cc09a0d2b101a5c7b87dca1340e590a36",
+    "version": "2026.12.28",
+    "build": 237,
+    "releaseDate": "28/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.28.zip",
+    "sha256": "5e6ccaa641c6bc8815246fde7d977f1b69bd4bf2f14b7432b7d23effa5734393",
     "sizeMb": 13
   },
-  "title": "OpenMoney Flutter v2026.12.27"
+  "title": "OpenMoney Flutter v2026.12.28"
 }
