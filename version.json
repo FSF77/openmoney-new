@@ -1,29 +1,29 @@
 {
-  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.28",
-  "web": {
-    "version": "2026.12.28",
-    "build": 237,
-    "releaseDate": "28/12/2026"
-  },
-  "build": 237,
-  "notes": "Rateio de Lançamentos em Múltiplas Categorias (TransactionSplitsEditor e Previsões): | Preenchimento automático do Valor Total: Ao ativar o rateio com o campo Valor principal vazio, o total do lançamento passa a ser preenchido e atualizado automaticamente em tempo real com a soma das fatias (e o botão Usar soma como total fica disponível sempre que houver divergência). | Expressões matemáticas e Calculadora por fatia: O campo Valor de cada fatia agora avalia contas em tempo real (ex.: 10+10 → 20,00 ao sair do campo ou pressionar Enter) e inclui o ícone da mini-calculadora (MiniCalculatorDialog) para cálculos rápidos. | Tela de Previsões (getPredictionsReport / PredictionsManagementView): O abatimento e a lista \"Ver X lançamentos que abateram este teto\" agora consideram lançamentos rateados, exibindo o valor exato da fatia correspondente à categoria (com nota da fatia e etiqueta Rateio (de R$ ...)).",
-  "releaseDate": "28/12/2026",
-  "windows": {
-    "build": 234,
-    "version": "2026.12.27",
-    "sizeMb": 15,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.27.zip",
-    "sha256": "666d5958ec66155511d0b5167a4bffb592a7661c415ac38ac2b089dbb474751f",
-    "releaseDate": "27/12/2026"
-  },
-  "macos": {
-    "version": "2026.12.28",
-    "build": 237,
-    "releaseDate": "28/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.28.zip",
-    "sha256": "5e6ccaa641c6bc8815246fde7d977f1b69bd4bf2f14b7432b7d23effa5734393",
-    "sizeMb": 13
-  },
-  "title": "OpenMoney Flutter v2026.12.28"
+    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
+    "version":  "2026.12.28",
+    "web":  {
+                "version":  "2026.12.28",
+                "build":  237,
+                "releaseDate":  "28/12/2026"
+            },
+    "build":  237,
+    "notes":  "Rateio de Lançamentos em Múltiplas Categorias (TransactionSplitsEditor e Previsões): | Preenchimento automático do Valor Total: Ao ativar o rateio com o campo Valor principal vazio, o total do lançamento passa a ser preenchido e atualizado automaticamente em tempo real com a soma das fatias (e o botão Usar soma como total fica disponível sempre que houver divergência). | Expressões matemáticas e Calculadora por fatia: O campo Valor de cada fatia agora avalia contas em tempo real (ex.: 10+10 → 20,00 ao sair do campo ou pressionar Enter) e inclui o ícone da mini-calculadora (MiniCalculatorDialog) para cálculos rápidos. | Tela de Previsões (getPredictionsReport / PredictionsManagementView): O abatimento e a lista \"Ver X lançamentos que abateram este teto\" agora consideram lançamentos rateados, exibindo o valor exato da fatia correspondente à categoria (com nota da fatia e etiqueta Rateio (de R$ ...)).",
+    "releaseDate":  "28/12/2026",
+    "windows":  {
+                    "build":  237,
+                    "version":  "2026.12.28",
+                    "sizeMb":  15,
+                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.28.zip",
+                    "sha256":  "e6058a95e61ca9761299fab31e65016537ade84d70c925d48269fdaa36a6a424",
+                    "releaseDate":  "28/12/2026"
+                },
+    "macos":  {
+                  "version":  "2026.12.28",
+                  "build":  237,
+                  "releaseDate":  "28/12/2026",
+                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.28.zip",
+                  "sha256":  "5e6ccaa641c6bc8815246fde7d977f1b69bd4bf2f14b7432b7d23effa5734393",
+                  "sizeMb":  13
+              },
+    "title":  "OpenMoney Flutter v2026.12.28"
 }
