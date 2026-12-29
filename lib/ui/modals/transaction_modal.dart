@@ -83,12 +83,23 @@ Future<void> showDeleteTransactionDialog(
       store.accById(tx.acc)?.effectiveCurrency ?? store.baseCurrency;
 
   if (!isSeries) {
+    String investNote = '';
+    if (tx.investOpId != null && tx.investOpId!.isNotEmpty) {
+      final linkedOp = store.db.investOps
+          .where((o) => o.id == tx.investOpId)
+          .firstOrNull;
+      if (linkedOp != null) {
+        investNote = (linkedOp.type.isIncome || linkedOp.isEstimated)
+            ? '\n\nEste lançamento está vinculado a um provento na Carteira de Investimentos, que também será removido.'
+            : '\n\nEste lançamento está vinculado a uma operação na Carteira de Investimentos (a posição na carteira será preservada e apenas desvinculada do caixa).';
+      }
+    }
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Excluir Lançamento'),
         content: Text(
-          'Confirma a exclusão de "${tx.payee}" (${formatCurrency(tx.amt, txCur)}) em ${fmtDate(tx.date)}?',
+          'Confirma a exclusão de "${tx.payee}" (${formatCurrency(tx.amt, txCur)}) em ${fmtDate(tx.date)}?$investNote',
         ),
         actions: [
           TextButton(

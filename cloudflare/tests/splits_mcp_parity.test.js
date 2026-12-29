@@ -150,3 +150,40 @@ test("Paridade JS: getEffectiveSplitsJs, IRPF e PJ Simples com splits", () => {
   const pj = computePjProfitSummaryJs(db, 2026, "2026-06");
   assert.equal(pj.estimatedNetProfitCents, 830000);
 });
+
+test("MCP openmoney_delete_transaction sincroniza investOps (remove provento e desvincula compra)", async () => {
+  const env = { DB: new MockD1Database(), MASTER_SECRET: "test-secret-123" };
+  const userId = "user-invest-del-1";
+  const initialDb = {
+    v: 7,
+    baseCurrency: "BRL",
+    accounts: [{ id: "xp", name: "XP", type: "Investimento", opening: 100000 }],
+    cats: [
+      { name: "Investimentos (+) › Dividendos", type: "Receita" },
+      { name: "Transferência (-)", type: "Despesa" },
+    ],
+    txs: [
+      { id: "tx_buy", acc: "xp", date: "2026-01-10", payee: "Compra MXRF11", cat: "Transferência (-)", amt: -95000, rec: true, investOpId: "op_buy" },
+      { id: "tx_div", acc: "xp", date: "2026-02-15", payee: "Rendimento FII MXRF11", cat: "Investimentos (+) › Dividendos", amt: 1000, rec: false, investOpId: "op_div" },
+    ],
+    investAssets: [{ id: "mxrf", ticker: "MXRF11", name: "Maxi Renda", assetClass: "fii", accountId: "xp" }],
+    investOps: [
+      { id: "op_buy", assetId: "mxrf", accountId: "xp", type: "buy", date: "2026-01-10", quantity: 100, unitPriceCents: 950, totalCents: 95000, linkedTxId: "tx_buy" },
+      { id: "op_div", assetId: "mxrf", accountId: "xp", type: "fiiYield", date: "2026-02-15", quantity: 100, unitPriceCents: 10, totalCents: 1000, linkedTxId: "tx_div", isEstimated: false },
+    ],
+  };
+
+  await saveDecryptedUserDatabase(env, userId, initialDb, {}, []);
+
+  // Excluir provento remove investOp
+  await executeMcpTool("openmoney_delete_transaction", { transactionId: "tx_div" }, userId, "read_write", env, "tok1");
+  // Excluir compra mantém investOp sem linkedTxId
+  await executeMcpTool("openmoney_delete_transaction", { transactionId: "tx_buy" }, userId, "read_write", env, "tok1");
+
+  const { loadDecryptedUserDatabase } = await import("../api/storage.js");
+  const { db: afterDb } = await loadDecryptedUserDatabase(env, userId);
+  assert.equal(afterDb.txs.length, 0);
+  assert.equal(afterDb.investOps.length, 1);
+  assert.equal(afterDb.investOps[0].id, "op_buy");
+  assert.equal(afterDb.investOps[0].linkedTxId, undefined);
+});

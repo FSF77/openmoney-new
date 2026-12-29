@@ -629,12 +629,14 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
     }
 
     const t = txs[idx];
+    const removedTxIds = new Set([t.id]);
     txs.splice(idx, 1);
     const syncChanges = [{ coll: "txs", id: t.id, data: null, deleted: true }];
     if (t.xfer) {
       const peerIdx = txs.findIndex((x) => x.xfer === t.xfer);
       if (peerIdx !== -1) {
         const peer = txs[peerIdx];
+        removedTxIds.add(peer.id);
         txs.splice(peerIdx, 1);
         syncChanges.push({
           coll: "txs",
@@ -643,6 +645,36 @@ export async function executeMcpTool(name, args, userId, permissions, env, token
           deleted: true,
         });
       }
+    }
+
+    if (Array.isArray(db.investOps) && db.investOps.length > 0) {
+      const INCOME_TYPES = new Set(["dividend", "jcp", "fiiYield", "interest"]);
+      const keptOps = [];
+      for (const op of db.investOps) {
+        const linkedRemoved = op.linkedTxId && removedTxIds.has(op.linkedTxId);
+        const taxRemoved = op.linkedTaxTxId && removedTxIds.has(op.linkedTaxTxId);
+        if (linkedRemoved) {
+          if (INCOME_TYPES.has(op.type) || op.isEstimated === true) {
+            syncChanges.push({ coll: "investOps", id: op.id, data: null, deleted: true });
+            if (op.linkedTaxTxId) {
+              const taxIdx = txs.findIndex((x) => x.id === op.linkedTaxTxId);
+              if (taxIdx !== -1) {
+                txs.splice(taxIdx, 1);
+                syncChanges.push({ coll: "txs", id: op.linkedTaxTxId, data: null, deleted: true });
+              }
+            }
+            continue;
+          }
+          delete op.linkedTxId;
+          if (taxRemoved) delete op.linkedTaxTxId;
+          syncChanges.push({ coll: "investOps", id: op.id, data: op, deleted: false });
+        } else if (taxRemoved) {
+          delete op.linkedTaxTxId;
+          syncChanges.push({ coll: "investOps", id: op.id, data: op, deleted: false });
+        }
+        keptOps.push(op);
+      }
+      db.investOps = keptOps;
     }
 
     await saveDecryptedUserDatabase(

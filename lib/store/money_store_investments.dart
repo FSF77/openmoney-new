@@ -417,10 +417,142 @@ extension MoneyStoreInvestments on MoneyStore {
     }
   }
 
+  /// Retorna `true` se a operação possui `linkedTxId` preenchido mas a
+  /// transação correspondente não existe mais em `db.txs` (operação órfã sem extrato).
+  bool isInvestOpLinkedTxMissing(InvestOperation op) {
+    final txId = op.linkedTxId;
+    if (txId == null || txId.isEmpty) return false;
+    return !db.txs.any((t) => t.id == txId);
+  }
+
+  /// Retorna `true` se a operação é um provento oficial já anunciado
+  /// cujo lançamento vinculado na conta ainda está pendente (não conciliado).
+  bool isInvestOpConfirmedPending(InvestOperation op) {
+    if (!op.type.isIncome || op.isEstimated) return false;
+    final txId = op.linkedTxId;
+    if (txId == null || txId.isEmpty) return false;
+    for (final t in db.txs) {
+      if (t.id == txId) return !t.rec;
+    }
+    return false;
+  }
+
+  /// Retorna `true` se a operação é um provento oficial futuro ainda pendente.
+  bool isInvestOpPendingFutureIncome(InvestOperation op) {
+    return op.type.isIncome &&
+        !op.isEstimated &&
+        op.date.compareTo(todayISO()) > 0 &&
+        !_isLinkedTxReconciled(op);
+  }
+
+  int get orphanedIncomeOpsCount => db.investOps
+      .where((o) => o.type.isIncome && isInvestOpLinkedTxMissing(o))
+      .length;
+
+  int get pendingFutureOfficialDividendsCount =>
+      db.investOps.where(isInvestOpPendingFutureIncome).length;
+
+  /// Reconcilia `db.investOps` após remoção de transações de `db.txs`:
+  /// - Proventos ou previsões vinculados a uma transação removida são excluídos
+  ///   (junto de eventual transação de IR vinculada).
+  /// - Operações de custódia (compra, venda, posição inicial, amortização, etc.)
+  ///   são mantidas na carteira com `linkedTxId`/`linkedTaxTxId` limpos.
+  void _reconcileInvestOpsAfterTxRemoval(Set<String> removedTxIds) {
+    if (removedTxIds.isEmpty || db.investOps.isEmpty) return;
+    final opIdsToRemove = <String>{};
+    final extraTaxTxIds = <String>{};
+
+    for (int i = 0; i < db.investOps.length; i++) {
+      final op = db.investOps[i];
+      final linkedRemoved =
+          op.linkedTxId != null && removedTxIds.contains(op.linkedTxId);
+      final taxRemoved =
+          op.linkedTaxTxId != null && removedTxIds.contains(op.linkedTaxTxId);
+
+      if (linkedRemoved) {
+        if (op.type.isIncome || op.isEstimated) {
+          opIdsToRemove.add(op.id);
+          if (op.linkedTaxTxId != null && op.linkedTaxTxId!.isNotEmpty) {
+            extraTaxTxIds.add(op.linkedTaxTxId!);
+          }
+        } else {
+          db.investOps[i] = op.copyWith(
+            clearLinkedTx: true,
+            clearLinkedTaxTx: taxRemoved,
+          );
+        }
+      } else if (taxRemoved) {
+        db.investOps[i] = op.copyWith(clearLinkedTaxTx: true);
+      }
+    }
+
+    if (extraTaxTxIds.isNotEmpty) {
+      db.txs.removeWhere((t) => extraTaxTxIds.contains(t.id));
+    }
+    if (opIdsToRemove.isNotEmpty) {
+      db.investOps.removeWhere((o) => opIdsToRemove.contains(o.id));
+    }
+  }
+
   /// Remove todas as previsões futuras de proventos (`isEstimated == true`) ainda pendentes.
   int clearEstimatedDividends() {
     final toRemove = db.investOps
         .where((o) => o.isEstimated && !_isLinkedTxReconciled(o))
+        .toList();
+    if (toRemove.isEmpty) return 0;
+
+    final txIds = <String>{};
+    final opIds = <String>{};
+    for (final op in toRemove) {
+      opIds.add(op.id);
+      if (op.linkedTxId != null && op.linkedTxId!.isNotEmpty) {
+        txIds.add(op.linkedTxId!);
+      }
+      if (op.linkedTaxTxId != null && op.linkedTaxTxId!.isNotEmpty) {
+        txIds.add(op.linkedTaxTxId!);
+      }
+    }
+    if (txIds.isNotEmpty) {
+      db.txs.removeWhere((t) => txIds.contains(t.id));
+    }
+    db.investOps.removeWhere((o) => opIds.contains(o.id));
+    _indexesDirty = true;
+    save();
+    return toRemove.length;
+  }
+
+  /// Remove proventos órfãos da aba Operações cujo lançamento vinculado não
+  /// existe mais em `db.txs`.
+  int clearOrphanedIncomeOps() {
+    final toRemove = db.investOps
+        .where((o) => o.type.isIncome && isInvestOpLinkedTxMissing(o))
+        .toList();
+    if (toRemove.isEmpty) return 0;
+
+    final taxTxIds = <String>{};
+    final opIds = <String>{};
+    for (final op in toRemove) {
+      opIds.add(op.id);
+      if (op.linkedTaxTxId != null && op.linkedTaxTxId!.isNotEmpty) {
+        taxTxIds.add(op.linkedTaxTxId!);
+      }
+    }
+    if (taxTxIds.isNotEmpty) {
+      db.txs.removeWhere((t) => taxTxIds.contains(t.id));
+    }
+    db.investOps.removeWhere((o) => opIds.contains(o.id));
+    _indexesDirty = true;
+    save();
+    return toRemove.length;
+  }
+
+  /// Remove proventos futuros pendentes (previsões + opcionalmente proventos
+  /// oficiais com data > hoje e não conciliados) da carteira e da conta.
+  int clearPendingFutureDividends({bool includeOfficial = true}) {
+    final toRemove = db.investOps
+        .where((o) =>
+            (o.isEstimated && !_isLinkedTxReconciled(o)) ||
+            (includeOfficial && isInvestOpPendingFutureIncome(o)))
         .toList();
     if (toRemove.isEmpty) return 0;
 

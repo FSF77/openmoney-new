@@ -1030,6 +1030,7 @@ extension MoneyStoreTransactions on MoneyStore {
     if (idx == -1) return;
     final t = db.txs[idx];
     if (t.auto == true) return;
+    final prevTxIds = db.txs.map((x) => x.id).toSet();
 
     if (t.recId != null) {
       final recId = t.recId!;
@@ -1070,6 +1071,11 @@ extension MoneyStoreTransactions on MoneyStore {
       db.txs.removeWhere((x) => x.xfer == t.xfer);
     } else {
       db.txs.removeWhere((x) => x.id == t.id);
+    }
+
+    final removedTxIds = prevTxIds.difference(db.txs.map((x) => x.id).toSet());
+    if (removedTxIds.isNotEmpty) {
+      _reconcileInvestOpsAfterTxRemoval(removedTxIds);
     }
 
     syncCards();
@@ -1208,6 +1214,7 @@ extension MoneyStoreTransactions on MoneyStore {
     final initialCount = db.txs.length;
     db.txs.removeWhere((t) => matchingIds.contains(t.id));
     final deletedCount = initialCount - db.txs.length;
+    _reconcileInvestOpsAfterTxRemoval(matchingIds);
 
     syncCards();
     markIndexesDirty();

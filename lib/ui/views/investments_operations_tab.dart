@@ -10,7 +10,12 @@ extension _InvestmentsOperationsTabExt on _InvestmentsViewState {
             style: TextStyle(fontSize: 13, color: colors.textSecondary)),
       );
     }
-    return ListView.builder(
+    final estCount = widget.store.pendingEstimatedDividendsCount;
+    final futureOffCount = widget.store.pendingFutureOfficialDividendsCount;
+    final orphanCount = widget.store.orphanedIncomeOpsCount;
+    final hasAnyCleanup = estCount > 0 || futureOffCount > 0 || orphanCount > 0;
+
+    final listView = ListView.builder(
       padding: EdgeInsets.fromLTRB(
         isMobile ? 10 : 16,
         8,
@@ -23,6 +28,10 @@ extension _InvestmentsOperationsTabExt on _InvestmentsViewState {
         final asset = widget.store.investAssetById(op.assetId);
         final accName = widget.store.accById(op.accountId)?.name ?? '';
         final cur = asset?.currency ?? widget.store.baseCurrency;
+        final isOrphanIncome =
+            op.type.isIncome && widget.store.isInvestOpLinkedTxMissing(op);
+        final isConfirmedPending =
+            widget.store.isInvestOpConfirmedPending(op);
         return Container(
           margin: const EdgeInsets.only(bottom: 6),
           padding: isMobile
@@ -54,24 +63,15 @@ extension _InvestmentsOperationsTabExt on _InvestmentsViewState {
                         ),
                         const SizedBox(width: 8),
                         if (op.isEstimated) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.accent.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'PREVISÃO',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                color: colors.accent,
-                              ),
-                            ),
-                          ),
+                          _buildOpBadge('PREVISÃO', colors.accent),
+                          const SizedBox(width: 6),
+                        ],
+                        if (isConfirmedPending) ...[
+                          _buildOpBadge('CONFIRMADO', colors.income),
+                          const SizedBox(width: 6),
+                        ],
+                        if (isOrphanIncome) ...[
+                          _buildOpBadge('SEM EXTRATO', colors.warning),
                           const SizedBox(width: 6),
                         ],
                         Text(
@@ -177,24 +177,15 @@ extension _InvestmentsOperationsTabExt on _InvestmentsViewState {
                       ),
                       if (op.isEstimated) ...[
                         const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.accent.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            'PREVISÃO',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              color: colors.accent,
-                            ),
-                          ),
-                        ),
+                        _buildOpBadge('PREVISÃO', colors.accent),
+                      ],
+                      if (isConfirmedPending) ...[
+                        const SizedBox(width: 6),
+                        _buildOpBadge('CONFIRMADO', colors.income),
+                      ],
+                      if (isOrphanIncome) ...[
+                        const SizedBox(width: 6),
+                        _buildOpBadge('SEM EXTRATO', colors.warning),
                       ],
                     ],
                   ),
@@ -250,6 +241,155 @@ extension _InvestmentsOperationsTabExt on _InvestmentsViewState {
                 ),
         );
       },
+    );
+
+    if (!hasAnyCleanup) return listView;
+
+    return Column(
+      children: [
+        _buildOperationsCleanupBar(
+          colors,
+          isMobile: isMobile,
+          estCount: estCount,
+          futureTotalCount: estCount + futureOffCount,
+          orphanCount: orphanCount,
+        ),
+        Expanded(child: listView),
+      ],
+    );
+  }
+
+  Widget _buildOpBadge(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmAndRunOpCleanup({
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required int Function() action,
+    required String Function(int removed) feedbackBuilder,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final removed = action();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(feedbackBuilder(removed))),
+    );
+  }
+
+  Widget _buildOperationsCleanupBar(
+    OpenMoneyColors colors, {
+    required bool isMobile,
+    required int estCount,
+    required int futureTotalCount,
+    required int orphanCount,
+  }) {
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.fromLTRB(isMobile ? 10 : 16, 8, isMobile ? 10 : 16, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: colors.surfaceCard,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: colors.borderGlass),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (estCount > 0)
+            OutlinedButton.icon(
+              icon: const Icon(Icons.auto_fix_off_outlined, size: 15),
+              label: Text('Limpar previsões ($estCount)'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: colors.accent,
+                side: BorderSide(color: colors.accent.withValues(alpha: 0.45)),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: () => _confirmAndRunOpCleanup(
+                title: 'Limpar previsões de proventos',
+                message:
+                    'Remove $estCount previsão(ões) futura(s) marcada(s) como PREVISÃO (e seus lançamentos pendentes na conta). Proventos oficiais divulgados pela B3 serão mantidos.',
+                confirmLabel: 'Limpar previsões',
+                action: widget.store.clearEstimatedDividends,
+                feedbackBuilder: (n) => '$n previsão(ões) removida(s).',
+              ),
+            ),
+          if (futureTotalCount > 0)
+            OutlinedButton.icon(
+              icon: const Icon(Icons.event_busy_outlined, size: 15),
+              label: Text('Limpar proventos futuros ($futureTotalCount)'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: colors.expense,
+                side: BorderSide(color: colors.expense.withValues(alpha: 0.45)),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: () => _confirmAndRunOpCleanup(
+                title: 'Limpar todos os proventos futuros',
+                message:
+                    'Remove $futureTotalCount provento(s) futuro(s) ainda pendente(s) (previsões e oficiais não conciliados) tanto da aba Operações quanto dos movimentos da conta.',
+                confirmLabel: 'Limpar futuros',
+                action: () =>
+                    widget.store.clearPendingFutureDividends(includeOfficial: true),
+                feedbackBuilder: (n) =>
+                    '$n provento(s) futuro(s) pendente(s) removido(s).',
+              ),
+            ),
+          if (orphanCount > 0)
+            OutlinedButton.icon(
+              icon: const Icon(Icons.link_off_outlined, size: 15),
+              label: Text('Limpar órfãos sem extrato ($orphanCount)'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: colors.warning,
+                side: BorderSide(color: colors.warning.withValues(alpha: 0.55)),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: () => _confirmAndRunOpCleanup(
+                title: 'Limpar proventos órfãos',
+                message:
+                    'Remove $orphanCount provento(s) da aba Operações cujo lançamento já foi excluído do extrato da conta.',
+                confirmLabel: 'Limpar órfãos',
+                action: widget.store.clearOrphanedIncomeOps,
+                feedbackBuilder: (n) =>
+                    '$n provento(s) órfão(s) removido(s).',
+              ),
+            ),
+        ],
+      ),
     );
   }
 

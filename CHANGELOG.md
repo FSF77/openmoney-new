@@ -19,6 +19,21 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.29] — 29/12/2026 (Build 239)
+
+### Adicionado
+- **Aba Operações de Investimentos (`InvestmentsView` / `MoneyStoreInvestments`):**
+- Adicionada etiqueta visual `CONFIRMADO` para proventos oficiais já anunciados cujo lançamento vinculado na conta ainda esteja pendente (desaparece automaticamente após a conciliação no extrato).
+- Adicionada etiqueta visual `SEM EXTRATO` para proventos cujo lançamento vinculado não existe mais no extrato da conta.
+- Adicionada barra de limpeza segura na aba **Operações** com confirmação explícita: **Limpar previsões**, **Limpar proventos futuros** (remove previsões e proventos oficiais futuros ainda não conciliados da carteira e da conta) e **Limpar órfãos sem extrato**.
+
+### Corrigido
+- **Sincronismo na Exclusão de Lançamentos Vinculados a Investimentos (`deleteTransaction`, `executeBatchDelete` e MCP `openmoney_delete_transaction`):**
+- Excluir no extrato da conta (individualmente, em lote ou via MCP) um lançamento vinculado a um provento ou previsão agora remove automaticamente a `InvestOperation` correspondente em `db.investOps` (com aviso claro no modal de confirmação).
+- Excluir um lançamento vinculado a operações de custódia (compra, venda, posição inicial, amortização) preserva a operação na carteira para não distorcer quantidade/preço médio e apenas limpa o vínculo `linkedTxId`/`linkedTaxTxId`.
+
+---
+
 ## [2026.12.28] — 28/12/2026 (Build 237)
 
 ### Alterado

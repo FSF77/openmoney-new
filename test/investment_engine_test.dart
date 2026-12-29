@@ -2214,5 +2214,312 @@ Tesouro Renda+ Aposentadoria Extra;15/12/2064;18/12/2026;7,12;7,24;512,30;508,10
       expect(kncrPos.currentQty, 100);
       expect(kncrPos.currentCostBasisCents, 1061672); // R$ 10.616,72 exato
     });
+
+    test(
+        'Exclusão de transação na conta sincroniza investOps (remove proventos e preserva compras)',
+        () {
+      final store = MoneyStore();
+      store.boot();
+      store.db.accounts.clear();
+      store.db.txs.clear();
+      store.db.investAssets.clear();
+      store.db.investOps.clear();
+
+      store.db.accounts.add(Account(
+        id: 'xp',
+        name: 'XP',
+        type: 'Investimento',
+        opening: 100000,
+      ));
+      store.db.investAssets.add(InvestAsset(
+        id: 'mxrf',
+        ticker: 'MXRF11',
+        name: 'Maxi Renda',
+        assetClass: InvestAssetClass.fii,
+        accountId: 'xp',
+      ));
+
+      // Compra vinculada ao caixa
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'op_buy',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.buy,
+          date: '2026-01-10',
+          quantity: 100,
+          unitPriceCents: 950,
+          totalCents: 95000,
+        ),
+        affectAccountCash: true,
+      );
+      // Provento oficial vinculado ao caixa
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'op_div_off',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.fiiYield,
+          date: '2099-02-15',
+          quantity: 100,
+          unitPriceCents: 10,
+          totalCents: 1000,
+          isEstimated: false,
+        ),
+        affectAccountCash: true,
+      );
+      // Previsão vinculada ao caixa
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'op_div_est',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.fiiYield,
+          date: '2099-03-15',
+          quantity: 100,
+          unitPriceCents: 10,
+          totalCents: 1000,
+          isEstimated: true,
+        ),
+        affectAccountCash: true,
+      );
+
+      final buyOp = store.db.investOps.firstWhere((o) => o.id == 'op_buy');
+      final offOp = store.db.investOps.firstWhere((o) => o.id == 'op_div_off');
+      final estOp = store.db.investOps.firstWhere((o) => o.id == 'op_div_est');
+      expect(buyOp.linkedTxId, isNotNull);
+      expect(offOp.linkedTxId, isNotNull);
+      expect(estOp.linkedTxId, isNotNull);
+
+      // 1) Excluir transação de provento oficial na conta -> remove InvestOperation vinculada
+      store.deleteTransaction(offOp.linkedTxId!, ScopeChoice.only);
+      expect(store.db.investOps.any((o) => o.id == 'op_div_off'), isFalse);
+
+      // 2) Excluir transação de compra na conta -> preserva InvestOperation e limpa linkedTxId
+      store.deleteTransaction(buyOp.linkedTxId!, ScopeChoice.only);
+      final keptBuy = store.db.investOps.firstWhere((o) => o.id == 'op_buy');
+      expect(keptBuy.linkedTxId, isNull);
+      expect(keptBuy.quantity, 100);
+
+      // 3) Limpeza em lote na conta também remove a previsão vinculada
+      final removedBatch = store.executeBatchDelete(
+        accountId: 'xp',
+        isAllTime: true,
+        startDate: '2020-01-01',
+        endDate: '2099-12-31',
+      );
+      expect(removedBatch, 1);
+      expect(store.db.investOps.any((o) => o.id == 'op_div_est'), isFalse);
+      expect(store.db.investOps.any((o) => o.id == 'op_buy'), isTrue);
+    });
+
+    test(
+        'clearOrphanedIncomeOps e clearPendingFutureDividends preservam conciliados e passados',
+        () {
+      final store = MoneyStore();
+      store.boot();
+      store.db.accounts.clear();
+      store.db.txs.clear();
+      store.db.investAssets.clear();
+      store.db.investOps.clear();
+
+      store.db.accounts.add(Account(
+        id: 'xp',
+        name: 'XP',
+        type: 'Investimento',
+        opening: 0,
+      ));
+      store.db.investAssets.add(InvestAsset(
+        id: 'mxrf',
+        ticker: 'MXRF11',
+        name: 'Maxi Renda',
+        assetClass: InvestAssetClass.fii,
+        accountId: 'xp',
+      ));
+
+      // Provento órfão (linkedTxId aponta para tx inexistente)
+      store.db.investOps.add(InvestOperation(
+        id: 'op_orphan',
+        assetId: 'mxrf',
+        accountId: 'xp',
+        type: InvestOpType.fiiYield,
+        date: '2099-05-15',
+        quantity: 100,
+        unitPriceCents: 10,
+        totalCents: 1000,
+        linkedTxId: 'tx_missing_999',
+      ));
+      // Provento passado conciliado (NÃO deve ser removido)
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'op_past_rec',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.fiiYield,
+          date: '2025-01-15',
+          quantity: 100,
+          unitPriceCents: 10,
+          totalCents: 1000,
+        ),
+        affectAccountCash: true,
+        forceReconciled: true,
+      );
+      // Provento oficial futuro pendente (deve ser removido por clearPendingFutureDividends)
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'op_future_off',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.fiiYield,
+          date: '2099-06-15',
+          quantity: 100,
+          unitPriceCents: 10,
+          totalCents: 1000,
+          isEstimated: false,
+        ),
+        affectAccountCash: true,
+        forceReconciled: false,
+      );
+      // Previsão futura pendente
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'op_future_est',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.fiiYield,
+          date: '2099-07-15',
+          quantity: 100,
+          unitPriceCents: 10,
+          totalCents: 1000,
+          isEstimated: true,
+        ),
+        affectAccountCash: true,
+        forceReconciled: false,
+      );
+
+      expect(store.orphanedIncomeOpsCount, 1);
+      expect(store.pendingFutureOfficialDividendsCount, 2); // op_orphan + op_future_off
+      expect(store.pendingEstimatedDividendsCount, 1);
+
+      final orphanRemoved = store.clearOrphanedIncomeOps();
+      expect(orphanRemoved, 1);
+      expect(store.orphanedIncomeOpsCount, 0);
+      expect(store.db.investOps.any((o) => o.id == 'op_orphan'), isFalse);
+
+      final futureRemoved =
+          store.clearPendingFutureDividends(includeOfficial: true);
+      expect(futureRemoved, 2);
+      expect(store.db.investOps.map((o) => o.id).toList(), ['op_past_rec']);
+      expect(store.db.txs.length, 1);
+    });
+
+    test(
+        'isInvestOpConfirmedPending marca provento oficial pendente e some ao conciliar',
+        () {
+      final store = MoneyStore();
+      store.boot();
+      store.db.accounts.clear();
+      store.db.txs.clear();
+      store.db.investAssets.clear();
+      store.db.investOps.clear();
+
+      store.db.accounts.add(Account(
+        id: 'xp',
+        name: 'XP',
+        type: 'Investimento',
+        opening: 0,
+      ));
+      store.db.investAssets.add(InvestAsset(
+        id: 'mxrf',
+        ticker: 'MXRF11',
+        name: 'Maxi Renda',
+        assetClass: InvestAssetClass.fii,
+        accountId: 'xp',
+      ));
+
+      // Oficial pendente -> true
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'op_off_pending',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.fiiYield,
+          date: '2099-05-15',
+          quantity: 100,
+          unitPriceCents: 10,
+          totalCents: 1000,
+          isEstimated: false,
+        ),
+        affectAccountCash: true,
+        forceReconciled: false,
+      );
+      // Previsão -> false
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'op_est',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.fiiYield,
+          date: '2099-06-15',
+          quantity: 100,
+          unitPriceCents: 10,
+          totalCents: 1000,
+          isEstimated: true,
+        ),
+        affectAccountCash: true,
+        forceReconciled: false,
+      );
+      // Sem vínculo de caixa -> false
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'op_no_cash',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.fiiYield,
+          date: '2099-07-15',
+          quantity: 100,
+          unitPriceCents: 10,
+          totalCents: 1000,
+        ),
+        affectAccountCash: false,
+      );
+      // Órfã -> false
+      store.db.investOps.add(InvestOperation(
+        id: 'op_orphan',
+        assetId: 'mxrf',
+        accountId: 'xp',
+        type: InvestOpType.fiiYield,
+        date: '2099-08-15',
+        quantity: 100,
+        unitPriceCents: 10,
+        totalCents: 1000,
+        linkedTxId: 'tx_inexistente',
+      ));
+
+      final opOff =
+          store.db.investOps.firstWhere((o) => o.id == 'op_off_pending');
+      expect(store.isInvestOpConfirmedPending(opOff), isTrue);
+      expect(
+        store.isInvestOpConfirmedPending(
+            store.db.investOps.firstWhere((o) => o.id == 'op_est')),
+        isFalse,
+      );
+      expect(
+        store.isInvestOpConfirmedPending(
+            store.db.investOps.firstWhere((o) => o.id == 'op_no_cash')),
+        isFalse,
+      );
+      expect(
+        store.isInvestOpConfirmedPending(
+            store.db.investOps.firstWhere((o) => o.id == 'op_orphan')),
+        isFalse,
+      );
+
+      // Ao conciliar a transação vinculada, deixa de exibir CONFIRMADO
+      final txIdx = store.db.txs.indexWhere((t) => t.id == opOff.linkedTxId);
+      expect(txIdx, greaterThanOrEqualTo(0));
+      store.db.txs[txIdx] = store.db.txs[txIdx].copyWith(rec: true);
+      expect(store.isInvestOpConfirmedPending(opOff), isFalse);
+    });
   });
 }
