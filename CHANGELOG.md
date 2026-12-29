@@ -19,6 +19,13 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.29] — 29/12/2026 (Build 241)
+
+### Corrigido
+- **Espelho Anual do IRPF (`IrpfAnnualReportEngine` e MCP `cloudflare/api/tax.js`):** adicionada a apuração de resgates e vencimentos (`sell`) de Renda Fixa, Tesouro Direto, Fundos e Previdência VGBL: rendimentos de títulos/fundos isentos (LCI, LCA, CRI, CRA e Debêntures Incentivadas) agora entram em **Rendimentos Isentos e Não Tributáveis (Código 12)**, e rendimentos líquidos de aplicações tributáveis (CDB, Tesouro, Fundos e VGBL) entram em **Rendimentos Sujeitos à Tributação Exclusiva (Código 06)** com o respectivo IR retido na fonte.
+
+---
+
 ## [2026.12.29] — 29/12/2026 (Build 239)
 
 ### Adicionado

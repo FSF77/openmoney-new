@@ -3,11 +3,11 @@
   "version": "2026.12.29",
   "web": {
     "version": "2026.12.29",
-    "build": 240,
+    "build": 241,
     "releaseDate": "29/12/2026"
   },
-  "build": 240,
-  "notes": "OpenMoney Flutter v2026.12.29 (Build 240) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
+  "build": 241,
+  "notes": "Espelho Anual do IRPF (IrpfAnnualReportEngine e MCP cloudflare/api/tax.js): adicionada a apuração de resgates e vencimentos (sell) de Renda Fixa, Tesouro Direto, Fundos e Previdência VGBL: rendimentos de títulos/fundos isentos (LCI, LCA, CRI, CRA e Debêntures Incentivadas) agora entram em Rendimentos Isentos e Não Tributáveis (Código 12), e rendimentos líquidos de aplicações tributáveis (CDB, Tesouro, Fundos e VGBL) entram em Rendimentos Sujeitos à Tributação Exclusiva (Código 06) com o respectivo IR retido na fonte.",
   "releaseDate": "29/12/2026",
   "windows": {
     "build": 239,
@@ -19,10 +19,10 @@
   },
   "macos": {
     "version": "2026.12.29",
-    "build": 240,
+    "build": 241,
     "releaseDate": "29/12/2026",
     "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.29.zip",
-    "sha256": "8cb6e4ccbda2e7c24ac738c1cd399183bafc2141ab0ea286269bf5fda59c92ac",
+    "sha256": "cca1c47c3b17a7ab99bcfca4af00b87bf7ad6773e6046e8f0aa38df872e582dc",
     "sizeMb": 13
   },
   "title": "OpenMoney Flutter v2026.12.29"
