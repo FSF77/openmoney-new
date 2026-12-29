@@ -291,5 +291,82 @@ void main() {
       expect(report.totalDonationsCents, 1000000);
       expect(report.donations.every((d) => d.rfbCode == '80'), isTrue);
     });
+
+    test('Resgate/vencimento de LCA isenta entra em Rendimentos Isentos (Cód. 12) e CDB em Trib. Exclusiva (Cód. 06)', () {
+      final db = Database(
+        accounts: [
+          Account(id: 'inv1', name: 'Corretora', type: 'Investimento', opening: 0),
+        ],
+        investAssets: [
+          InvestAsset(
+            id: 'lca1',
+            ticker: 'LCA BANCO X',
+            name: 'LCA 90% CDI',
+            assetClass: InvestAssetClass.fixedIncome,
+            subType: 'LCA',
+            accountId: 'inv1',
+            taxExempt: true,
+          ),
+          InvestAsset(
+            id: 'cdb1',
+            ticker: 'CDB BANCO Y',
+            name: 'CDB 100% CDI',
+            assetClass: InvestAssetClass.fixedIncome,
+            subType: 'CDB',
+            accountId: 'inv1',
+            taxExempt: false,
+          ),
+        ],
+        investOps: [
+          InvestOperation(
+            assetId: 'lca1',
+            accountId: 'inv1',
+            type: InvestOpType.buy,
+            date: '2026-01-02',
+            quantity: 1,
+            unitPriceCents: 500000, // R$ 5.000,00
+            totalCents: 500000,
+          ),
+          InvestOperation(
+            assetId: 'lca1',
+            accountId: 'inv1',
+            type: InvestOpType.sell,
+            date: '2026-12-29',
+            quantity: 1,
+            unitPriceCents: 557323, // R$ 5.573,23 -> lucro R$ 573,23
+            totalCents: 557323,
+          ),
+          InvestOperation(
+            assetId: 'cdb1',
+            accountId: 'inv1',
+            type: InvestOpType.buy,
+            date: '2026-01-02',
+            quantity: 1,
+            unitPriceCents: 1000000, // R$ 10.000,00
+            totalCents: 1000000,
+          ),
+          InvestOperation(
+            assetId: 'cdb1',
+            accountId: 'inv1',
+            type: InvestOpType.sell,
+            date: '2026-12-29',
+            quantity: 1,
+            unitPriceCents: 1100000, // bruto R$ 11.000,00, IR 17.5% = R$ 175,00 -> liq R$ 825,00
+            totalCents: 1100000,
+            taxCents: 17500,
+          ),
+        ],
+      );
+
+      final report = IrpfAnnualReportEngine.generate(db: db, year: 2026);
+      expect(report.exemptIncomes.length, 1);
+      expect(report.exemptIncomes.first.rfbCode, '12');
+      expect(report.exemptIncomes.first.totalCents, 57323); // R$ 573,23
+
+      expect(report.exclusiveIncomes.length, 1);
+      expect(report.exclusiveIncomes.first.rfbCode, '06');
+      expect(report.exclusiveIncomes.first.totalCents, 82500); // R$ 825,00
+      expect(report.exclusiveIncomes.first.taxWithheldCents, 17500);
+    });
   });
 }

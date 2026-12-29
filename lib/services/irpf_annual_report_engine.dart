@@ -323,6 +323,104 @@ class IrpfAnnualReportEngine {
       }
     }
 
+    // Replay cronológico para resgates de Renda Fixa, Tesouro, Fundos e Previdência VGBL
+    final rfCostStates = <String, ({double qty, int costCents})>{};
+    final sortedAllOps = db.investOps
+        .where((o) => !o.isEstimated && o.date.compareTo(yearEnd) <= 0)
+        .toList()
+      ..sort((a, b) {
+        final dc = a.date.compareTo(b.date);
+        if (dc != 0) return dc;
+        return a.createdAt.compareTo(b.createdAt);
+      });
+
+    for (final op in sortedAllOps) {
+      final asset = assetById[op.assetId];
+      if (asset == null) continue;
+      if (!asset.isFixedIncome && !asset.isFund && !asset.isPension) continue;
+      final acc = accById[op.accountId] ?? accById[asset.accountId];
+      if (!TaxDarfEngine.isAccountInScope(acc, scope)) continue;
+      final isForeign = asset.effectiveIsForeignCustody(
+        accountIsForeign: acc?.isForeignCustody == true,
+      );
+      if (isForeign) continue;
+
+      final st = rfCostStates[asset.id] ?? (qty: 0.0, costCents: 0);
+      if (op.type == InvestOpType.buy || op.type == InvestOpType.initialPosition) {
+        if (op.quantity <= 0) continue;
+        final opCost = op.totalCents > 0
+            ? op.totalCents
+            : ((op.quantity * op.unitPriceCents).round() + op.feesCents);
+        rfCostStates[asset.id] = (
+          qty: st.qty + op.quantity,
+          costCents: st.costCents + opCost,
+        );
+      } else if (op.type == InvestOpType.amortization) {
+        rfCostStates[asset.id] = (
+          qty: st.qty,
+          costCents: max(0, st.costCents - op.totalCents),
+        );
+      } else if (op.type == InvestOpType.comeCotas) {
+        final newQty = max(0.0, st.qty - op.quantity);
+        rfCostStates[asset.id] = (
+          qty: newQty,
+          costCents: newQty <= 1e-8 ? 0 : st.costCents,
+        );
+      } else if (op.type == InvestOpType.sell && op.quantity > 0) {
+        final netProceeds = op.totalCents > 0
+            ? op.totalCents
+            : max(0, (op.quantity * op.unitPriceCents).round() - op.feesCents);
+        final soldQty = min(op.quantity, st.qty);
+        final costSold = st.qty > 1e-8
+            ? (st.costCents * (soldQty / st.qty)).round()
+            : st.costCents;
+        final remQty = max(0.0, st.qty - op.quantity);
+        final remCost = max(0, st.costCents - costSold);
+        rfCostStates[asset.id] = remQty <= 1e-8
+            ? (qty: 0.0, costCents: 0)
+            : (qty: remQty, costCents: remCost);
+
+        if (!op.date.startsWith(yearPrefix)) continue;
+
+        final cnpj = (asset.cnpj ?? '').trim();
+        final source = '${asset.displayCode} (${asset.name})';
+        final isExemptRf = (asset.isFixedIncome && asset.taxExempt) ||
+            (asset.isFund && asset.fundTaxRegime == 'isento');
+
+        if (isExemptRf) {
+          final profit = netProceeds - costSold;
+          if (profit > 0) {
+            final k = '12::${asset.id}';
+            final cur = exemptMap[k];
+            exemptMap[k] = (
+              code: '12',
+              cat: 'Rendimentos de LCI, LCA, CRI, CRA e Títulos Isentos',
+              source: source,
+              cnpj: cnpj,
+              total: (cur?.total ?? 0) + profit,
+              count: (cur?.count ?? 0) + 1,
+            );
+          }
+        } else if (!asset.isPension ||
+            (asset.pensionType ?? 'VGBL').toUpperCase() == 'VGBL') {
+          final netProfit = netProceeds - op.taxCents - costSold;
+          if (netProfit > 0) {
+            final k = '06::${asset.id}';
+            final cur = exclusiveMap[k];
+            exclusiveMap[k] = (
+              code: '06',
+              cat: 'Rendimentos de Aplicações Financeiras (RF / Fundos / VGBL)',
+              source: source,
+              cnpj: cnpj,
+              total: (cur?.total ?? 0) + netProfit,
+              tax: (cur?.tax ?? 0) + op.taxCents,
+              count: (cur?.count ?? 0) + 1,
+            );
+          }
+        }
+      }
+    }
+
     // Soma lucros isentos mensais de Ações (<= 20k) e Cripto (<= 35k)
     int exemptStocksYear = 0;
     int exemptCryptoYear = 0;

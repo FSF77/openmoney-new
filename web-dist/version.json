@@ -3,26 +3,26 @@
   "version": "2026.12.29",
   "web": {
     "version": "2026.12.29",
-    "build": 239,
+    "build": 240,
     "releaseDate": "29/12/2026"
   },
-  "build": 239,
-  "notes": "Aba Operações de Investimentos (InvestmentsView / MoneyStoreInvestments): | Adicionada etiqueta visual CONFIRMADO para proventos oficiais já anunciados cujo lançamento vinculado na conta ainda esteja pendente (desaparece automaticamente após a conciliação no extrato). | Adicionada etiqueta visual SEM EXTRATO para proventos cujo lançamento vinculado não existe mais no extrato da conta. | Adicionada barra de limpeza segura na aba Operações com confirmação explícita: Limpar previsões, Limpar proventos futuros (remove previsões e proventos oficiais futuros ainda não conciliados da carteira e da conta) e Limpar órfãos sem extrato. | Sincronismo na Exclusão de Lançamentos Vinculados a Investimentos (deleteTransaction, executeBatchDelete e MCP openmoneydeletetransaction): (+2)",
+  "build": 240,
+  "notes": "OpenMoney Flutter v2026.12.29 (Build 240) - Versão oficial multiplataforma com suporte a macOS, Windows, iPhone e iPad.",
   "releaseDate": "29/12/2026",
   "windows": {
-    "build": 238,
-    "version": "2026.12.28",
+    "build": 239,
+    "version": "2026.12.29",
     "sizeMb": 15,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.28.zip",
-    "sha256": "3bd5bb0483500a4f31359f20b65afec562d566a43ee8a471ec08e96256d94f30",
-    "releaseDate": "28/12/2026"
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.29.zip",
+    "sha256": "9cccffbc1c95c5540ac231fecad72d16c0d7cf2b729d9793fb73c23ae06c2d6b",
+    "releaseDate": "29/12/2026"
   },
   "macos": {
     "version": "2026.12.29",
-    "build": 239,
+    "build": 240,
     "releaseDate": "29/12/2026",
     "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.29.zip",
-    "sha256": "5cd22367f9b9d018b399a81a58e3fb3b589d5be9b0314c6a715151f024874a5c",
+    "sha256": "8cb6e4ccbda2e7c24ac738c1cd399183bafc2141ab0ea286269bf5fda59c92ac",
     "sizeMb": 13
   },
   "title": "OpenMoney Flutter v2026.12.29"

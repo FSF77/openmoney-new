@@ -936,6 +936,88 @@ export function computeIrpfAnnualReportJs(db, year, options = {}) {
     }
   }
 
+  // Replay cronológico para resgates de Renda Fixa, Tesouro, Fundos e VGBL
+  const assetById = new Map(assets.map((a) => [a.id, a]));
+  const rfStates = new Map();
+  const sortedRfOps = ops
+    .filter((o) => !o.isEstimated && String(o.date || "") <= yearEnd)
+    .sort((a, b) => {
+      const dc = String(a.date || "").localeCompare(String(b.date || ""));
+      if (dc !== 0) return dc;
+      return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
+    });
+
+  for (const op of sortedRfOps) {
+    const asset = assetById.get(op.assetId);
+    if (!asset) continue;
+    if (!["fixedIncome", "tesouro", "fund", "pension"].includes(asset.assetClass)) continue;
+    const acc = accById.get(op.accountId) || accById.get(asset.accountId);
+    if (!isAccountInScopeJs(acc, scope)) continue;
+    if (isForeignCustodyJs(asset, acc)) continue;
+
+    const st = rfStates.get(asset.id) || { qty: 0, costCents: 0 };
+    const qty = Number(op.quantity) || 0;
+    const tot = Number(op.totalCents) || 0;
+    const unit = Number(op.unitPriceCents) || 0;
+    const fees = Number(op.feesCents) || 0;
+    const tax = Number(op.taxCents) || 0;
+
+    if (op.type === "buy" || op.type === "initialPosition") {
+      if (qty <= 0) continue;
+      const opCost = tot > 0 ? tot : Math.round(qty * unit) + fees;
+      rfStates.set(asset.id, { qty: st.qty + qty, costCents: st.costCents + opCost });
+    } else if (op.type === "amortization") {
+      rfStates.set(asset.id, { qty: st.qty, costCents: Math.max(0, st.costCents - tot) });
+    } else if (op.type === "comeCotas") {
+      const newQty = Math.max(0, st.qty - qty);
+      rfStates.set(asset.id, { qty: newQty, costCents: newQty <= 1e-8 ? 0 : st.costCents });
+    } else if (op.type === "sell" && qty > 0) {
+      const netProceeds = tot > 0 ? tot : Math.max(0, Math.round(qty * unit) - fees);
+      const soldQty = Math.min(qty, st.qty);
+      const costSold =
+        st.qty > 1e-8 ? Math.round(st.costCents * (soldQty / st.qty)) : st.costCents;
+      const remQty = Math.max(0, st.qty - qty);
+      const remCost = Math.max(0, st.costCents - costSold);
+      rfStates.set(
+        asset.id,
+        remQty <= 1e-8 ? { qty: 0, costCents: 0 } : { qty: remQty, costCents: remCost }
+      );
+
+      if (!String(op.date || "").startsWith(yearPrefix)) continue;
+      const source = `${asset.ticker || asset.name} (${asset.name})`;
+      const isExemptRf =
+        ((asset.assetClass === "fixedIncome" || asset.assetClass === "tesouro") &&
+          Boolean(asset.taxExempt)) ||
+        (asset.assetClass === "fund" && asset.fundTaxRegime === "isento");
+
+      if (isExemptRf) {
+        const profit = netProceeds - costSold;
+        if (profit > 0) {
+          exemptIncomes.push({
+            rfbCode: "12",
+            sourceName: source,
+            categoryLabel: "Rendimentos de LCI, LCA, CRI, CRA e Títulos Isentos",
+            totalCents: profit,
+          });
+        }
+      } else if (
+        asset.assetClass !== "pension" ||
+        String(asset.pensionType || "VGBL").toUpperCase() === "VGBL"
+      ) {
+        const netProfit = netProceeds - tax - costSold;
+        if (netProfit > 0) {
+          exclusiveIncomes.push({
+            rfbCode: "06",
+            sourceName: source,
+            categoryLabel: "Rendimentos de Aplicações Financeiras (RF / Fundos / VGBL)",
+            totalCents: netProfit,
+            taxWithheldCents: tax,
+          });
+        }
+      }
+    }
+  }
+
   return {
     year,
     businessScope: scope,
