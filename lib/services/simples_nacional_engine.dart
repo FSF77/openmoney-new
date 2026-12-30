@@ -45,6 +45,45 @@ class SimplesNacionalEngine {
     return (inssCents: inss, irrfCents: irrf, netCents: net);
   }
 
+  /// Estima o Pró-labore bruto, INSS e IRRF correspondentes a um valor líquido
+  /// informado no caixa, garantindo que `grossCents - inssCents - irrfCents == targetNetCents`.
+  static ({int grossCents, int inssCents, int irrfCents, int netCents})
+      computeProLaboreFromNet(int targetNetCents) {
+    if (targetNetCents <= 0) {
+      return (grossCents: 0, inssCents: 0, irrfCents: 0, netCents: 0);
+    }
+    int lo = targetNetCents;
+    int hi = targetNetCents * 2 + 200000;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      final t = computeProLaboreTaxes(mid);
+      if (t.netCents < targetNetCents) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    int bestGross = lo;
+    var best = computeProLaboreTaxes(bestGross);
+    if (best.netCents != targetNetCents && bestGross > targetNetCents) {
+      final prev = computeProLaboreTaxes(bestGross - 1);
+      if ((prev.netCents - targetNetCents).abs() <=
+          (best.netCents - targetNetCents).abs()) {
+        bestGross = bestGross - 1;
+        best = prev;
+      }
+    }
+    // Se houver diferença de 1 centavo por arredondamento da alíquota, ajusta
+    // o INSS para preservar exatamente o líquido pago no caixa.
+    final adjustedInss = max(0, bestGross - best.irrfCents - targetNetCents);
+    return (
+      grossCents: bestGross,
+      inssCents: adjustedInss,
+      irrfCents: best.irrfCents,
+      netCents: targetNetCents,
+    );
+  }
+
   static const List<SimplesBracketInfo> anexo3Brackets = [
     SimplesBracketInfo(
       bracket: 1,

@@ -389,6 +389,53 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
       }
     }
 
+    bool syncLinkedProLabore = false;
+    bool syncLinkedProfit = false;
+    if (widget.store.isPjSimplesEnabled &&
+        _isExpense &&
+        _txType == 'expense' &&
+        effectiveSignedAmt.abs() > 0) {
+      final linkedPayroll = widget.store.db.pjPayrolls
+          .where((p) => p.proLaboreTxId == _effectiveTx.id)
+          .firstOrNull;
+      if (linkedPayroll != null &&
+          linkedPayroll.netProLaboreCents != effectiveSignedAmt.abs()) {
+        final suggested = SimplesNacionalEngine.computeProLaboreFromNet(
+          effectiveSignedAmt.abs(),
+        );
+        if (!mounted) return;
+        final decision = await showPjProLaboreFromTxMismatchDialog(
+          context,
+          monthYM: linkedPayroll.monthYM,
+          currentGrossCents: linkedPayroll.proLaboreGrossCents,
+          currentNetCents: linkedPayroll.netProLaboreCents,
+          newNetCents: effectiveSignedAmt.abs(),
+          suggestedGrossCents: suggested.grossCents,
+          suggestedInssCents: suggested.inssCents,
+          suggestedIrrfCents: suggested.irrfCents,
+        );
+        if (decision == null) return;
+        syncLinkedProLabore = decision;
+      }
+
+      final linkedProfit = widget.store.db.pjProfitDistributions
+          .where((l) => l.linkedTxId == _effectiveTx.id)
+          .firstOrNull;
+      if (linkedProfit != null &&
+          linkedProfit.amountCents != effectiveSignedAmt.abs()) {
+        if (!mounted) return;
+        final decision = await showPjProfitFromTxMismatchDialog(
+          context,
+          partnerName: linkedProfit.partnerName,
+          competenceYM: linkedProfit.competenceYM,
+          currentProfitAmountCents: linkedProfit.amountCents,
+          newTxAmountCents: effectiveSignedAmt.abs(),
+        );
+        if (decision == null) return;
+        syncLinkedProfit = decision;
+      }
+    }
+
     List<TransactionSplit>? splitsToSave;
     if (!isXfer && _isSplitMode) {
       final valid = _splits
@@ -434,6 +481,20 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
     );
     if (widget.store.isPjSimplesEnabled && !_isExpense && _txType == 'income') {
       widget.store.attachTxToPjInvoice(_effectiveTx.id, _linkedPjInvoiceId);
+    }
+    if (syncLinkedProLabore) {
+      widget.store.syncPayrollFromProLaboreTx(
+        _effectiveTx.id,
+        newNetCents: effectiveSignedAmt.abs(),
+        newPayee: finalPayee,
+      );
+    }
+    if (syncLinkedProfit) {
+      widget.store.syncProfitDistributionFromTx(
+        _effectiveTx.id,
+        newAmountCents: effectiveSignedAmt.abs(),
+        newPartnerName: finalPayee,
+      );
     }
     if (mounted) {
       Navigator.of(context).pop();

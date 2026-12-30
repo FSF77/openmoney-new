@@ -19,6 +19,15 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.29] — 29/12/2026 (Build 242)
+
+### Adicionado
+- **Validação Bidirecional de Valor no Pró-labore e na Distribuição de Lucros (PJ ↔ Caixa):**
+- **Pró-labore (Caixa → Painel PJ):** ao editar o valor de um lançamento do extrato vinculado a um Pró-labore (`proLaboreTxId`), o sistema pergunta (`showPjProLaboreFromTxMismatchDialog`) se deseja **Manter diferentes** ou **Atualizar Pró-labore**, recalculando automaticamente bruto, INSS (11%) e IRRF (`SimplesNacionalEngine.computeProLaboreFromNet`) e sincronizando eventuais guias de INSS/IRRF não conciliadas (`MoneyStore.syncPayrollFromProLaboreTx`), em paridade com o fluxo inverso já existente no painel PJ (`showPjProLaboreAmountMismatchDialog`).
+- **Distribuição de Lucros (PJ ↔ Caixa):** ao salvar uma distribuição com lançamento vinculado de valor diferente no caixa (`showPjProfitAmountMismatchDialog`) ou ao editar o valor do lançamento vinculado no extrato (`showPjProfitFromTxMismatchDialog`), o sistema pergunta se deseja **Manter diferentes** ou atualizar o registro correspondente (`upsertPjProfitDistribution(..., updateLinkedTxAmount: true)` e `syncProfitDistributionFromTx`).
+
+---
+
 ## [2026.12.29] — 29/12/2026 (Build 241)
 
 ### Corrigido

@@ -1,29 +1,29 @@
 {
-    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
-    "version":  "2026.12.29",
-    "web":  {
-                "version":  "2026.12.29",
-                "build":  241,
-                "releaseDate":  "29/12/2026"
-            },
-    "build":  241,
-    "notes":  "Espelho Anual do IRPF (IrpfAnnualReportEngine e MCP cloudflare/api/tax.js): adicionada a apuração de resgates e vencimentos (sell) de Renda Fixa, Tesouro Direto, Fundos e Previdência VGBL: rendimentos de títulos/fundos isentos (LCI, LCA, CRI, CRA e Debêntures Incentivadas) agora entram em Rendimentos Isentos e Não Tributáveis (Código 12), e rendimentos líquidos de aplicações tributáveis (CDB, Tesouro, Fundos e VGBL) entram em Rendimentos Sujeitos à Tributação Exclusiva (Código 06) com o respectivo IR retido na fonte.",
-    "releaseDate":  "29/12/2026",
-    "windows":  {
-                    "build":  241,
-                    "version":  "2026.12.29",
-                    "sizeMb":  15,
-                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.29.zip",
-                    "sha256":  "67c0b194245b0a76e930ad14df8cf2c12dc80621cbcf1094586f258d64c75f6e",
-                    "releaseDate":  "29/12/2026"
-                },
-    "macos":  {
-                  "version":  "2026.12.29",
-                  "build":  241,
-                  "releaseDate":  "29/12/2026",
-                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.29.zip",
-                  "sha256":  "cca1c47c3b17a7ab99bcfca4af00b87bf7ad6773e6046e8f0aa38df872e582dc",
-                  "sizeMb":  13
-              },
-    "title":  "OpenMoney Flutter v2026.12.29"
+  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
+  "version": "2026.12.29",
+  "web": {
+    "version": "2026.12.29",
+    "build": 242,
+    "releaseDate": "29/12/2026"
+  },
+  "build": 242,
+  "notes": "Validação Bidirecional de Valor no Pró-labore e na Distribuição de Lucros (PJ ↔ Caixa): | Pró-labore (Caixa → Painel PJ): ao editar o valor de um lançamento do extrato vinculado a um Pró-labore (proLaboreTxId), o sistema pergunta (showPjProLaboreFromTxMismatchDialog) se deseja Manter diferentes ou Atualizar Pró-labore, recalculando automaticamente bruto, INSS (11%) e IRRF (SimplesNacionalEngine.computeProLaboreFromNet) e sincronizando eventuais guias de INSS/IRRF não conciliadas (MoneyStore.syncPayrollFromProLaboreTx), em paridade com o fluxo inverso já existente no painel PJ (showPjProLaboreAmountMismatchDialog). | Distribuição de Lucros (PJ ↔ Caixa): ao salvar uma distribuição com lançamento vinculado de valor diferente no caixa (showPjProfitAmountMismatchDialog) ou ao editar o valor do lançamento vinculado no extrato (showPjProfitFromTxMismatchDialog), o sistema pergunta se deseja Manter diferentes ou atualizar o registro correspondente (upsertPjProfitDistribution(..., updateLinkedTxAmount: true) e syncProfitDistributionFromTx).",
+  "releaseDate": "29/12/2026",
+  "windows": {
+    "build": 241,
+    "version": "2026.12.29",
+    "sizeMb": 15,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.29.zip",
+    "sha256": "67c0b194245b0a76e930ad14df8cf2c12dc80621cbcf1094586f258d64c75f6e",
+    "releaseDate": "29/12/2026"
+  },
+  "macos": {
+    "version": "2026.12.29",
+    "build": 242,
+    "releaseDate": "29/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.29.zip",
+    "sha256": "3b9a1644a590857a05ada883a25c3a09e6591370f02631c8561f1e7b7e734e52",
+    "sizeMb": 13
+  },
+  "title": "OpenMoney Flutter v2026.12.29"
 }

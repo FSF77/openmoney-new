@@ -858,5 +858,126 @@ void main() {
         expect(result, isTrue);
       },
     );
+
+    testWidgets(
+      'showPjProLaboreFromTxMismatchDialog retorna false ao manter diferentes e true ao atualizar Pró-labore',
+      (tester) async {
+        bool? result;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () async {
+                    result = await showPjProLaboreFromTxMismatchDialog(
+                      ctx,
+                      monthYM: '2026-12',
+                      currentGrossCents: 170000,
+                      currentNetCents: 151300,
+                      newNetCents: 267000,
+                      suggestedGrossCents: 300000,
+                      suggestedInssCents: 33000,
+                      suggestedIrrfCents: 0,
+                    );
+                  },
+                  child: const Text('Abrir'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+        expect(find.text('Atualizar Pró-labore no painel PJ?'), findsOneWidget);
+        await tester.tap(find.text('Manter diferentes'));
+        await tester.pumpAndSettle();
+        expect(result, isFalse);
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Atualizar Pró-labore'));
+        await tester.pumpAndSettle();
+        expect(result, isTrue);
+      },
+    );
+
+    testWidgets(
+      'showPjProfitAmountMismatchDialog e showPjProfitFromTxMismatchDialog retornam false/true corretamente',
+      (tester) async {
+        bool? res1;
+        bool? res2;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: Column(
+                  children: [
+                    ElevatedButton(
+                      onPressed: () async {
+                        res1 = await showPjProfitAmountMismatchDialog(
+                          ctx,
+                          partnerName: 'Fabiano',
+                          competenceYM: '2026-12',
+                          profitAmountCents: 1250000,
+                          txAmountCents: 1000000,
+                          txDateIso: '2026-12-20',
+                          txPayee: 'Fabiano',
+                        );
+                      },
+                      child: const Text('Abrir1'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () async {
+                        res2 = await showPjProfitFromTxMismatchDialog(
+                          ctx,
+                          partnerName: 'Fabiano',
+                          competenceYM: '2026-12',
+                          currentProfitAmountCents: 1250000,
+                          newTxAmountCents: 1400000,
+                        );
+                      },
+                      child: const Text('Abrir2'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir1'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Valores diferentes na Distribuição de Lucros'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Manter diferentes'));
+        await tester.pumpAndSettle();
+        expect(res1, isFalse);
+
+        await tester.tap(find.text('Abrir1'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Atualizar lançamento'));
+        await tester.pumpAndSettle();
+        expect(res1, isTrue);
+
+        await tester.tap(find.text('Abrir2'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Atualizar Distribuição de Lucros?'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Manter diferentes'));
+        await tester.pumpAndSettle();
+        expect(res2, isFalse);
+
+        await tester.tap(find.text('Abrir2'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Atualizar Distribuição'));
+        await tester.pumpAndSettle();
+        expect(res2, isTrue);
+      },
+    );
   });
 }

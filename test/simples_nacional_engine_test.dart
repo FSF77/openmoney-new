@@ -1367,5 +1367,108 @@ void main() {
         );
       },
     );
+
+    test(
+      'computeProLaboreFromNet e syncPayrollFromProLaboreTx recalculam bruto/INSS/IRRF a partir do líquido editado no caixa',
+      () {
+        final c1 = SimplesNacionalEngine.computeProLaboreFromNet(151300);
+        expect(c1.grossCents, 170000);
+        expect(c1.inssCents, 18700);
+        expect(c1.irrfCents, 0);
+        expect(c1.netCents, 151300);
+
+        final c2 = SimplesNacionalEngine.computeProLaboreFromNet(267000);
+        expect(c2.grossCents, 300000);
+        expect(c2.inssCents, 33000);
+        expect(c2.irrfCents, 0);
+        expect(c2.netCents, 267000);
+
+        final store = MoneyStore();
+        store.updatePjProfile(
+          PjSimplesProfile(
+            enabled: true,
+            defaultDasAccountId: 'a1',
+            defaultProLaborePayee: 'Fabiano',
+          ),
+        );
+        store.upsertPjPayroll(
+          PjPayrollRecord(
+            monthYM: '2026-12',
+            proLaboreGrossCents: 170000,
+            inssCents: 18700,
+            irrfCents: 0,
+            proLaborePayee: 'Fabiano',
+          ),
+          syncCashTransactions: true,
+          accountId: 'a1',
+          payeeName: 'Fabiano',
+        );
+
+        final payBefore = store.pjPayrolls.firstWhere((p) => p.monthYM == '2026-12');
+        final proTxId = payBefore.proLaboreTxId!;
+        final inssTxId = payBefore.inssTxId!;
+
+        store.syncPayrollFromProLaboreTx(proTxId, newNetCents: 267000);
+
+        final payAfter = store.pjPayrolls.firstWhere((p) => p.monthYM == '2026-12');
+        expect(payAfter.proLaboreGrossCents, 300000);
+        expect(payAfter.inssCents, 33000);
+        expect(payAfter.netProLaboreCents, 267000);
+        expect(
+          store.db.txs.firstWhere((t) => t.id == inssTxId).amt,
+          -33000,
+        );
+      },
+    );
+
+    test(
+      'upsertPjProfitDistribution(updateLinkedTxAmount: true) e syncProfitDistributionFromTx sincronizam valores bidirecionalmente',
+      () {
+        final store = MoneyStore();
+        store.updatePjProfile(
+          PjSimplesProfile(
+            enabled: true,
+            defaultDasAccountId: 'a1',
+          ),
+        );
+        store.upsertPjProfitDistribution(
+          PjProfitDistributionRecord(
+            id: 'luc_bi_1',
+            paymentDate: '2026-12-20',
+            competenceYM: '2026-12',
+            partnerName: 'Fabiano',
+            amountCents: 1000000,
+            isAnticipation: true,
+          ),
+          createCashTx: true,
+          accountId: 'a1',
+        );
+
+        final linkedTxId = store.pjProfitDistributions.single.linkedTxId!;
+        expect(
+          store.db.txs.firstWhere((t) => t.id == linkedTxId).amt,
+          -1000000,
+        );
+
+        // 1. Painel PJ -> Caixa (atualiza inclusive lançamento conciliado)
+        final txIdx = store.db.txs.indexWhere((t) => t.id == linkedTxId);
+        store.db.txs[txIdx] = store.db.txs[txIdx].copyWith(rec: true);
+        store.upsertPjProfitDistribution(
+          store.pjProfitDistributions.single.copyWith(amountCents: 1250000),
+          updateLinkedTxAmount: true,
+        );
+        expect(
+          store.db.txs.firstWhere((t) => t.id == linkedTxId).amt,
+          -1250000,
+        );
+
+        // 2. Caixa -> Painel PJ
+        store.syncProfitDistributionFromTx(
+          linkedTxId,
+          newAmountCents: 1400000,
+        );
+        expect(store.pjProfitDistributions.single.amountCents, 1400000);
+      },
+    );
   });
 }

@@ -173,6 +173,251 @@ Future<bool?> showPjProLaboreAmountMismatchDialog(
   );
 }
 
+/// Pergunta ao usuário o que fazer ao alterar o valor de um lançamento no caixa
+/// que está vinculado ao Pró-labore de uma competência no painel PJ:
+/// - retorna `null` se cancelar;
+/// - retorna `false` para atualizar apenas o lançamento no caixa;
+/// - retorna `true` para atualizar também o Pró-labore (bruto/INSS/IRRF) no painel PJ.
+Future<bool?> showPjProLaboreFromTxMismatchDialog(
+  BuildContext context, {
+  required String monthYM,
+  required int currentGrossCents,
+  required int currentNetCents,
+  required int newNetCents,
+  required int suggestedGrossCents,
+  required int suggestedInssCents,
+  required int suggestedIrrfCents,
+}) {
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Atualizar Pró-labore no painel PJ?'),
+      content: SizedBox(
+        width: 450,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Este lançamento está vinculado ao Pró-labore de ${fmtMonth(monthYM)}. O novo valor líquido informado (${brl(newNetCents)}) é diferente do Pró-labore registrado (${brl(currentNetCents)}).',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.orange.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '• Pró-labore atual (${fmtMonth(monthYM)}): Líquido ${brl(currentNetCents)} (Bruto ${brl(currentGrossCents)})',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '• Novo Pró-labore recalculado: Bruto ${brl(suggestedGrossCents)} · INSS ${brl(suggestedInssCents)}${suggestedIrrfCents > 0 ? " · IRRF ${brl(suggestedIrrfCents)}" : ""} · Líquido ${brl(newNetCents)}',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Deseja manter os valores diferentes (alterar apenas no caixa) ou atualizar também o Pró-labore no painel Empresa & Simples?',
+              style: TextStyle(fontSize: 12.5),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(null),
+          child: const Text('Cancelar'),
+        ),
+        OutlinedButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Manter diferentes'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Atualizar Pró-labore'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Pergunta ao usuário o que fazer quando o valor da distribuição de lucros
+/// e o valor do lançamento vinculado no caixa são diferentes:
+/// - retorna `null` se cancelar;
+/// - retorna `false` para manter os valores diferentes;
+/// - retorna `true` para atualizar o lançamento no caixa.
+Future<bool?> showPjProfitAmountMismatchDialog(
+  BuildContext context, {
+  required String partnerName,
+  required String competenceYM,
+  required int profitAmountCents,
+  required int txAmountCents,
+  required String txDateIso,
+  required String txPayee,
+}) {
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Valores diferentes na Distribuição de Lucros'),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'O valor da distribuição para $partnerName (${fmtMonth(competenceYM)}) é diferente do lançamento vinculado no caixa:',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.orange.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '• Distribuição (${fmtMonth(competenceYM)}): ${brl(profitAmountCents)}',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '• Lançamento (${fmtDate(txDateIso)} · $txPayee): ${brl(txAmountCents.abs())}',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Deseja manter os valores diferentes ou atualizar o lançamento do caixa com o valor da distribuição?',
+              style: TextStyle(fontSize: 12.5),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(null),
+          child: const Text('Cancelar'),
+        ),
+        OutlinedButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Manter diferentes'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Atualizar lançamento'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Pergunta ao usuário o que fazer ao alterar o valor de um lançamento no caixa
+/// vinculado a uma Distribuição de Lucros no painel PJ:
+/// - retorna `null` se cancelar;
+/// - retorna `false` para manter os valores diferentes (alterar apenas no caixa);
+/// - retorna `true` para atualizar também a Distribuição de Lucros no painel PJ.
+Future<bool?> showPjProfitFromTxMismatchDialog(
+  BuildContext context, {
+  required String partnerName,
+  required String competenceYM,
+  required int currentProfitAmountCents,
+  required int newTxAmountCents,
+}) {
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Atualizar Distribuição de Lucros?'),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Este lançamento está vinculado à distribuição de lucros de $partnerName (${fmtMonth(competenceYM)}). O novo valor informado (${brl(newTxAmountCents)}) é diferente do registrado (${brl(currentProfitAmountCents)}).',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.orange.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '• Distribuição atual (${fmtMonth(competenceYM)}): ${brl(currentProfitAmountCents)}',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '• Novo valor do lançamento: ${brl(newTxAmountCents)}',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Deseja manter os valores diferentes (alterar apenas no caixa) ou atualizar também a Distribuição de Lucros no painel Empresa & Simples?',
+              style: TextStyle(fontSize: 12.5),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(null),
+          child: const Text('Cancelar'),
+        ),
+        OutlinedButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Manter diferentes'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Atualizar Distribuição'),
+        ),
+      ],
+    ),
+  );
+}
+
 class PjSimplesView extends StatefulWidget {
   final MoneyStore store;
   const PjSimplesView({super.key, required this.store});
@@ -2381,7 +2626,7 @@ class _PjSimplesViewState extends State<PjSimplesView>
                 child: const Text('Cancelar'),
               ),
               FilledButton(
-                onPressed: () {
+                onPressed: () async {
                   final partner = partnerCtrl.text.trim();
                   final payIso = _parseBrOrIsoDate(dateCtrl.text.trim());
                   final comp = compCtrl.text.trim();
@@ -2425,13 +2670,36 @@ class _PjSimplesViewState extends State<PjSimplesView>
                     memo: memoCtrl.text.trim(),
                   );
 
+                  bool updateLinkedTxAmount = false;
+                  if (effectiveLinkedTxId != null) {
+                    final matchedTx = widget.store.db.txs
+                        .where((t) => t.id == effectiveLinkedTxId)
+                        .firstOrNull;
+                    if (matchedTx != null && matchedTx.amt.abs() != amtCents) {
+                      final decision = await showPjProfitAmountMismatchDialog(
+                        ctx,
+                        partnerName: partner,
+                        competenceYM: comp,
+                        profitAmountCents: amtCents,
+                        txAmountCents: matchedTx.amt.abs(),
+                        txDateIso: matchedTx.date,
+                        txPayee: matchedTx.payee,
+                      );
+                      if (decision == null) return;
+                      updateLinkedTxAmount = decision;
+                    }
+                  }
+
                   widget.store.upsertPjProfitDistribution(
                     rec,
                     createCashTx:
                         !isEdit && effectiveLinkedTxId == null && createCashTx,
                     accountId: selectedAccId,
+                    updateLinkedTxAmount: updateLinkedTxAmount,
                   );
-                  Navigator.of(ctx).pop();
+                  if (ctx.mounted) {
+                    Navigator.of(ctx).pop();
+                  }
                 },
                 child: const Text('Salvar Distribuição'),
               ),

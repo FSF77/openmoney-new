@@ -641,6 +641,7 @@ extension MoneyStorePjExt on MoneyStore {
     PjProfitDistributionRecord record, {
     bool createCashTx = false,
     String? accountId,
+    bool updateLinkedTxAmount = false,
   }) {
     var effective = record;
     bool txModified = false;
@@ -674,6 +675,19 @@ extension MoneyStorePjExt on MoneyStore {
       );
       effective = effective.copyWith(linkedTxId: newTxId);
       txModified = true;
+    } else if (updateLinkedTxAmount &&
+        effective.linkedTxId != null &&
+        effective.linkedTxId!.isNotEmpty &&
+        effective.amountCents > 0) {
+      final txIdx = db.txs.indexWhere((t) => t.id == effective.linkedTxId);
+      if (txIdx >= 0 &&
+          db.txs[txIdx].auto != true &&
+          db.txs[txIdx].amt != -effective.amountCents.abs()) {
+        db.txs[txIdx] = db.txs[txIdx].copyWith(
+          amt: -effective.amountCents.abs(),
+        );
+        txModified = true;
+      }
     }
 
     final idx =
@@ -705,6 +719,39 @@ extension MoneyStorePjExt on MoneyStore {
     if (txModified) {
       rebuildIndexes();
     }
+    save();
+    _notify();
+  }
+
+  /// Atualiza o valor (e opcionalmente o sócio) da distribuição de lucros
+  /// vinculada a [txId] quando o lançamento é editado diretamente no caixa.
+  void syncProfitDistributionFromTx(
+    String txId, {
+    required int newAmountCents,
+    String? newPartnerName,
+  }) {
+    if (newAmountCents <= 0) return;
+    final idx =
+        db.pjProfitDistributions.indexWhere((r) => r.linkedTxId == txId);
+    if (idx < 0) return;
+    final prev = db.pjProfitDistributions[idx];
+    final updated = prev.copyWith(
+      amountCents: newAmountCents,
+      partnerName: (newPartnerName != null && newPartnerName.trim().isNotEmpty)
+          ? newPartnerName.trim()
+          : prev.partnerName,
+    );
+    db.pjProfitDistributions[idx] = updated;
+
+    AuditLogManager.instance.logAsync(
+      dbPath: dbPath,
+      action: AuditAction.update,
+      entity: AuditEntity.transaction,
+      id: updated.id,
+      summary:
+          'Atualizou ${updated.isAnticipation ? "antecipação" : "distribuição"} de lucros pelo extrato (${updated.partnerName} · ${updated.competenceYM}) — ${brl(updated.amountCents)}',
+    );
+
     save();
     _notify();
   }
@@ -928,6 +975,93 @@ extension MoneyStorePjExt on MoneyStore {
     } else {
       db.pjPayrolls[existingIdx] = effective;
     }
+
+    if (txModified) {
+      rebuildIndexes();
+    }
+    save();
+    _notify();
+  }
+
+  /// Atualiza o registro de Pró-labore vinculado a [txId] a partir do valor
+  /// líquido editado no caixa, recalculando bruto, INSS e IRRF e atualizando
+  /// guias não conciliadas de INSS/IRRF quando já vinculadas.
+  void syncPayrollFromProLaboreTx(
+    String txId, {
+    required int newNetCents,
+    String? newPayee,
+  }) {
+    if (newNetCents <= 0) return;
+    final idx = db.pjPayrolls.indexWhere((p) => p.proLaboreTxId == txId);
+    if (idx < 0) return;
+    final prev = db.pjPayrolls[idx];
+    final calc = SimplesNacionalEngine.computeProLaboreFromNet(newNetCents);
+    final nextYM = SimplesNacionalEngine.addMonthsYM(prev.monthYM, 1);
+    final inssCat = _resolveExpenseCategory(pjProfile.defaultInssCategory);
+    final accId = db.txs.where((t) => t.id == txId).firstOrNull?.acc ??
+        _resolvePjAccountId(null);
+
+    String? nextInssTxId = prev.inssTxId;
+    String? nextIrrfTxId = prev.irrfTxId;
+    bool txModified = false;
+
+    if (prev.inssTxId != null && prev.inssTxId!.isNotEmpty) {
+      nextInssTxId = _upsertScheduledPayrollTx(
+        existingTxId: prev.inssTxId,
+        accId: accId,
+        dateIso: '$nextYM-20',
+        payee: 'Receita Federal — INSS Pró-labore',
+        cat: inssCat,
+        memo: 'INSS 11% s/ Pró-labore competência ${prev.monthYM}',
+        absAmountCents: calc.inssCents,
+      );
+      txModified = true;
+    }
+    if (prev.irrfTxId != null && prev.irrfTxId!.isNotEmpty) {
+      nextIrrfTxId = _upsertScheduledPayrollTx(
+        existingTxId: prev.irrfTxId,
+        accId: accId,
+        dateIso: '$nextYM-20',
+        payee: 'Receita Federal — IRRF Pró-labore',
+        cat: inssCat,
+        memo: 'IRRF s/ Pró-labore competência ${prev.monthYM}',
+        absAmountCents: calc.irrfCents,
+      );
+      txModified = true;
+    } else if (calc.irrfCents > 0 && prev.inssTxId != null) {
+      nextIrrfTxId = _upsertScheduledPayrollTx(
+        existingTxId: null,
+        accId: accId,
+        dateIso: '$nextYM-20',
+        payee: 'Receita Federal — IRRF Pró-labore',
+        cat: inssCat,
+        memo: 'IRRF s/ Pró-labore competência ${prev.monthYM}',
+        absAmountCents: calc.irrfCents,
+      );
+      txModified = true;
+    }
+
+    final linked = <String>{
+      ...prev.linkedTxIds.where((id) =>
+          id != prev.inssTxId && id != prev.irrfTxId),
+      txId,
+      if (nextInssTxId != null) nextInssTxId,
+      if (nextIrrfTxId != null) nextIrrfTxId,
+    }.toList();
+
+    db.pjPayrolls[idx] = prev.copyWith(
+      proLaboreGrossCents: calc.grossCents,
+      inssCents: calc.inssCents,
+      irrfCents: calc.irrfCents,
+      proLaborePayee: (newPayee != null && newPayee.trim().isNotEmpty)
+          ? newPayee.trim()
+          : prev.proLaborePayee,
+      inssTxId: nextInssTxId,
+      clearInssTxId: nextInssTxId == null,
+      irrfTxId: nextIrrfTxId,
+      clearIrrfTxId: nextIrrfTxId == null,
+      linkedTxIds: linked,
+    );
 
     if (txModified) {
       rebuildIndexes();
