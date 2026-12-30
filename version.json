@@ -1,29 +1,29 @@
 {
-  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2026.12.30",
-  "web": {
-    "version": "2026.12.30",
-    "build": 244,
-    "releaseDate": "30/12/2026"
-  },
-  "build": 244,
-  "notes": "Simples Nacional (PJ) — Recálculo Automático de DAS Provisionado ao Alterar Pró-labore / Histórico / NFs: | Alterar, excluir ou sincronizar um Pró-labore (ou editar o Histórico 12M ou NFs anteriores) agora recalcula automaticamente in-place o DAS provisionado e o respectivo lançamento pendente no caixa de todas as competências futuras impactadas ([M + 1 .. M + 13], cobrindo tanto [PA − 12 .. PA − 1] quanto a regra 2027 [PA − 13 .. PA − 2]), sem precisar reabrir e salvar manualmente NFs já provisionadas e preservando guias de DAS já pagas.",
-  "releaseDate": "30/12/2026",
-  "windows": {
-    "build": 242,
-    "version": "2026.12.29",
-    "sizeMb": 15,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.29.zip",
-    "sha256": "96d8687aa59bcf764041dee7c05299008f7549e073fa0a9ae507e020f790db83",
-    "releaseDate": "29/12/2026"
-  },
-  "macos": {
-    "version": "2026.12.30",
-    "build": 244,
-    "releaseDate": "30/12/2026",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.30.zip",
-    "sha256": "34de1fe2115445374e8f7cbb55c761f3f77f95cd2322da9c38b0d45b7bb66362",
-    "sizeMb": 13
-  },
-  "title": "OpenMoney Flutter v2026.12.30"
+    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
+    "version":  "2026.12.30",
+    "web":  {
+                "version":  "2026.12.30",
+                "build":  244,
+                "releaseDate":  "30/12/2026"
+            },
+    "build":  244,
+    "notes":  "Simples Nacional (PJ) — Recálculo Automático de DAS Provisionado ao Alterar Pró-labore / Histórico / NFs: | Alterar, excluir ou sincronizar um Pró-labore (ou editar o Histórico 12M ou NFs anteriores) agora recalcula automaticamente in-place o DAS provisionado e o respectivo lançamento pendente no caixa de todas as competências futuras impactadas ([M + 1 .. M + 13], cobrindo tanto [PA − 12 .. PA − 1] quanto a regra 2027 [PA − 13 .. PA − 2]), sem precisar reabrir e salvar manualmente NFs já provisionadas e preservando guias de DAS já pagas.",
+    "releaseDate":  "30/12/2026",
+    "windows":  {
+                    "build":  244,
+                    "version":  "2026.12.30",
+                    "sizeMb":  15,
+                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.30.zip",
+                    "sha256":  "0d285aa49d717ca2a0ae9f3af98d94b7a519eba92641a8dfb4476478f1ad5871",
+                    "releaseDate":  "30/12/2026"
+                },
+    "macos":  {
+                  "version":  "2026.12.30",
+                  "build":  244,
+                  "releaseDate":  "30/12/2026",
+                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.30.zip",
+                  "sha256":  "34de1fe2115445374e8f7cbb55c761f3f77f95cd2322da9c38b0d45b7bb66362",
+                  "sizeMb":  13
+              },
+    "title":  "OpenMoney Flutter v2026.12.30"
 }
