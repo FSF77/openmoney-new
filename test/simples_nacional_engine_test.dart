@@ -1526,5 +1526,85 @@ void main() {
         expect(irrfTx.cat, 'Impostos › IRRF');
       },
     );
+
+    test(
+      'Alterar Pró-labore futuro de 2027 recalcula automaticamente DAS provisionado de meses impactados sem precisar re-editar a NF',
+      () {
+        final store = MoneyStore();
+        store.updatePjProfile(
+          PjSimplesProfile(
+            enabled: true,
+            defaultDasAccountId: 'a1',
+            autoScheduleDasInCash: true,
+          ),
+        );
+
+        // Faturamento de 2026-10 (entra na janela [2026-02..2027-01] de 2027-03)
+        store.upsertPjInvoice(
+          PjInvoiceRecord(
+            id: 'nf_2026_10',
+            number: '1',
+            issueDate: '2026-10-10',
+            competenceYM: '2026-10',
+            clientName: 'Cliente',
+            amountCents: 10000000, // R$ 100.000,00
+            annexMode: SimplesAnnexMode.anexo3,
+          ),
+        );
+
+        // NF provisionada em 2027-03 no Anexo V com Fator R (sem pró-labore suficiente ainda -> 15,5%)
+        store.upsertPjInvoice(
+          PjInvoiceRecord(
+            id: 'nf_2027_03',
+            number: '2',
+            issueDate: '2027-03-05',
+            competenceYM: '2027-03',
+            clientName: 'Cliente',
+            amountCents: 1000000, // R$ 10.000,00
+            annexMode: SimplesAnnexMode.anexo5FatorR,
+          ),
+        );
+
+        // Também marca 2026-10 como pago para garantir que guia paga não seja alterada
+        store.markPjDasAsPaid(
+          monthYM: '2026-10',
+          paidAmountCents: 600000,
+          paidDate: '2026-11-20',
+          calculatedAmountCents: 600000,
+        );
+
+        final dasBefore = store.pjDasRecords
+            .firstWhere((d) => d.monthYM == '2027-03');
+        expect(dasBefore.calculatedAmountCents, 155000); // 15,5% Anexo V
+        expect(
+          store.db.txs.firstWhere((t) => t.id == dasBefore.linkedTxId).amt,
+          -155000,
+        );
+
+        // Agora altera Pró-labore de 2027-01 (entra na janela [PA-13..PA-2] de 2027-03)
+        // para atingir Fator R >= 28% (28% de 100k = 28k -> 30k)
+        store.upsertPjPayroll(
+          PjPayrollRecord(
+            monthYM: '2027-01',
+            proLaboreGrossCents: 3000000,
+            inssCents: 93231,
+          ),
+        );
+
+        // Sem editar a NF de 2027-03, o DAS agendado e o lançamento no caixa mudam para Anexo III (6% = R$ 600,00)
+        final dasAfter = store.pjDasRecords
+            .firstWhere((d) => d.monthYM == '2027-03');
+        expect(dasAfter.calculatedAmountCents, 60000);
+        expect(
+          store.db.txs.firstWhere((t) => t.id == dasAfter.linkedTxId).amt,
+          -60000,
+        );
+
+        // Guia já paga de 2026-10 permanece intacta
+        final dasPaid = store.pjDasRecords
+            .firstWhere((d) => d.monthYM == '2026-10');
+        expect(dasPaid.paidAmountCents, 600000);
+      },
+    );
   });
 }

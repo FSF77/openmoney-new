@@ -19,6 +19,14 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.30] — 30/12/2026 (Build 244)
+
+### Corrigido
+- **Simples Nacional (PJ) — Recálculo Automático de DAS Provisionado ao Alterar Pró-labore / Histórico / NFs:**
+- Alterar, excluir ou sincronizar um Pró-labore (ou editar o Histórico 12M ou NFs anteriores) agora recalcula automaticamente in-place o DAS provisionado e o respectivo lançamento pendente no caixa de todas as competências futuras impactadas (`[M + 1 .. M + 13]`, cobrindo tanto `[PA − 12 .. PA − 1]` quanto a regra 2027 `[PA − 13 .. PA − 2]`), sem precisar reabrir e salvar manualmente NFs já provisionadas e preservando guias de DAS já pagas.
+
+---
+
 ## [2026.12.30] — 30/12/2026 (Build 243)
 
 ### Alterado

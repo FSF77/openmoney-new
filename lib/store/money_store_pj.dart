@@ -226,6 +226,48 @@ extension MoneyStorePjExt on MoneyStore {
     return true;
   }
 
+  /// Recalcula in-place o DAS agendado (ainda não pago) de todas as competências
+  /// impactadas por alterações em [baseMonths] (janela de 12 meses até +13 meses
+  /// futuros para cobrir tanto [PA-12..PA-1] quanto a regra 2027 [PA-13..PA-2]).
+  bool _resyncAffectedScheduledDasMonths(
+    Iterable<String> baseMonths, {
+    bool includeBaseMonth = false,
+  }) {
+    if (!isPjSimplesEnabled || !pjProfile.autoScheduleDasInCash) return false;
+    final activeMonths = <String>{
+      for (final inv in db.pjInvoices)
+        if (!inv.canceled && inv.amountCents > 0) inv.competenceYM,
+      for (final d in db.pjDasRecords)
+        if (!d.isPaid) d.monthYM,
+    };
+    if (activeMonths.isEmpty) return false;
+
+    final targets = <String>{};
+    for (final raw in baseMonths) {
+      final ym = raw.trim();
+      if (!RegExp(r'^\d{4}-\d{2}$').hasMatch(ym)) continue;
+      final start = includeBaseMonth ? 0 : 1;
+      for (int offset = start; offset <= 13; offset++) {
+        final targetYM = offset == 0
+            ? ym
+            : SimplesNacionalEngine.addMonthsYM(ym, offset);
+        if (activeMonths.contains(targetYM)) {
+          targets.add(targetYM);
+        }
+      }
+    }
+    if (targets.isEmpty) return false;
+
+    bool changed = false;
+    final sorted = targets.toList()..sort();
+    for (final targetYM in sorted) {
+      if (syncScheduledDasForMonth(targetYM, persist: false)) {
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
   void upsertPjInvoice(
     PjInvoiceRecord invoice, {
     bool createReceivableTx = false,
@@ -310,12 +352,15 @@ extension MoneyStorePjExt on MoneyStore {
     );
 
     if (isPjSimplesEnabled && pjProfile.autoScheduleDasInCash) {
-      if (previousComp != null && previousComp != effective.competenceYM) {
-        if (syncScheduledDasForMonth(previousComp, persist: false)) {
-          txModified = true;
-        }
-      }
-      if (syncScheduledDasForMonth(effective.competenceYM, persist: false)) {
+      final affectedBases = <String>[
+        effective.competenceYM,
+        if (previousComp != null && previousComp != effective.competenceYM)
+          previousComp,
+      ];
+      if (_resyncAffectedScheduledDasMonths(
+        affectedBases,
+        includeBaseMonth: true,
+      )) {
         txModified = true;
       }
     }
@@ -356,7 +401,10 @@ extension MoneyStorePjExt on MoneyStore {
           'Excluiu NF ${removed.number} (${removed.competenceYM}) — ${brl(removed.amountCents)}${deleteLinkedTransactions ? " + lançamento(s) vinculado(s)" : ""}',
     );
     if (isPjSimplesEnabled && pjProfile.autoScheduleDasInCash) {
-      if (syncScheduledDasForMonth(removed.competenceYM, persist: false)) {
+      if (_resyncAffectedScheduledDasMonths(
+        [removed.competenceYM],
+        includeBaseMonth: true,
+      )) {
         txModified = true;
       }
     }
@@ -977,6 +1025,13 @@ extension MoneyStorePjExt on MoneyStore {
       db.pjPayrolls[existingIdx] = effective;
     }
 
+    if (_resyncAffectedScheduledDasMonths([
+      effective.monthYM,
+      if (prev != null) prev.monthYM,
+    ])) {
+      txModified = true;
+    }
+
     if (txModified) {
       rebuildIndexes();
     }
@@ -1065,6 +1120,10 @@ extension MoneyStorePjExt on MoneyStore {
       linkedTxIds: linked,
     );
 
+    if (_resyncAffectedScheduledDasMonths([prev.monthYM])) {
+      txModified = true;
+    }
+
     if (txModified) {
       rebuildIndexes();
     }
@@ -1073,7 +1132,14 @@ extension MoneyStorePjExt on MoneyStore {
   }
 
   void deletePjPayroll(String id) {
+    final removedMonths = db.pjPayrolls
+        .where((p) => p.id == id)
+        .map((p) => p.monthYM)
+        .toList();
     db.pjPayrolls.removeWhere((p) => p.id == id);
+    if (_resyncAffectedScheduledDasMonths(removedMonths)) {
+      rebuildIndexes();
+    }
     save();
     _notify();
   }
@@ -1120,6 +1186,9 @@ extension MoneyStorePjExt on MoneyStore {
       }
     });
     db.pjProfile = current.copyWith(monthlyHistory: updatedHist);
+    if (_resyncAffectedScheduledDasMonths(entries.keys)) {
+      rebuildIndexes();
+    }
     save();
     _notify();
   }
