@@ -161,6 +161,7 @@ class PjSimplesProfile {
   String defaultDasCategory;
   String defaultProLaboreCategory;
   String defaultInssCategory;
+  String defaultIrrfCategory;
   String defaultProfitDistributionCategory;
   String? defaultProLaborePayee;
   String? defaultDasAccountId;
@@ -180,6 +181,7 @@ class PjSimplesProfile {
     String? defaultDasCategory,
     String? defaultProLaboreCategory,
     String? defaultInssCategory,
+    String? defaultIrrfCategory,
     String? defaultProfitDistributionCategory,
     String? defaultProLaborePayee,
     String? defaultDasAccountId,
@@ -211,6 +213,13 @@ class PjSimplesProfile {
                 defaultInssCategory.trim().isNotEmpty)
             ? defaultInssCategory.trim()
             : 'Impostos e Taxas',
+        defaultIrrfCategory = (defaultIrrfCategory != null &&
+                defaultIrrfCategory.trim().isNotEmpty)
+            ? defaultIrrfCategory.trim()
+            : ((defaultInssCategory != null &&
+                    defaultInssCategory.trim().isNotEmpty)
+                ? defaultInssCategory.trim()
+                : 'Impostos e Taxas'),
         defaultProfitDistributionCategory =
             (defaultProfitDistributionCategory != null &&
                     defaultProfitDistributionCategory.trim().isNotEmpty)
@@ -244,6 +253,7 @@ class PjSimplesProfile {
       defaultDasCategory != 'Impostos e Taxas' ||
       defaultProLaboreCategory != 'Pró-labore' ||
       defaultInssCategory != 'Impostos e Taxas' ||
+      defaultIrrfCategory != 'Impostos e Taxas' ||
       defaultProfitDistributionCategory != 'Distribuição de Lucros' ||
       (defaultProLaborePayee != null && defaultProLaborePayee!.isNotEmpty) ||
       (defaultDasAccountId != null && defaultDasAccountId!.isNotEmpty) ||
@@ -281,6 +291,7 @@ class PjSimplesProfile {
       defaultDasCategory: json['defaultDasCategory'] as String?,
       defaultProLaboreCategory: json['defaultProLaboreCategory'] as String?,
       defaultInssCategory: json['defaultInssCategory'] as String?,
+      defaultIrrfCategory: json['defaultIrrfCategory'] as String?,
       defaultProfitDistributionCategory:
           json['defaultProfitDistributionCategory'] as String?,
       defaultProLaborePayee: json['defaultProLaborePayee'] as String?,
@@ -323,6 +334,8 @@ class PjSimplesProfile {
         'defaultProLaboreCategory': defaultProLaboreCategory,
       if (defaultInssCategory != 'Impostos e Taxas')
         'defaultInssCategory': defaultInssCategory,
+      if (defaultIrrfCategory != 'Impostos e Taxas')
+        'defaultIrrfCategory': defaultIrrfCategory,
       if (defaultProfitDistributionCategory != 'Distribuição de Lucros')
         'defaultProfitDistributionCategory': defaultProfitDistributionCategory,
       if (defaultProLaborePayee != null && defaultProLaborePayee!.isNotEmpty)
@@ -351,6 +364,7 @@ class PjSimplesProfile {
     String? defaultDasCategory,
     String? defaultProLaboreCategory,
     String? defaultInssCategory,
+    String? defaultIrrfCategory,
     String? defaultProfitDistributionCategory,
     String? defaultProLaborePayee,
     bool clearDefaultProLaborePayee = false,
@@ -378,6 +392,7 @@ class PjSimplesProfile {
       defaultProLaboreCategory:
           defaultProLaboreCategory ?? this.defaultProLaboreCategory,
       defaultInssCategory: defaultInssCategory ?? this.defaultInssCategory,
+      defaultIrrfCategory: defaultIrrfCategory ?? this.defaultIrrfCategory,
       defaultProfitDistributionCategory: defaultProfitDistributionCategory ??
           this.defaultProfitDistributionCategory,
       defaultProLaborePayee: clearDefaultProLaborePayee

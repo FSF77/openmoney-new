@@ -180,7 +180,11 @@ test("Paridade JS Lucros & Sócios: alerta > 50k/mês, margem líquida estimada 
   ]);
   assert.equal(payload.pjProfitDistributions.length, 1);
 
-  payload.pjProfile = { enabled: true };
+  payload.pjProfile = {
+    enabled: true,
+    defaultInssCategory: "Impostos › INSS",
+    defaultIrrfCategory: "Impostos › IRRF",
+  };
   payload.pjInvoices = [
     { id: "nf1", number: "1", issueDate: "2026-03-05", competenceYM: "2026-03", clientName: "C", amountCents: 10000000, annexMode: "anexo3" },
   ];
@@ -188,6 +192,7 @@ test("Paridade JS Lucros & Sócios: alerta > 50k/mês, margem líquida estimada 
     { id: "tx_op", acc: "a1", date: "2026-03-10", payee: "Aluguel", cat: "Despesas Gerais", amt: -1000000, rec: true },
     { id: "tx_rend", acc: "a1", date: "2026-03-15", payee: "CDB", cat: "Rendimentos Financeiros", amt: 29831, rec: true },
     { id: "tx_hist_das", acc: "a1", date: "2026-01-20", payee: "Receita Federal — DAS", cat: "Impostos e Taxas", amt: -500000, rec: true },
+    { id: "tx_hist_irrf", acc: "a1", date: "2026-01-20", payee: "Receita Federal — IRRF", cat: "Impostos › IRRF", amt: -120000, rec: true },
     { id: "tx_inv_buy", acc: "a1", date: "2026-10-09", payee: "Aplicação CDB", cat: "Transferência (-)", amt: -100000, rec: true },
     { id: "tx_inv_sell", acc: "a1", date: "2026-10-20", payee: "Resgate CDB", cat: "Transferência (+)", amt: 50000, rec: true },
     { id: "tx_luc_1", acc: "a1", date: "2026-03-25", payee: "Fabiano", cat: "Distribuição de Lucros", amt: -5500000, rec: true },

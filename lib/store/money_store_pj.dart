@@ -899,6 +899,7 @@ extension MoneyStorePjExt on MoneyStore {
       final proLaboreCat =
           _resolveExpenseCategory(pjProfile.defaultProLaboreCategory);
       final inssCat = _resolveExpenseCategory(pjProfile.defaultInssCategory);
+      final irrfCat = _resolveExpenseCategory(pjProfile.defaultIrrfCategory);
       final partnerPayee = (payeeName != null && payeeName.trim().isNotEmpty)
           ? payeeName.trim()
           : (effective.proLaborePayee ??
@@ -930,7 +931,7 @@ extension MoneyStorePjExt on MoneyStore {
         accId: accId,
         dateIso: '$nextYM-20',
         payee: 'Receita Federal — IRRF Pró-labore',
-        cat: inssCat,
+        cat: irrfCat,
         memo: 'IRRF s/ Pró-labore competência ${effective.monthYM}',
         absAmountCents: effective.irrfCents,
       );
@@ -998,6 +999,7 @@ extension MoneyStorePjExt on MoneyStore {
     final calc = SimplesNacionalEngine.computeProLaboreFromNet(newNetCents);
     final nextYM = SimplesNacionalEngine.addMonthsYM(prev.monthYM, 1);
     final inssCat = _resolveExpenseCategory(pjProfile.defaultInssCategory);
+    final irrfCat = _resolveExpenseCategory(pjProfile.defaultIrrfCategory);
     final accId = db.txs.where((t) => t.id == txId).firstOrNull?.acc ??
         _resolvePjAccountId(null);
 
@@ -1023,7 +1025,7 @@ extension MoneyStorePjExt on MoneyStore {
         accId: accId,
         dateIso: '$nextYM-20',
         payee: 'Receita Federal — IRRF Pró-labore',
-        cat: inssCat,
+        cat: irrfCat,
         memo: 'IRRF s/ Pró-labore competência ${prev.monthYM}',
         absAmountCents: calc.irrfCents,
       );
@@ -1034,7 +1036,7 @@ extension MoneyStorePjExt on MoneyStore {
         accId: accId,
         dateIso: '$nextYM-20',
         payee: 'Receita Federal — IRRF Pró-labore',
-        cat: inssCat,
+        cat: irrfCat,
         memo: 'IRRF s/ Pró-labore competência ${prev.monthYM}',
         absAmountCents: calc.irrfCents,
       );

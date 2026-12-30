@@ -378,6 +378,7 @@ export function computePjProfitSummaryJs(db, year, selectedMonthYM) {
   const proLaboreCat = String(profile.defaultProLaboreCategory || "Pró-labore").trim();
   const dasCat = String(profile.defaultDasCategory || "Impostos e Taxas").trim();
   const inssCat = String(profile.defaultInssCategory || "Impostos e Taxas").trim();
+  const irrfCat = String(profile.defaultIrrfCategory || profile.defaultInssCategory || "Impostos e Taxas").trim();
 
   const invoiceLinkedTxIds = new Set();
   for (const inv of Array.isArray(db?.pjInvoices) ? db.pjInvoices : []) {
@@ -468,6 +469,15 @@ export function computePjProfitSummaryJs(db, year, selectedMonthYM) {
             lowerText.includes("pro-labore") ||
             lowerText.includes("pró-labore") ||
             lowerText.includes("darf")) {
+          continue;
+        }
+      }
+      if (irrfCat && s.cat === irrfCat) {
+        if (irrfCat !== "Impostos e Taxas" ||
+            lowerText.includes("irrf") ||
+            lowerText.includes("darf") ||
+            lowerText.includes("pro-labore") ||
+            lowerText.includes("pró-labore")) {
           continue;
         }
       }

@@ -19,6 +19,14 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2026.12.30] — 30/12/2026 (Build 243)
+
+### Alterado
+- **Configuração da Empresa (PJ) — Categorias de INSS e IRRF Separadas:**
+- Adicionado o campo `defaultIrrfCategory` em `PjSimplesProfile` (mantendo fallback automático para `defaultInssCategory` em bases legadas), separando na configuração PJ e nos lançamentos automáticos do Pró-labore (`upsertPjPayroll` / `syncPayrollFromProLaboreTx`) as categorias de **INSS Pró-labore** e **IRRF Pró-labore** (com paridade em `SimplesNacionalEngine` e `cloudflare/api/simples.js`).
+
+---
+
 ## [2026.12.29] — 29/12/2026 (Build 242)
 
 ### Adicionado

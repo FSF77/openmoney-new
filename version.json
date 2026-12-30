@@ -1,29 +1,29 @@
 {
-    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
-    "version":  "2026.12.29",
-    "web":  {
-                "version":  "2026.12.29",
-                "build":  242,
-                "releaseDate":  "29/12/2026"
-            },
-    "build":  242,
-    "notes":  "Validação Bidirecional de Valor no Pró-labore e na Distribuição de Lucros (PJ ↔ Caixa): | Pró-labore (Caixa → Painel PJ): ao editar o valor de um lançamento do extrato vinculado a um Pró-labore (proLaboreTxId), o sistema pergunta (showPjProLaboreFromTxMismatchDialog) se deseja Manter diferentes ou Atualizar Pró-labore, recalculando automaticamente bruto, INSS (11%) e IRRF (SimplesNacionalEngine.computeProLaboreFromNet) e sincronizando eventuais guias de INSS/IRRF não conciliadas (MoneyStore.syncPayrollFromProLaboreTx), em paridade com o fluxo inverso já existente no painel PJ (showPjProLaboreAmountMismatchDialog). | Distribuição de Lucros (PJ ↔ Caixa): ao salvar uma distribuição com lançamento vinculado de valor diferente no caixa (showPjProfitAmountMismatchDialog) ou ao editar o valor do lançamento vinculado no extrato (showPjProfitFromTxMismatchDialog), o sistema pergunta se deseja Manter diferentes ou atualizar o registro correspondente (upsertPjProfitDistribution(..., updateLinkedTxAmount: true) e syncProfitDistributionFromTx).",
-    "releaseDate":  "29/12/2026",
-    "windows":  {
-                    "build":  242,
-                    "version":  "2026.12.29",
-                    "sizeMb":  15,
-                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.29.zip",
-                    "sha256":  "96d8687aa59bcf764041dee7c05299008f7549e073fa0a9ae507e020f790db83",
-                    "releaseDate":  "29/12/2026"
-                },
-    "macos":  {
-                  "version":  "2026.12.29",
-                  "build":  242,
-                  "releaseDate":  "29/12/2026",
-                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.29.zip",
-                  "sha256":  "3b9a1644a590857a05ada883a25c3a09e6591370f02631c8561f1e7b7e734e52",
-                  "sizeMb":  13
-              },
-    "title":  "OpenMoney Flutter v2026.12.29"
+  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
+  "version": "2026.12.30",
+  "web": {
+    "version": "2026.12.30",
+    "build": 243,
+    "releaseDate": "30/12/2026"
+  },
+  "build": 243,
+  "notes": "Configuração da Empresa (PJ) — Categorias de INSS e IRRF Separadas: | Adicionado o campo defaultIrrfCategory em PjSimplesProfile (mantendo fallback automático para defaultInssCategory em bases legadas), separando na configuração PJ e nos lançamentos automáticos do Pró-labore (upsertPjPayroll / syncPayrollFromProLaboreTx) as categorias de INSS Pró-labore e IRRF Pró-labore (com paridade em SimplesNacionalEngine e cloudflare/api/simples.js).",
+  "releaseDate": "30/12/2026",
+  "windows": {
+    "build": 242,
+    "version": "2026.12.29",
+    "sizeMb": 15,
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.29.zip",
+    "sha256": "96d8687aa59bcf764041dee7c05299008f7549e073fa0a9ae507e020f790db83",
+    "releaseDate": "29/12/2026"
+  },
+  "macos": {
+    "version": "2026.12.30",
+    "build": 243,
+    "releaseDate": "30/12/2026",
+    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2026.12.30.zip",
+    "sha256": "d6ab3a55e8378883439f88b3f6bde25728b6490c7103da1441d81ac187e0b2a7",
+    "sizeMb": 13
+  },
+  "title": "OpenMoney Flutter v2026.12.30"
 }

@@ -1217,8 +1217,10 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
                       profile.defaultProLaboreCategory),
                   _infoField(colors, 'Favorecido Pró-labore',
                       profile.defaultProLaborePayee ?? 'Sócio (Pró-labore)'),
-                  _infoField(colors, 'Categoria INSS / IRRF',
+                  _infoField(colors, 'Categoria INSS Pró-labore',
                       profile.defaultInssCategory),
+                  _infoField(colors, 'Categoria IRRF Pró-labore',
+                      profile.defaultIrrfCategory),
                   _infoField(colors, 'Categoria Dist. Lucros',
                       profile.defaultProfitDistributionCategory),
                   _infoField(
@@ -1371,6 +1373,11 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
         : (expenseCats.isNotEmpty
             ? expenseCats.first
             : current.defaultInssCategory);
+    String irrfCat = expenseCats.contains(current.defaultIrrfCategory)
+        ? current.defaultIrrfCategory
+        : (expenseCats.isNotEmpty
+            ? expenseCats.first
+            : current.defaultIrrfCategory);
     String profitCat =
         expenseCats.contains(current.defaultProfitDistributionCategory)
             ? current.defaultProfitDistributionCategory
@@ -1520,7 +1527,7 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
                       initialValue: inssCat,
                       isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Categoria do INSS / IRRF Pró-labore',
+                        labelText: 'Categoria do INSS Pró-labore',
                         border: OutlineInputBorder(),
                       ),
                       items: expenseCats
@@ -1531,6 +1538,24 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
                           .toList(),
                       onChanged: (v) {
                         if (v != null) setLocal(() => inssCat = v);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: irrfCat,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Categoria do IRRF Pró-labore',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: expenseCats
+                          .map((c) => DropdownMenuItem(
+                                value: c,
+                                child: Text(c, overflow: TextOverflow.ellipsis),
+                              ))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setLocal(() => irrfCat = v);
                       },
                     ),
                     const SizedBox(height: 10),
@@ -1670,6 +1695,7 @@ extension _PjSimplesTabsExt on _PjSimplesViewState {
                     defaultDasCategory: dasCat,
                     defaultProLaboreCategory: proLaboreCat,
                     defaultInssCategory: inssCat,
+                    defaultIrrfCategory: irrfCat,
                     defaultProfitDistributionCategory: profitCat,
                     defaultProLaborePayee: proLaborePayeeCtrl.text.trim(),
                     clearDefaultProLaborePayee:

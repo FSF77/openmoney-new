@@ -731,6 +731,7 @@ class SimplesNacionalEngine {
     final proLaboreCat = profile.defaultProLaboreCategory.trim();
     final dasCat = profile.defaultDasCategory.trim();
     final inssCat = profile.defaultInssCategory.trim();
+    final irrfCat = profile.defaultIrrfCategory.trim();
 
     int monthTotal = 0;
     int yearTotal = 0;
@@ -825,6 +826,15 @@ class SimplesNacionalEngine {
               lowerText.contains('pro-labore') ||
               lowerText.contains('pró-labore') ||
               lowerText.contains('darf')) {
+            continue;
+          }
+        }
+        if (irrfCat.isNotEmpty && s.cat == irrfCat) {
+          if (irrfCat != 'Impostos e Taxas' ||
+              lowerText.contains('irrf') ||
+              lowerText.contains('darf') ||
+              lowerText.contains('pro-labore') ||
+              lowerText.contains('pró-labore')) {
             continue;
           }
         }

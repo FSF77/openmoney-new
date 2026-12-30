@@ -1470,5 +1470,61 @@ void main() {
         expect(store.pjProfitDistributions.single.amountCents, 1400000);
       },
     );
+
+    test(
+      'PjSimplesProfile separa defaultInssCategory e defaultIrrfCategory (com fallback legado) e aplica em upsertPjPayroll',
+      () {
+        // 1. Fallback legado: JSON antigo sem defaultIrrfCategory herda defaultInssCategory
+        final legacy = PjSimplesProfile.fromJson({
+          'enabled': true,
+          'defaultInssCategory': 'Impostos › INSS',
+        });
+        expect(legacy.defaultInssCategory, 'Impostos › INSS');
+        expect(legacy.defaultIrrfCategory, 'Impostos › INSS');
+
+        // 2. Categorias distintas no perfil e na folha > R$ 5.000,00
+        final store = MoneyStore();
+        store.db.cats.addAll([
+          CategoryItem(name: 'Impostos › INSS', type: 'Despesa'),
+          CategoryItem(name: 'Impostos › IRRF', type: 'Despesa'),
+        ]);
+        store.updatePjProfile(
+          PjSimplesProfile(
+            enabled: true,
+            defaultDasAccountId: 'a1',
+            defaultProLaborePayee: 'Fabiano',
+            defaultInssCategory: 'Impostos › INSS',
+            defaultIrrfCategory: 'Impostos › IRRF',
+          ),
+        );
+        final jsonRoundTrip =
+            PjSimplesProfile.fromJson(store.pjProfile.toJson());
+        expect(jsonRoundTrip.defaultInssCategory, 'Impostos › INSS');
+        expect(jsonRoundTrip.defaultIrrfCategory, 'Impostos › IRRF');
+
+        final taxes = SimplesNacionalEngine.computeProLaboreTaxes(800000);
+        store.upsertPjPayroll(
+          PjPayrollRecord(
+            monthYM: '2026-12',
+            proLaboreGrossCents: 800000,
+            inssCents: taxes.inssCents,
+            irrfCents: taxes.irrfCents,
+            proLaborePayee: 'Fabiano',
+          ),
+          syncCashTransactions: true,
+          accountId: 'a1',
+          payeeName: 'Fabiano',
+        );
+
+        final rec =
+            store.pjPayrolls.firstWhere((p) => p.monthYM == '2026-12');
+        final inssTx =
+            store.db.txs.firstWhere((t) => t.id == rec.inssTxId);
+        final irrfTx =
+            store.db.txs.firstWhere((t) => t.id == rec.irrfTxId);
+        expect(inssTx.cat, 'Impostos › INSS');
+        expect(irrfTx.cat, 'Impostos › IRRF');
+      },
+    );
   });
 }
