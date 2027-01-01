@@ -1257,6 +1257,7 @@ void main() {
         nowOverride: refNow,
         provisionForecasts: true,
         includeStocksInForecast: false,
+        forecastEndDateIso: '2027-12-31',
         preloadedEvents: {
           'mxrf': [
             FiiDividendEvent(
@@ -1335,6 +1336,7 @@ void main() {
         nowOverride: DateTime(2027, 1, 5),
         lookbackDays: 30,
         provisionForecasts: true,
+        forecastEndDateIso: '2027-12-31',
         preloadedEvents: {
           'mxrf': [
             FiiDividendEvent(
@@ -2520,6 +2522,101 @@ Tesouro Renda+ Aposentadoria Extra;15/12/2064;18/12/2026;7,12;7,24;512,30;508,10
       expect(txIdx, greaterThanOrEqualTo(0));
       store.db.txs[txIdx] = store.db.txs[txIdx].copyWith(rec: true);
       expect(store.isInvestOpConfirmedPending(opOff), isFalse);
+    });
+
+    test(
+        'syncAndScheduleFiiDividends usa 31/12 do ano corrente por padrão e respeita forecastEndDateIso customizado',
+        () async {
+      final store = MoneyStore();
+      store.boot();
+      store.db.accounts.clear();
+      store.db.txs.clear();
+      store.db.investAssets.clear();
+      store.db.investOps.clear();
+
+      store.db.accounts.add(Account(
+        id: 'xp',
+        name: 'XP',
+        type: 'Investimento',
+        opening: 0,
+      ));
+      store.db.investAssets.add(InvestAsset(
+        id: 'mxrf',
+        ticker: 'MXRF11',
+        name: 'Maxi Renda',
+        assetClass: InvestAssetClass.fii,
+        accountId: 'xp',
+      ));
+      store.addInvestOperation(
+        InvestOperation(
+          id: 'buy_1',
+          assetId: 'mxrf',
+          accountId: 'xp',
+          type: InvestOpType.buy,
+          date: '2026-10-01',
+          quantity: 100,
+          unitPriceCents: 950,
+          totalCents: 95000,
+        ),
+        affectAccountCash: false,
+      );
+
+      final events = {
+        'mxrf': [
+          FiiDividendEvent(
+            ticker: 'MXRF11',
+            paymentDateIso: '2026-12-14',
+            lastDatePriorIso: '2026-11-30',
+            ratePerQuota: 0.10,
+            label: 'RENDIMENTO',
+            relatedTo: 'Nov/2026',
+            isinCode: 'BRMXRFCTF008',
+          ),
+        ],
+      };
+
+      // Sem forecastEndDateIso em 2027-01-01 -> provisiona Jan/2027..Dez/2027 (não 2028)
+      final resDefault = await store.syncAndScheduleFiiDividends(
+        nowOverride: DateTime(2027, 1, 1),
+        provisionForecasts: true,
+        preloadedEvents: events,
+      );
+      expect(resDefault.forecastedCount, 12);
+      final defaultEst = store.db.investOps
+          .where((o) => o.isEstimated)
+          .toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
+      expect(defaultEst.first.date, '2027-01-14');
+      expect(defaultEst.last.date, '2027-12-14');
+      expect(defaultEst.any((o) => o.date.startsWith('2028-')), isFalse);
+
+      // Limpa e testa data final customizada (2027-06-10 -> para em Maio pois pagamento é dia 14)
+      store.clearEstimatedDividends();
+      final resCustom = await store.syncAndScheduleFiiDividends(
+        nowOverride: DateTime(2027, 1, 1),
+        provisionForecasts: true,
+        forecastEndDateIso: '2027-06-10',
+        preloadedEvents: events,
+      );
+      expect(resCustom.forecastedCount, 5); // Jan..Mai 2027
+      final customEst = store.db.investOps
+          .where((o) => o.isEstimated)
+          .toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
+      expect(customEst.last.date, '2027-05-14');
+
+      // Com 2027-06-30 inclui Junho
+      final resJune = await store.syncAndScheduleFiiDividends(
+        nowOverride: DateTime(2027, 1, 1),
+        provisionForecasts: true,
+        forecastEndDateIso: '2027-06-30',
+        preloadedEvents: events,
+      );
+      expect(resJune.forecastedCount, 6);
+      expect(
+        store.db.investOps.any((o) => o.isEstimated && o.date == '2027-06-14'),
+        isTrue,
+      );
     });
   });
 }

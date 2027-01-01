@@ -312,6 +312,25 @@ extension MoneyStoreInvestments on MoneyStore {
     return '$year-${month.toString().padLeft(2, '0')}-${clamped.toString().padLeft(2, '0')}';
   }
 
+  String _resolveForecastEndIso(String? rawIso, DateTime now) {
+    if (rawIso != null) {
+      final trimmed = rawIso.trim();
+      final parts = trimmed.split('-');
+      if (parts.length == 3) {
+        final y = int.tryParse(parts[0]);
+        final m = int.tryParse(parts[1]);
+        final d = int.tryParse(parts[2]);
+        if (y != null && m != null && d != null && m >= 1 && m <= 12 && d >= 1) {
+          final dt = DateTime(y, m, d);
+          if (dt.year == y && dt.month == m && dt.day == d) {
+            return '$y-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
+          }
+        }
+      }
+    }
+    return '${now.year}-12-31';
+  }
+
   int get pendingEstimatedDividendsCount => db.investOps
       .where((o) => o.isEstimated && !_isLinkedTxReconciled(o))
       .length;
@@ -1036,7 +1055,8 @@ extension MoneyStoreInvestments on MoneyStore {
   /// Consulta proventos anunciados na B3 para FIIs e Ações ativos (Dividendos, JCP e Rendimentos),
   /// calcula `cotas na Data-Com × valor/cota` (aplicando 15% IR na fonte para JCP),
   /// promove eventuais previsões mensais do mesmo mês para oficiais e, quando
-  /// `provisionForecasts == true`, projeta previsões mensais até Dezembro do ano seguinte.
+  /// `provisionForecasts == true`, projeta previsões mensais até `forecastEndDateIso`
+  /// (por padrão `31/12` do ano corrente).
   Future<({
     int scheduledCount,
     int promotedCount,
@@ -1053,6 +1073,7 @@ extension MoneyStoreInvestments on MoneyStore {
     int lookbackDays = 15,
     bool provisionForecasts = true,
     bool includeStocksInForecast = false,
+    String? forecastEndDateIso,
     DateTime? nowOverride,
     Map<String, List<FiiDividendEvent>>? preloadedEvents,
   }) async {
@@ -1092,7 +1113,10 @@ extension MoneyStoreInvestments on MoneyStore {
     final todayStr =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final curYm = todayStr.substring(0, 7);
-    final endYear = now.year + 1;
+    final effectiveEndIso = _resolveForecastEndIso(forecastEndDateIso, now);
+    final endParts = effectiveEndIso.split('-');
+    final endYear = int.parse(endParts[0]);
+    final endMonth = int.parse(endParts[1]);
 
     int scheduled = 0;
     int promoted = 0;
@@ -1228,7 +1252,7 @@ extension MoneyStoreInvestments on MoneyStore {
         }
       }
 
-      // Provisionamento de previsões mensais até Dezembro do ano seguinte
+      // Provisionamento de previsões mensais até `effectiveEndIso` (padrão 31/12 do ano corrente)
       final canForecastAsset = provisionForecasts &&
           (asset.assetClass == InvestAssetClass.fii ||
               (includeStocksInForecast &&
@@ -1307,8 +1331,9 @@ extension MoneyStoreInvestments on MoneyStore {
         }
       }
 
-      while (curY < endYear || (curY == endYear && curM <= 12)) {
+      while (curY < endYear || (curY == endYear && curM <= endMonth)) {
         final estDateIso = _clampedDateIso(curY, curM, refD);
+        if (estDateIso.compareTo(effectiveEndIso) > 0) break;
         final estYm = estDateIso.substring(0, 7);
         final qtyByAcc = InvestmentEngine.openQtyByAccountOnDate(
           assetId: asset.id,

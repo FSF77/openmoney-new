@@ -3537,8 +3537,26 @@ Future<void> showFiiDividendScheduleModal(
   })? result;
   String? errorMsg;
   String? clearedMsg;
-  final forecastEndYear = DateTime.now().year + 1;
+  final now = DateTime.now();
+  final defaultEndIso = '${now.year}-12-31';
+  final forecastEndCtrl = TextEditingController(text: fmtDate(defaultEndIso));
+  var lastUsedEndIso = defaultEndIso;
 
+  String? parseBrDateToIso(String raw) {
+    final parts = raw.trim().split('/');
+    if (parts.length != 3) return null;
+    final d = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final y = int.tryParse(parts[2]);
+    if (d == null || m == null || y == null || y < 2000 || y > 2100) {
+      return null;
+    }
+    final dt = DateTime(y, m, d);
+    if (dt.year != y || dt.month != m || dt.day != d) return null;
+    return '${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
+  }
+
+  try {
   await showDialog<void>(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -3594,7 +3612,7 @@ Future<void> showFiiDividendScheduleModal(
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
                   title: Text(
-                    'Provisionar previsão mensal até Dez/$forecastEndYear',
+                    'Provisionar previsão mensal de proventos',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -3602,7 +3620,7 @@ Future<void> showFiiDividendScheduleModal(
                     ),
                   ),
                   subtitle: Text(
-                    'Projeta os próximos meses (FIIs) com base no último provento oficial e atualiza automaticamente em compras, vendas e novas divulgações.',
+                    'Projeta os próximos meses (FIIs) com base no último provento oficial até a data final abaixo e atualiza automaticamente em compras, vendas e novas divulgações.',
                     style: TextStyle(fontSize: 11, color: colors.textMuted),
                   ),
                   onChanged: loading
@@ -3614,6 +3632,56 @@ Future<void> showFiiDividendScheduleModal(
                             }
                           }),
                 ),
+                if (provisionForecasts) ...[
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: forecastEndCtrl,
+                    enabled: !loading,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [DateInputFormatter()],
+                    decoration: InputDecoration(
+                      labelText: 'Provisionar previsões até',
+                      hintText: 'DD/MM/AAAA',
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        tooltip: 'Selecionar data final',
+                        icon: const Icon(Icons.calendar_today_outlined, size: 17),
+                        onPressed: loading
+                            ? null
+                            : () async {
+                                final parsed =
+                                    parseBrDateToIso(forecastEndCtrl.text);
+                                final initialDt = parsed != null
+                                    ? DateTime.parse(parsed)
+                                    : DateTime(now.year, 12, 31);
+                                final firstDt =
+                                    DateTime(now.year, now.month, now.day);
+                                final lastDt = DateTime(now.year + 10, 12, 31);
+                                final safeInitial = initialDt.isBefore(firstDt)
+                                    ? firstDt
+                                    : (initialDt.isAfter(lastDt)
+                                        ? lastDt
+                                        : initialDt);
+                                final picked = await showDatePicker(
+                                  context: ctx,
+                                  initialDate: safeInitial,
+                                  firstDate: firstDt,
+                                  lastDate: lastDt,
+                                );
+                                if (picked != null) {
+                                  final iso =
+                                      '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                                  setDlgState(() {
+                                    forecastEndCtrl.text = fmtDate(iso);
+                                    errorMsg = null;
+                                  });
+                                }
+                              },
+                      ),
+                    ),
+                  ),
+                ],
                 if (provisionForecasts && stockCount > 0)
                   Padding(
                     padding: const EdgeInsets.only(left: 18),
@@ -3667,7 +3735,7 @@ Future<void> showFiiDividendScheduleModal(
                           (result!.scheduledCount > 0 ||
                                   result!.promotedCount > 0 ||
                                   result!.forecastedCount > 0)
-                              ? '✓ ${result!.scheduledCount} oficial(is) · ${result!.promotedCount} previsão(ões) promovida(s) · ${result!.forecastedCount} mês(es) provisionado(s) até Dez/$forecastEndYear (${result!.skippedCount} já existente(s)).'
+                              ? '✓ ${result!.scheduledCount} oficial(is) · ${result!.promotedCount} previsão(ões) promovida(s) · ${result!.forecastedCount} mês(es) provisionado(s) até ${fmtDate(lastUsedEndIso)} (${result!.skippedCount} já existente(s)).'
                               : 'Nenhum novo provento pendente encontrado (${result!.skippedCount} já existente(s)).',
                           style: TextStyle(
                             fontSize: 12.5,
@@ -3764,6 +3832,17 @@ Future<void> showFiiDividendScheduleModal(
             onPressed: (loading || totalEligible == 0)
                 ? null
                 : () async {
+                    String? parsedEndIso;
+                    if (provisionForecasts) {
+                      parsedEndIso = parseBrDateToIso(forecastEndCtrl.text);
+                      if (parsedEndIso == null) {
+                        setDlgState(() {
+                          errorMsg =
+                              'Data final inválida. Informe uma data no formato DD/MM/AAAA.';
+                        });
+                        return;
+                      }
+                    }
                     setDlgState(() {
                       loading = true;
                       errorMsg = null;
@@ -3775,10 +3854,12 @@ Future<void> showFiiDividendScheduleModal(
                             dividendCategory: selectedCat,
                             provisionForecasts: provisionForecasts,
                             includeStocksInForecast: includeStocksInForecast,
+                            forecastEndDateIso: parsedEndIso,
                           )
                           .timeout(const Duration(seconds: 45));
                       if (ctx.mounted) {
                         setDlgState(() {
+                          lastUsedEndIso = parsedEndIso ?? defaultEndIso;
                           result = res;
                           loading = false;
                         });
@@ -3813,4 +3894,7 @@ Future<void> showFiiDividendScheduleModal(
       ),
     ),
   );
+  } finally {
+    forecastEndCtrl.dispose();
+  }
 }

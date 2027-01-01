@@ -19,6 +19,14 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ---
 
+## [2027.1.1] — 01/01/2027 (Build 245)
+
+### Alterado
+- **Agendar Proventos B3 (`showB3DividendsModal` / `syncAndScheduleFiiDividends`):**
+- Substituído o horizonte fixo até dezembro do ano seguinte por um campo configurável **Provisionar previsões até** (com seletor de calendário), trazendo preenchido por padrão o dia `31/12` do ano corrente.
+
+---
+
 ## [2026.12.30] — 30/12/2026 (Build 244)
 
 ### Corrigido
