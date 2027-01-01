@@ -1,29 +1,29 @@
 {
-  "githubReleaseUrl": "https://github.com/FSF77/openmoney-new",
-  "version": "2027.1.1",
-  "web": {
-    "version": "2027.1.1",
-    "build": 245,
-    "releaseDate": "01/01/2027"
-  },
-  "build": 245,
-  "notes": "Agendar Proventos B3 (showB3DividendsModal / syncAndScheduleFiiDividends): | Substituído o horizonte fixo até dezembro do ano seguinte por um campo configurável Provisionar previsões até (com seletor de calendário), trazendo preenchido por padrão o dia 31/12 do ano corrente.",
-  "releaseDate": "01/01/2027",
-  "windows": {
-    "build": 244,
-    "version": "2026.12.30",
-    "sizeMb": 15,
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2026.12.30.zip",
-    "sha256": "0d285aa49d717ca2a0ae9f3af98d94b7a519eba92641a8dfb4476478f1ad5871",
-    "releaseDate": "30/12/2026"
-  },
-  "macos": {
-    "version": "2027.1.1",
-    "build": 245,
-    "releaseDate": "01/01/2027",
-    "downloadUrl": "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2027.1.1.zip",
-    "sha256": "d775a30f81648ab28ec52870dce218097474bdd7b3e39a0d13db267fcc912d0a",
-    "sizeMb": 13
-  },
-  "title": "OpenMoney Flutter v2027.1.1"
+    "githubReleaseUrl":  "https://github.com/FSF77/openmoney-new",
+    "version":  "2027.1.1",
+    "web":  {
+                "version":  "2027.1.1",
+                "build":  245,
+                "releaseDate":  "01/01/2027"
+            },
+    "build":  245,
+    "notes":  "Agendar Proventos B3 (showB3DividendsModal / syncAndScheduleFiiDividends): | Substituído o horizonte fixo até dezembro do ano seguinte por um campo configurável Provisionar previsões até (com seletor de calendário), trazendo preenchido por padrão o dia 31/12 do ano corrente.",
+    "releaseDate":  "01/01/2027",
+    "windows":  {
+                    "build":  245,
+                    "version":  "2027.1.1",
+                    "sizeMb":  15,
+                    "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/windows/OpenMoney-Windows-2027.1.1.zip",
+                    "sha256":  "c34dd691411990d56440f9591641920c194845f1dce4e9b09631b82a9c6e1181",
+                    "releaseDate":  "01/01/2027"
+                },
+    "macos":  {
+                  "version":  "2027.1.1",
+                  "build":  245,
+                  "releaseDate":  "01/01/2027",
+                  "downloadUrl":  "https://github.com/FSF77/openmoney-new/raw/main/downloads/macos/OpenMoney-macOS-2027.1.1.zip",
+                  "sha256":  "d775a30f81648ab28ec52870dce218097474bdd7b3e39a0d13db267fcc912d0a",
+                  "sizeMb":  13
+              },
+    "title":  "OpenMoney Flutter v2027.1.1"
 }
